@@ -30,7 +30,7 @@ const TOUCH_AIM_LOCK = 0.3;      // s a let-go skill's aim holds (and on until t
 //          letting go of the dragged button makes that click there ('left' / 'right' mouse button)
 //   drop   dragged onto someone (the Priestess's Aegis: drop it on a teammate; a tap shields herself)
 //   thrower the aim stick throws on letting go, reaching the attack's whole range (reach: each button's range)
-//   ice    an extra ICE button beside the secondary (the Archer: secondary shoots fire, ICE shoots ice; one shared cooldown)
+//   ice    an extra ICE button beside F (the Archer: F shoots fire, ICE shoots ice; one shared cooldown)
 const TOUCH_HERO = {
   // a thrower (Brawl Stars style): the aim stick's drag reaches her ray's whole range, shows the arc and where it
   // lands, and throws on letting go (a still hold throws at the nearest enemy); her light bomb reaches its full range too
@@ -38,7 +38,7 @@ const TOUCH_HERO = {
   // the Baker lobs her cakes the same way (and her preview shows the arc they fly)
   baker: { thrower: true, reach: { aim: (p) => p.cfg.cake.range } },
   bard: { taps: ['secondary', 'e', 'f'] },
-  ranger: { taps: ['e', 'f'], pick: { ult: 'left', secondary: 'left', ice: 'right' }, ice: true },
+  ranger: { taps: ['e', 'secondary'], pick: { ult: 'left', f: 'left', ice: 'right' }, ice: true },
   mage: { pick: { e: 'left', ult: 'left' } },
   rocketeer: { pick: { e: 'left' } },
 };
@@ -153,11 +153,11 @@ const Touch = {
       return place(s.id, ax + Math.cos(a) * R, ay + Math.sin(a) * R, (s.big ? 31 : 24) * k);
     });
     buttons.push(place('interact', ax - 190 * k, ay - 118 * k, 21 * k));
-    // the Archer's ICE arrow: its own button just outside the arc, beside the secondary (fire)
+    // the Archer's ICE arrow: its own button just outside the arc, beside F (fire)
     const hero = this.app?.game?.localPlayer?.classId || App.classId;
     if (TOUCH_HERO[hero]?.ice) {
-      const a = (195 * Math.PI) / 180;
-      buttons.push(place('ice', ax + Math.cos(a) * 165 * k, ay + Math.sin(a) * 165 * k, 22 * k));
+      const a = (280 * Math.PI) / 180;
+      buttons.push(place('ice', ax + Math.cos(a) * 168 * k, ay + Math.sin(a) * 168 * k, 22 * k));
     }
     buttons.push(place('heal', 294, H - 32, 17));
     // a hero with a horse (the mount trader's): a button to get on and off it, beside HEAL
@@ -284,8 +284,9 @@ const Touch = {
           this.pendingPick = { button: 'left', t: TOUCH_AIM_LOCK };
         } else this.pendingPick = { button: 'right', t: TOUCH_AIM_LOCK };
       } else {
-        // (the ICE button is the secondary too: it opens the arrow choice, then picks ice)
-        if (t.deferred && (t.role === 'secondary' || t.role === 'ice')) m.rightPressed = true;
+        // (the Archer's ICE button is F too: it opens the arrow choice, then picks ice)
+        if (t.deferred && t.role === 'ice') Input.touchPressed.add('f');
+        else if (t.deferred && t.role === 'secondary') m.rightPressed = true;
         else if (t.deferred) Input.touchPressed.add(t.role);
         // it casts where it was dragged, or at the auto target if it was only tapped
         this.released = d ? { x: d.x, y: d.y, dist: this.reachOf(this.app.game?.localPlayer, t.role, d.k) } : 'auto';
@@ -822,7 +823,7 @@ const Touch = {
     ctx.fillStyle = 'rgba(8, 5, 14, 0.72)';
     ctx.fillRect(0, 0, W, H);
     const icons = Sprites.icons[App.game?.localPlayer?.classId || App.classId];
-    const glyphs = { aim: icons.primary, dodge: Sprites.icons.dodge, secondary: icons.fire || icons.secondary, ice: icons.ice, e: icons.e, f: icons.f, ult: icons.q };
+    const glyphs = { aim: icons.primary, dodge: Sprites.icons.dodge, secondary: icons.secondary, ice: icons.ice, e: icons.e, f: icons.fire || icons.f, ult: icons.q };
     const names = { aim: 'ATTACK', stick: 'JOYSTICK', dodge: 'DODGE', secondary: 'SECONDARY', ice: 'ICE ARROW', e: 'E', f: 'F', ult: 'ULTIMATE', interact: 'USE', heal: 'HEAL', mount: 'HORSE', forge: 'ATTACHMENT', cancel: 'CANCEL', pause: 'PAUSE', score: 'SCORES', bag: 'BAG' };
     for (const it of this.editorItems()) {
       const sel = it.id === this.editSel;
@@ -980,16 +981,16 @@ const Touch = {
       }
       return;
     }
-    // (the Archer's ICE button is the secondary's: it shares its cooldown)
-    const slot = b.id === 'ice' ? 'secondary' : b.id;
+    // (the Archer's ICE button is F's: it shares its cooldown)
+    const slot = b.id === 'ice' ? 'f' : b.id;
     const cd = p.cooldowns[slot];
     const short = b.id !== 'dodge' && !p.canAfford(slot);
     const ready = cd <= 0 && !short;
     if (ready && !thumb) this.glow(ctx, at.x, at.y, r);
-    const split = this.heroRules(p).ice;   // the Archer: the secondary is the fire arrow, beside its own ICE button
+    const split = this.heroRules(p).ice;   // the Archer: F is the fire arrow, beside its own ICE button
     const icon = b.id === 'dodge' ? Sprites.icons.dodge
       : b.id === 'ice' ? icons.ice
-        : b.id === 'secondary' && split ? icons.fire : icons[b.id];
+        : b.id === 'f' && split ? icons.fire : icons[b.id];
     this.icon(ctx, icon, at.x, at.y, r * 1.5, cd > 0 ? 0.45 : 1);
     this.cooldown(ctx, at.x, at.y, r, cd, p.maxCooldowns[slot]);
     if (short) {
@@ -999,7 +1000,7 @@ const Touch = {
     }
     this.readyFlash(ctx, b.id, ready, at.x, at.y, r);
     // the Archer's two arrow buttons: a FIRE and an ICE tag on them
-    if (split && (b.id === 'secondary' || b.id === 'ice')) {
+    if (split && (b.id === 'f' || b.id === 'ice')) {
       const ice = b.id === 'ice';
       const tw = 26;
       const ty = at.y + r - 4;

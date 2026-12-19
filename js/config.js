@@ -129,12 +129,12 @@ const CONFIG = {
       speed: 250,   // fastest hero (Agility)
       crit: { chance: 0.15, multiplier: 2 },
       arrow:     { damage: 34, cooldown: 0.75, speed: 660, pierce: 1 },
-      // F: camo. Cleanse, invisible and faster; enemies only spot you within detectRange.
+      // RMB: camo. Cleanse, invisible and faster; enemies only spot you within detectRange.
       // Any attack (arrow, fire/ice arrow, volley) drops the camo straight away.
       camo:      { cooldown: 12, duration: 4, speedMultiplier: 1.4, detectRange: 120 },
       // E: the next arrows fire faster with +25% damage and pierce
       rapidFire: { cooldown: 9, arrows: 5, fireCooldown: 0.28, damageBonus: 0.25, pierceBonus: 0.25 },
-      // RMB: pick a special arrow, then LMB fire / RMB ice.
+      // F: pick a special arrow, then LMB fire / RMB ice.
       // Fire: high damage, pierces everything, burns. Ice: weak, but freezes an area.
       elemental: { cooldown: 7,
                    fire: { damage: 90, speed: 780, pierce: 99, burnDps: 16, burnDuration: 4 },
@@ -1057,6 +1057,72 @@ const CONFIG = {
       regen: 0.03,        // share of max hp healed per second after regenDelay s without a hit
       regenDelay: 5,
       stageDamage: 0.3,   // their hits grow by this much per stage after the first
+    },
+  },
+
+  // ---------------------------------------------------------
+  //  ENDLESS DUNGEON (see docs/endless-mode.md). Rounds are shown stage-round: 1-1 ... 1-5, 2-1 ...
+  //  Every round is one big arena room fought in waves; every roundsPerStage-th round is a boss.
+  //  Each stage rolls a random theme and always uses its stage 3 roster (every enemy, exclusives too).
+  //  Scaling is by n, the number of rounds before this one (1-1 is n = 0). Its own balance, separate
+  //  from the set and random dungeons: damage keeps climbing, hp grows slowly and levels off (no
+  //  sponges), so dodging stays what keeps you alive.
+  // ---------------------------------------------------------
+  endless: {
+    roundsPerStage: 5,
+    // the arena: one big room (tiles, odd) with a mirrored obstacle pattern (ROOM_LAYOUTS)
+    arena: [33, 21],
+    countdown: 2.5,                 // seconds from arriving in a room to its first wave
+    waves: [4, 7],                  // waves per round (random)
+    perWave: { base: 4, growth: 0.2, max: 9, random: 1 },   // enemies per wave: base + growth * n, up to max, + 0..random
+    // enemy multipliers by n (x CONFIG.enemyDamage and party size as usual)
+    //   damage: base + growth * n, no cap
+    //   hp: base + growth * n until softCap, then only softGrowth * n more (grows slowly forever, never a wall)
+    //   speed: base + growth * n, up to max (attacks stay readable)
+    scale: {
+      damage: { base: 0.8, growth: 0.07 },
+      hp: { base: 0.8, growth: 0.04, softCap: 2.2, softGrowth: 0.012 },
+      speed: { base: 1, growth: 0.006, max: 1.25 },
+    },
+    // bosses: the stage scale x these, then x their own normalising factor below so each is about as hard
+    // as the rest (the Prince and Princess were built for stage 1 alone; the King is the toughest)
+    boss: { hp: 1.1, damage: 1 },
+    bossNormalise: {
+      prince: { hp: 1.35, damage: 1.15 }, princess: { hp: 1.5, damage: 1.15 },
+      queen: { hp: 1.05 }, king: { hp: 0.85, damage: 0.92 },
+      phantom: {}, deathbringer: { hp: 0.95 },
+      golem: {}, guardian: {},
+      flameworm: {}, dragonLord: { hp: 0.9 },
+    },
+    // the break after a round: breakTime s (the shop, later), cut to readyTime once every hero is ready
+    breakTime: 80,
+    readyTime: 5,
+    // gems (first draft, tuned in Phase 5): per round cleared, plus a bonus per boss beaten
+    gems: { perRound: 10, perBoss: 40 },
+    // the break's shop (Bram's cards: js/game/endless.js). A card costs base x its rarity's price
+    // (ENDLESS_RARITIES) x the stage price: 1 + stageStep per stage after the first (the same all
+    // through a stage). Potions cost their base price x the stage price too. Rerolls: reroll.base,
+    // + reroll.step each time, back to base at the next break, x the stage price.
+    // rarityShift: each stage after the first moves per[r] of weight to rarity r (up to cap[r]),
+    // taken from Common (never below commonMin).
+    shop: {
+      base: 15, stageStep: 0.25, reroll: { base: 5, step: 3 },
+      rarityShift: { per: { uncommon: 1, rare: 1.5, superRare: 1, legendary: 1, mythical: 0.5 }, cap: { legendary: 10, mythical: 5 }, commonMin: 12 },
+    },
+    // the flask: a small health potion that never runs out (H), refilling over `cooldown` s
+    flask: { heal: 40, cooldown: 20 },
+    // damage reduction from cards (Thick Hide, Premium Milk) never goes past this, so hits always matter
+    maxReduction: 0.3,
+    // Dragon's Breath (legendary): every `every` s with an enemy within range, a fan of flames (angle, radians)
+    // ahead of the hero: damage to each enemy in it, and a burn (burnDps for burnTime s)
+    dragonsBreath: { every: 3, range: 150, angle: 1.1, damage: 60, burnDps: 20, burnTime: 3 },
+    // Gambling (legendary): a spin every spinEvery seconds of fighting, each kill taking killCut s off the wait; jackpot (777): base chance + `luck`, which grows by
+    // luckStep every luckEvery kills (no cap) and resets to 0 on a jackpot; finger: a flat chance, fingerDamage
+    // to the hero (never below 1 hp). The jackpot: jackpotTime s of +buff damage and move speed, regen (share of
+    // max hp a second) and ability cooldowns cut to `cooldown` s. spinTime: how long the reels turn.
+    gambling: {
+      spinEvery: 10, killCut: 0.5, luckEvery: 25, jackpot: 0.001, luckStep: 0.002, finger: 0.01, fingerDamage: 20,
+      jackpotTime: 30, buff: 0.5, regen: 0.05, cooldown: 1, spinTime: 1.4,
     },
   },
 

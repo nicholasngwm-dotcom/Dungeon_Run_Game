@@ -199,7 +199,7 @@ class Game {
     this.lastCrit = crit;   // (Piercing Crit reads it straight after)
     // a Bard-weakened target takes extra damage
     const weak = target.weakenUntil > this.time ? 1 + CONFIG.classes.bard.ult.weakenTaken : 1;
-    let dmg = Math.max(1, Math.round(amount * weak * (crit ? src.critMultiplier ?? CONFIG.player.critMultiplier : 1) * src.damageMultiplier * src.buffDamage * src.upgradeDamage * (fire ? Upgrades.fireScale(src) : 1)));
+    let dmg = Math.max(1, Math.round(amount * weak * (crit ? src.critMultiplier ?? CONFIG.player.critMultiplier : 1) * src.damageMultiplier * src.buffDamage * src.upgradeDamage * (fire ? Upgrades.fireScale(src) : 1) * Endless.damageScale(src, target)));
     if (!target.takeDamage(dmg, this)) return 0;
     // a magic pillar's ward caps what actually landed (see MagicPillar): show and count that
     if (target.appliedDamage !== undefined) { dmg = target.appliedDamage; target.appliedDamage = undefined; }
@@ -227,6 +227,7 @@ class Game {
     if (!fromUlt && !src.dead) src.gainUlt(dmg);
     src.onDamageDealt(target, dmg, this);
     Upgrades.onDealt(src, target, dmg, { crit, fire, arrow }, this);
+    if (this.run?.endless) Endless.onDealt(src, target, dmg, this);
     if (basic) Forge.onBasicHit(src, target, basic, this);
     if (this.practice) {
       this.practice.log.push({ t: this.time, dmg });
@@ -788,6 +789,23 @@ class Game {
       case 'pickUpgrade':
         if (this.run && hero) this.run.pickUpgrade(hero, cmd.upgrade);
         return;
+      // the endless dungeon's break: Bram's cards and being ready
+      case 'endlessBuy':
+        if (this.run?.endless && hero && Number.isInteger(cmd.slot)) Endless.buy(this.run, hero, cmd.slot, cmd.id);
+        return;
+      case 'endlessReroll':
+        if (this.run?.endless && hero) Endless.reroll(this.run, hero);
+        return;
+      case 'endlessBind':
+        if (this.run?.endless && hero && Number.isInteger(cmd.slot)) Endless.bind(this.run, hero, cmd.slot);
+        return;
+      case 'endlessReady':
+        if (this.run?.endless && hero) this.run.toggleReady(hero);
+        return;
+      // a typed cheat word (Endless.cheatWords): that card, free
+      case 'endlessCheat':
+        if (this.run?.endless && hero) Endless.cheat(this, hero, cmd.id);
+        return;
       case 'buyPotion':
         if (this.run && hero) this.run.buyPotion(hero, cmd.id);
         return;
@@ -1071,6 +1089,7 @@ class Game {
     return {
       time: `${m}:${s}`, kills: this.kills, wave: this.director.waveNumber, defeatText: this.defeatText,
       stage: this.run ? this.run.stage : null, theme: this.run ? this.run.theme.name : null,
+      level: this.run?.endless ? this.run.levelLabel : null,   // endless: the round reached ('2-3')
       gems: this.gemsEarned || 0, dungeon: !!this.run && !this.run.practiceBoss,
     };
   }

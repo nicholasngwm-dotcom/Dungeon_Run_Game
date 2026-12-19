@@ -325,6 +325,7 @@ const Menus = {
       case 'mode':
         if (arg === 'set') this.showDungeonView('themes');
         else if (arg === 'random') app.startDungeonRun({ mode: 'random' });
+        else if (arg === 'endless') app.startDungeonRun({ mode: 'endless' });
         else this.showDungeonView('bosses');   // the test dungeon: pick its boss first
         break;
       case 'theme': app.startDungeonRun({ mode: 'set', theme: arg }); break;
@@ -342,6 +343,10 @@ const Menus = {
       case 'sellUpgrade': Shop.sellUpgrade(arg); break;
       case 'sellPotion': Shop.sellPotion(Number(arg)); break;
       case 'reroll': Shop.reroll(); break;
+      case 'endlessBuy': Shop.endlessBuy(Number(arg), arg2); break;
+      case 'endlessReroll': Shop.endlessReroll(); break;
+      case 'endlessBind': Shop.endlessBind(Number(arg)); break;
+      case 'endlessReady': App.command({ type: 'endlessReady' }); break;
       case 'pick': Shop.pick(arg); break;
       case 'settings': this.openSettings(); break;
       case 'closeSettings': this.requestCloseSettings(); break;
@@ -501,7 +506,25 @@ const Menus = {
     }
     stats.push(['ULTIMATE', p.ultReady ? 'READY' : pct(p.ult / p.ultMax), '#c08aff']);
     if (App.game?.run || p.coins) stats.push(['COINS', `${p.coins}`, '#ffd34a']);
+    const endless = !!App.game?.run?.endless;
     const owned = SHOP_UPGRADES.filter((u) => p.upgradeLevels[u.id]);
+    const cards = endless ? Endless.owned(p) : [];
+    const copies = cards.reduce((a, c) => a + c.n, 0);
+    // the endless dungeon: its own cards, rarest first, each with how many copies and what one more would add
+    const upgradeList = endless
+      ? (cards.length ? `<div class="pause-cards">${cards.map(({ u, n }, i) => {
+        const R = ENDLESS_RARITIES[u.rarity];
+        const capped = u.max && u.max !== Infinity;
+        const stack = R.oneTime ? 'ONE TIME' : `${n}${capped ? ` / ${u.max}` : ''} OWNED`;
+        const tip = `${u.name} (${R.name}): ${u.desc}${u.more ? ` Each copy: ${u.more}.` : ''}`.replace(/"/g, '&quot;');
+        return `<div class="pause-card" style="--glow:${R.color}" title="${tip}">
+          <div class="pause-icon"><canvas data-e="${i}"></canvas>${n > 1 ? `<i class="pause-count">x${n}</i>` : ''}</div>
+          <div><b style="color:${R.color}">${u.name}</b><em>${R.name.toUpperCase()} - ${stack}</em></div>
+        </div>`;
+      }).join('')}</div><p class="pause-none">Hover a card to see what it does.</p>` : '<p class="pause-none">None yet. Buy them from Bram after each round.</p>')
+      : owned.length ? owned.map((u, i) => `
+        <div class="pause-upgrade${u.hero ? ' hero-only' : ''}"><canvas data-u="${i}"></canvas><div><b style="color:${u.color}">${u.name}${u.hero ? ` <i class="hero-tag">${CONFIG.classes[u.hero].name.toUpperCase()}</i>` : ''}</b><span>${u.desc}${u.cooldown ? ` (${u.cooldown >= 60 ? `${u.cooldown / 60} min` : `${u.cooldown}s`} cooldown)` : ''}</span></div></div>`).join('')
+        : '<p class="pause-none">None yet. Buy them from Bram at a dungeon run\'s shop room.</p>';
     box.innerHTML = `
       <div class="hero-head">
         <div class="hero-portrait"><canvas id="pause-portrait" width="64" height="64"></canvas></div>
@@ -510,17 +533,15 @@ const Menus = {
       <div class="pause-stats">${stats.map(([label, value, color]) => `
         <div class="stat"><span class="stat-label">${label}</span><span class="stat-value" style="color:${color}">${value}</span></div>`).join('')}
       </div>
-      <div class="pause-sub">UPGRADES</div>
-      <div class="pause-upgrades">${owned.length ? owned.map((u, i) => `
-        <div class="pause-upgrade${u.hero ? ' hero-only' : ''}"><canvas data-u="${i}"></canvas><div><b style="color:${u.color}">${u.name}${u.hero ? ` <i class="hero-tag">${CONFIG.classes[u.hero].name.toUpperCase()}</i>` : ''}</b><span>${u.desc}${u.cooldown ? ` (${u.cooldown >= 60 ? `${u.cooldown / 60} min` : `${u.cooldown}s`} cooldown)` : ''}</span></div></div>`).join('')
-        : '<p class="pause-none">None yet. Buy them from Bram at a dungeon run\'s shop room.</p>'}
-      </div>`;
+      <div class="pause-sub">${endless ? `ENDLESS UPGRADES${cards.length ? ` - ${cards.length} CARD${cards.length > 1 ? 'S' : ''}, ${copies} COP${copies > 1 ? 'IES' : 'Y'}` : ''}` : 'UPGRADES'}</div>
+      <div class="pause-upgrades">${upgradeList}</div>`;
     const portrait = document.getElementById('pause-portrait').getContext('2d');
     portrait.imageSmoothingEnabled = false;
     portrait.drawImage(p.frames.idle[0].img, 0, 0);
     for (const c of box.querySelectorAll('canvas[data-u]')) {
       drawUpgradeIcon(c, owned[Number(c.dataset.u)].id);
     }
+    for (const c of box.querySelectorAll('canvas[data-e]')) drawEndlessIcon(c, cards[Number(c.dataset.e)].u.id);
   },
 
   /** mpRole: null (single player), 'host' or 'client' - only the host can take everyone back to the lobby. */
@@ -529,7 +550,7 @@ const Menus = {
     document.getElementById('end-title').style.color = won ? '#f2a541' : '#e04545';
     document.getElementById('end-sub').innerHTML = won
       ? `${stats.defeatText || "The crypt falls silent."}<br>Time ${stats.time} &nbsp; Kills ${stats.kills}`
-      : `${stats.stage ? `Fell in the ${stats.theme}, stage ${stats.stage}.` : `Reached wave ${stats.wave}.`}<br>Time ${stats.time} &nbsp; Kills ${stats.kills}`;
+      : `${stats.level ? `Fell in the ${stats.theme}, round ${stats.level}.` : stats.stage ? `Fell in the ${stats.theme}, stage ${stats.stage}.` : `Reached wave ${stats.wave}.`}<br>Time ${stats.time} &nbsp; Kills ${stats.kills}`;
     // dungeon runs pay gems: the vault's chest on a win, a share for how far a wiped run got
     const gems = document.getElementById('end-gems');
     gems.classList.toggle('hidden', !stats.dungeon);
@@ -664,7 +685,6 @@ const Menus = {
     // a saved solo run: a card to continue it, and a warning that a new run gives it up (paying its gems)
     const save = !App.mp && RunSave.get();
     document.getElementById('dungeon-continue').classList.toggle('hidden', !save);
-    document.getElementById('dungeon-soon').classList.toggle('hidden', !!save);
     const note = document.getElementById('dungeon-save-note');
     note.classList.toggle('hidden', !save);
     if (save) {

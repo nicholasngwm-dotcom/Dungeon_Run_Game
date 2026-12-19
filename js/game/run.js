@@ -126,6 +126,25 @@ class DungeonRun {
     this.stage = this.practiceBoss || this.testBoss ? DungeonRun.bossStage(this.practiceBoss || this.testBoss) : 1;
     this.themes = [];
     for (let s = 0; s < 3; s++) this.themes.push(opts.mode === 'random' ? this.rollTheme() : opts.theme);
+    // the endless dungeon (mode 'endless'): rounds shown stage-round (1-1 ... 1-5, 2-1 ...), each in a big arena
+    // room, every 5th a boss. Its content is always stage 3's (this.stage stays 3: every enemy, the stage 3 shop
+    // and specials lists), its strength comes from the round (see endlessScale). opts.level ('2-3') starts deeper.
+    this.endless = null;
+    if (opts.mode === 'endless') {
+      const [st, rd] = String(opts.level || '1-1').split('-').map((v) => parseInt(v, 10));
+      this.stage = 3;
+      this.endless = {
+        stage: Math.max(1, st || 1),
+        round: clamp(rd || 1, 1, CONFIG.endless.roundsPerStage),
+        theme: null,
+        roundsCleared: 0,
+        bossesBeaten: 0,
+        countdown: 0,      // seconds until the arena's first wave
+        breakLeft: 0,      // seconds left of the break after a cleared round (0: not on a break)
+        ready: {},         // hero key -> ready for the next round (stepped into the portal)
+      };
+      this.endless.theme = this.rollEndlessTheme();
+    }
     this.time = 0;
     this.startPicks = {};          // each stage's free upgrade: 'stage|hero key' -> the id chosen
     // a multiplayer resync carries the run on where it was (see snapshot / Session.resyncRun)
@@ -135,6 +154,7 @@ class DungeonRun {
       this.themes = [...R.themes];
       this.metLateBoss = R.metLateBoss;
       this.startPicks = { ...R.startPicks };
+      if (R.endless && this.endless) Object.assign(this.endless, R.endless, { countdown: 0, breakLeft: 0, ready: {} });
     }
     this.buildStage();
   }
@@ -168,7 +188,9 @@ class DungeonRun {
         })),
       };
     }
-    return { stage: this.stage, themes: [...this.themes], metLateBoss: !!this.metLateBoss, startPicks: { ...this.startPicks }, heroes };
+    const E = this.endless;
+    const endless = E && { stage: E.stage, round: E.round, theme: E.theme, roundsCleared: E.roundsCleared, bossesBeaten: E.bossesBeaten };
+    return { stage: this.stage, themes: [...this.themes], metLateBoss: !!this.metLateBoss, startPicks: { ...this.startPicks }, endless, heroes };
   }
 
   /** The heroes of a resynced run take back what they had (their upgrades re-applied, without the fanfare). */
@@ -241,9 +263,35 @@ class DungeonRun {
     return ids[0];
   }
 
-  get themeId() { return this.themes[this.stage - 1]; }
+  /** Endless: a random theme for the next stage (any of them, but not the one just played). */
+  rollEndlessTheme() {
+    const ids = Object.keys(CONFIG.themes);
+    const fresh = ids.filter((id) => id !== this.endless?.theme);
+    return choose(fresh.length ? fresh : ids);
+  }
+
+  /**
+   * Endless: the enemy multipliers for a round, by n (rounds before it; 1-1 is 0). Damage keeps
+   * climbing; hp climbs until its soft cap, then only creeps up (no sponges); speed is capped.
+   */
+  static endlessScale(n) {
+    const C = CONFIG.endless;
+    const H = C.scale.hp;
+    const D = C.scale.damage;
+    const V = C.scale.speed;
+    const capAt = (H.softCap - H.base) / H.growth;   // the round hp reaches its soft cap
+    const hp = n <= capAt ? H.base + H.growth * n : H.softCap + H.softGrowth * (n - capAt);
+    return { hp, damage: D.base + D.growth * n, speed: Math.min(V.max, V.base + V.growth * n), bossHp: C.boss.hp, bossDamage: C.boss.damage };
+  }
+
+  /** Endless: rounds before this one (1-1 is 0). */
+  get endlessN() { const E = this.endless; return (E.stage - 1) * CONFIG.endless.roundsPerStage + E.round - 1; }
+  /** Endless: this round as shown, '2-3'. */
+  get levelLabel() { return this.endless ? `${this.endless.stage}-${this.endless.round}` : `${this.stage}`; }
+
+  get themeId() { return this.endless ? this.endless.theme : this.themes[this.stage - 1]; }
   get theme() { return CONFIG.themes[this.themeId]; }
-  get scale() { return CONFIG.run.stages[this.stage - 1]; }
+  get scale() { return this.endless ? DungeonRun.endlessScale(this.endlessN) : CONFIG.run.stages[this.stage - 1]; }
   get summonPool() { return this.theme.summons; }
   get floor() { return this.world.dungeon; }
   /** Per-stage value from a [stage1, stage2, stage3] list. */
@@ -254,10 +302,19 @@ class DungeonRun {
   buildStage() {
     const w = this.world;
     // the stage boss: the theme's own, or (the castle) its stage's: the Prince or the Princess, the Queen, the King
-    const options = this.theme.stageBosses?.[this.stage] || this.theme.bosses || [this.theme.boss];
-    const fresh = options.filter((b) => b !== this.bossType);
-    this.bossType = this.practiceBoss || this.testBoss || this.lateBoss() || choose(fresh.length ? fresh : options);
-    w.dungeon = new FloorMap(this.stage, this.themeId, undefined, { boss: this.bossType, practice: !!this.practiceBoss, vault: this.stage === 3, test: !!this.testBoss });
+    const E = this.endless;
+    if (E) {
+      // endless: a boss on every stage's last round (any of the theme's bosses), otherwise the arena
+      this.bossType = E.round === CONFIG.endless.roundsPerStage ? this.endlessBoss() : null;
+    } else {
+      const options = this.theme.stageBosses?.[this.stage] || this.theme.bosses || [this.theme.boss];
+      const fresh = options.filter((b) => b !== this.bossType);
+      this.bossType = this.practiceBoss || this.testBoss || this.lateBoss() || choose(fresh.length ? fresh : options);
+    }
+    w.dungeon = new FloorMap(this.stage, this.themeId, undefined, {
+      boss: this.bossType, practice: !!this.practiceBoss, vault: !E && this.stage === 3, test: !!this.testBoss,
+      endless: E ? (this.bossType ? 'boss' : 'arena') : null,
+    });
     this.active = null;
     this.portal = null;
     this.totem = null;
@@ -313,8 +370,20 @@ class DungeonRun {
     this.barrels = Barrels.place(this);   // explosive, poison and frost barrels in the fight rooms (after the decor, clear of it)
     this.fog = this.theme.night && this.theme.fog !== false ? this.placeFog(f) : [];
     const s = f.startRoom;
-    s.state = 'cleared';
-    this.visit(s);
+    if (s) {
+      s.state = 'cleared';
+      this.visit(s);
+    }
+    // endless: the heroes arrive in the arena, which waits out a short countdown before its first wave
+    if (E) {
+      E.countdown = f.arenaRoom ? CONFIG.endless.countdown : 0;
+      E.breakLeft = 0;
+      E.ready = {};
+      if (f.arenaRoom) {
+        this.visit(f.arenaRoom);
+        f.arenaRoom.state = 'waiting';
+      }
+    }
     // the test dungeon's whole floor is on the minimap from the start (click a room on it to teleport there)
     if (this.testBoss) for (const r of f.rooms) if (r.type !== 'secret') r.seen = true;
   }
@@ -339,6 +408,11 @@ class DungeonRun {
       w.banner('TEST DUNGEON', 'Every kind of room is on this floor - the boss is past the shop', 3.5);
       return;
     }
+    if (this.endless) {
+      const boss = !!this.bossType;
+      w.banner(`${this.theme.name.toUpperCase()} - ${this.levelLabel}`, boss ? 'The boss waits through the door' : 'Defeat every wave', 3);
+      return;   // (endless runs aren't saved yet: Phase 5)
+    }
     const lines = this.theme.stageLines || ['Clear the rooms and find the boss', 'The enemies grow stronger', 'The enemies grow stronger'];
     w.banner(`${this.theme.name.toUpperCase()} - STAGE ${this.stage}`, this.byStage(lines), 3);
     // the hirelings and the horse catch up with their heroes at the entrance
@@ -353,6 +427,41 @@ class DungeonRun {
     // fallen teammates get back up for the new stage, at half health
     for (const p of w.players) if (p.dead) p.revive(0.5);
     for (const p of w.players) Upgrades.state(p).resurrected = false;   // the Priestess's Resurrect is back
+    this.clearWorld();
+    this.buildStage();
+    this.start();
+    Music.play('battle');
+  }
+
+  /**
+   * Endless: the break is over and the portal takes the party on to the next round (a new room). After a
+   * stage's boss round comes a new stage, in a new random theme: everyone gets back up and heals to full.
+   */
+  nextRound() {
+    const w = this.world;
+    const E = this.endless;
+    E.round++;
+    if (E.round > CONFIG.endless.roundsPerStage) {
+      E.stage++;
+      E.round = 1;
+      E.theme = this.rollEndlessTheme();
+      Endless.onStage(this);   // (Phoenix Feather is back)
+      for (const p of w.players) {
+        if (p.dead) p.revive(1);
+        p.hp = p.maxHp;
+        Upgrades.state(p).resurrected = false;
+      }
+    }
+    this.clearWorld();
+    this.buildStage();
+    this.start();
+    Sound.play('phantomVanish');
+    Music.play('battle');
+  }
+
+  /** Between floors: everything of the last one goes (enemies, shots, pickups, hazards...), and the followers are made whole. */
+  clearWorld() {
+    const w = this.world;
     w.enemies = [];
     w.enemyProjectiles = [];
     w.playerProjectiles = [];
@@ -372,9 +481,137 @@ class DungeonRun {
     w.timers = w.timers.filter((t) => !t.spawn);
     w.pendingSpawns = 0;
     w.pendingSummons = 0;
-    this.buildStage();
-    this.start();
-    Music.play('battle');
+  }
+
+  // ---------- endless ----------
+
+  /** Endless: a random boss from everything the stage's theme has (its deeper bosses and the whole royal family too). */
+  endlessBoss() {
+    const t = this.theme;
+    const all = new Set([
+      ...(t.stageBosses ? Object.values(t.stageBosses).flat() : []),
+      ...(t.bosses || []),
+      ...(t.boss ? [t.boss] : []),
+      ...(t.lateBoss ? [t.lateBoss.type] : []),
+    ]);
+    return choose([...all]);
+  }
+
+  /** Endless: enemies in each of the arena's waves (more as the run goes on, up to a cap). */
+  endlessPerWave() {
+    const P = CONFIG.endless.perWave;
+    return Math.min(P.max, Math.floor(P.base + P.growth * this.endlessN)) + randInt(0, P.random);
+  }
+
+  /** Endless, every frame: the arena's countdown to its first wave, and the break after a cleared round. */
+  updateEndless(dt) {
+    const E = this.endless;
+    const C = CONFIG.endless;
+    const w = this.world;
+    Endless.update(this, dt);   // the flask, and the cards that work on their own (Revitalize, Thunder God...)
+    if (E.countdown > 0) {
+      E.countdown -= dt;
+      if (E.countdown <= 0) {
+        const a = this.floor.arenaRoom;
+        a.state = 'idle';
+        this.enter(a);
+      }
+      return;
+    }
+    if (!(E.breakLeft > 0)) return;
+    // everyone still standing is ready: the break is cut short (downed heroes don't hold it up)
+    const up = w.players.filter((p) => !p.dead);
+    if (up.length && up.every((p) => this.isReady(p))) E.breakLeft = Math.min(E.breakLeft, C.readyTime);
+    E.breakLeft -= dt;
+    if (E.breakLeft <= 0) this.nextRound();
+  }
+
+  /** Endless: a round was won. A portal opens (in the middle of the arena) and the break begins. */
+  endlessCleared(r) {
+    const E = this.endless;
+    const C = CONFIG.endless;
+    const w = this.world;
+    const boss = r.type === 'boss';
+    E.roundsCleared++;
+    if (boss) E.bossesBeaten++;
+    const spot = boss ? this.portalSpot(r) : { x: r.cx, y: r.cy };
+    const last = E.round >= C.roundsPerStage;
+    this.portal = { kind: 'portal', x: spot.x, y: spot.y, label: 'READY', endless: true, next: last ? 'NEXT STAGE' : 'NEXT ROUND' };
+    E.breakLeft = C.breakTime;
+    E.ready = {};
+    // the shop teleports in above the portal: Mira with her potions, Bram with the cards
+    Endless.openShop(this);
+    [['shopkeeper', -1, 'POTIONS', '#ff8aa0', 0.2], ['enchanter', 1, 'UPGRADES', '#8ab8ff', 0.55]].forEach(([kind, side, label, color, delay]) => {
+      const pt = this.shopSpot(r, spot, side);
+      this.props.push({ kind, room: r, x: pt.x, y: pt.y, label, color, arrive: this.time + delay });
+    });
+    Sound.play('phantomAppear');
+    w.effects.burst(spot.x, spot.y - 10, { count: 30, colors: ['#b45aff', '#e0c0ff', '#ffffff'], speed: [40, 160], life: [0.3, 0.8], up: 40 });
+    if (boss) w.banner(`${r.bossName} DEFEATED`, `Stage ${E.stage} complete - step into the portal when you're ready`, 3);
+    else w.banner(`ROUND ${this.levelLabel} CLEARED`, 'Step into the portal when you are ready', 2.2);
+  }
+
+  /**
+   * Where one of the endless shop's stalls stands: just above the portal, to its left (side -1) or right,
+   * on open floor (no cover or lava under it, inside the room). Tries the nearest spots first.
+   */
+  shopSpot(r, spot, side) {
+    const f = this.floor;
+    const T = f.T;
+    const ok = (x, y) => f.roomAt(x, y, 2) === r && !this.nearCover(x, y, 40) && !f.nearLava(x, y, 34)
+      && !this.props.some((pr) => dist(pr.x, pr.y, x, y) < 90) && dist(x, y, spot.x, spot.y) > 80;
+    for (const dy of [2.6, 3.2, 2, 3.8, 1.4, 4.4, 0.8, 5, 0]) {
+      for (const dx of [3.2, 4, 2.6, 4.8, 5.6, 6.4]) {
+        const x = spot.x + side * dx * T;
+        const y = spot.y - dy * T;
+        if (ok(x, y)) return { x, y };
+      }
+    }
+    return f.freePoint(spot.x + side * 3.2 * T, spot.y - 2.6 * T, 30, 10);
+  }
+
+  isReady(hero) { return !!hero && !!this.endless?.ready[hero.netId || 'solo']; }
+
+  /** Endless: a hero stepped into the portal: ready for the next round (or, again, not). */
+  toggleReady(hero) {
+    const E = this.endless;
+    if (!hero || !(E.breakLeft > 0)) return;
+    const key = hero.netId || 'solo';
+    E.ready[key] = !E.ready[key];
+    Sound.play(E.ready[key] ? 'magic' : 'uiClick');
+    if (E.ready[key]) this.world.effects.burst(hero.hx, hero.hy, { count: 14, colors: ['#9aff6a', '#e0c0ff', '#ffffff'], speed: [30, 100], life: [0.2, 0.5], up: 30 });
+  }
+
+  /** Endless: the countdown before the first wave, and the break's timer with who's ready. */
+  drawEndlessTimer(ctx) {
+    const E = this.endless;
+    const w = this.world;
+    // under the minimap, out of the way of the room (the shop stands at the top of it)
+    const x = CONFIG.screen.width - 14 - 95;
+    const top = this.minimapBottom + 8;
+    if (E.countdown > 0) {
+      const wd = 150;
+      HUD.panel(ctx, x - wd / 2, top, wd, 40);
+      HUD.text(ctx, `ROUND ${this.levelLabel}`, x, top + 4, { size: 7, align: 'center', color: '#f2a541' });
+      HUD.text(ctx, `${Math.ceil(E.countdown)}`, x, top + 14, { size: 16, align: 'center', color: '#ffffff' });
+      return;
+    }
+    if (!(E.breakLeft > 0)) return;
+    const left = E.breakLeft;
+    const secs = Math.ceil(left);
+    const urgent = left <= 5;
+    if (urgent && secs !== this.lastTick) Sound.play('uiClick');
+    this.lastTick = secs;
+    const wd = 190;
+    const h = 58;
+    HUD.panel(ctx, x - wd / 2, top, wd, h);
+    HUD.text(ctx, this.portal?.next || 'NEXT ROUND', x, top + 4, { size: 7, align: 'center', color: '#e0c0ff' });
+    HUD.text(ctx, `${secs}`, x, top + 14, { size: 16, align: 'center', color: urgent ? '#ff6a5a' : '#ffffff' });
+    HUD.bar(ctx, x - wd / 2 + 10, top + 36, wd - 20, 5, left / CONFIG.endless.breakTime, urgent ? '#ff5a4a' : '#b45aff', '#1c1410');
+    const up = w.players.filter((p) => !p.dead);
+    const n = up.filter((p) => this.isReady(p)).length;
+    const me = this.isReady(w.localPlayer);
+    HUD.text(ctx, w.players.length > 1 ? `READY ${n}/${up.length}${me ? '  (YOU)' : ''}` : me ? 'READY!' : 'STEP INTO THE PORTAL TO READY UP', x, top + 45, { size: 5, align: 'center', color: me ? '#9aff6a' : '#d8c8a0' });
   }
 
   victory() {
@@ -407,6 +644,7 @@ class DungeonRun {
       const inside = this.floor.roomAt(p.x, p.y, 1);
       if (inside && inside.state === 'idle' && !this.active) this.enter(inside, p);
     }
+    if (this.endless) this.updateEndless(dt);
     if (this.active) this.updateRoom(dt);
     if (this.active) this.containRoom(dt);
     this.updateSleepers(dt);
@@ -471,7 +709,7 @@ class DungeonRun {
     switch (r.type) {
       case 'combat':
         r.wave = 0;
-        r.waves = R.combat.waves[s];
+        r.waves = r.arena ? randInt(CONFIG.endless.waves[0], CONFIG.endless.waves[1]) : R.combat.waves[s];
         if (!this.wakeRoom(r)) this.spawnWave(r);
         break;
       case 'defend':
@@ -545,9 +783,10 @@ class DungeonRun {
     }
     this.totem = null;
     Sound.play('waveStart');
-    if (r.type !== 'boss') w.banner('ROOM CLEARED', 'A chest appeared', 1.6);
     for (const p of w.players) p.roomCleared(w);   // super buffs count down by rooms
     w.maybeDropHeart(r.cx, r.cy, 0.35);
+    if (this.endless) return this.endlessCleared(r);
+    if (r.type !== 'boss') w.banner('ROOM CLEARED', 'A chest appeared', 1.6);
     // reward chest (in the boss room it sits below the portal)
     const T = this.floor.T;
     const y = r.type === 'boss' ? this.portalSpot(r).y + 3 * T : r.cy + 0.5 * T;
@@ -591,6 +830,7 @@ class DungeonRun {
 
   /** Coins go into one hero's purse (each hero keeps their own for the whole run). */
   addCoins(n, hero) {
+    n = Endless.coins(hero, n);   // (the endless Midas Touch)
     hero.coins += n;
     hero.coinFlash = 0.25;
   }
@@ -606,7 +846,7 @@ class DungeonRun {
 
   /** True while a hero still has this stage's free upgrade to choose (not in boss practice, and while there's any left to give). */
   needsPick(hero) {
-    return !!hero && !this.practiceBoss && !this.startPicks[this.pickKey(hero)] && pickOffers(this, hero).length > 0;
+    return !!hero && !this.practiceBoss && !this.endless && !this.startPicks[this.pickKey(hero)] && pickOffers(this, hero).length > 0;
   }
 
   /** A stage's free upgrade: one of the hero's three gift offers. */
@@ -692,7 +932,7 @@ class DungeonRun {
   }
 
   /** Every potion price in this stage's shop is multiplied by this (shops cost more deeper in). */
-  get priceScale() { return this.byStage(CONFIG.run.shop.stagePrice); }
+  get priceScale() { return this.endless ? Endless.stageScale(this) : this.byStage(CONFIG.run.shop.stagePrice); }
 
   /** Upgrade store: pay to swap the three offers for three new ones. */
   rerollUpgrades(hero) {
@@ -765,6 +1005,7 @@ class DungeonRun {
   onEnemyKilled(e) {
     this.releaseSoul(e);
     Upgrades.onKill(this, e);
+    if (this.endless) Endless.onKill(this, e);
     const c = CONFIG.run.coins;
     if (e.exploded || e.cfg.coins === 0) return;
     let n;
@@ -819,6 +1060,7 @@ class DungeonRun {
     switch (r.type) {
       case 'combat':
         if (!allDead) return;
+        if (r.arena) Endless.onWaveCleared(this);   // (Wave Breaker)
         if (r.wave < r.waves) this.spawnWave(r);
         else this.finish(r);
         break;
@@ -843,6 +1085,7 @@ class DungeonRun {
       case 'boss':
         if (r.bossDown && !w.boss) {
           this.finish(r);
+          if (this.endless) break;   // (endlessCleared opened its portal)
           const spot = this.portalSpot(r);
           // after the run's last boss a blue portal opens to the gem vault
           const vault = !this.practiceBoss && !!this.floor.vaultRoom;
@@ -895,7 +1138,7 @@ class DungeonRun {
   spawnWave(r) {
     const c = CONFIG.run.combat;
     r.wave++;
-    const n = Math.round((this.byStage(c.perWave) + randInt(0, c.perWaveRandom)) * this.world.playerScale.count);
+    const n = Math.round((r.arena ? this.endlessPerWave() : this.byStage(c.perWave) + randInt(0, c.perWaveRandom)) * this.world.playerScale.count);
     const counts = {};
     for (let i = 0; i < n; i++) this.spawnIn(r, this.pickEnemy(counts));
     this.world.banner(`WAVE ${r.wave}/${r.waves}`, '', 1.2);
@@ -1054,19 +1297,21 @@ class DungeonRun {
     w.boss = Game.createBoss(type, at);
     const s = this.scale;
     const b = w.boss;
+    // endless: each boss's own factor so they're about equally hard (CONFIG.endless.bossNormalise)
+    const norm = (this.endless && CONFIG.endless.bossNormalise[type]) || {};
     // stage x party size, and in the later stages a little extra on top for bosses (the heroes have upgrades by then)
-    const hp = s.hp * (s.bossHp || 1) * w.playerScale.hp;
+    const hp = s.hp * (s.bossHp || 1) * (norm.hp || 1) * w.playerScale.hp;
     if (b.scaleHealth) b.scaleHealth(hp);   // the golem's health is in its parts
     else {
       b.maxHp = Math.round(b.maxHp * hp);
       b.hp = b.maxHp;
     }
-    b.cfg = scaleBossDamage(b.cfg, s.damage * (s.bossDamage || 1) * w.playerScale.damage * CONFIG.enemyDamage);
+    b.cfg = scaleBossDamage(b.cfg, s.damage * (s.bossDamage || 1) * (norm.damage || 1) * w.playerScale.damage * CONFIG.enemyDamage);
     r.bossName = b.name;
     r.bossDown = false;
     Music.play('boss');
     // its entrance plays as a cutscene that ends on its title card, then the fight starts
-    w.beginBossIntro(`${b.title} - Stage ${this.stage}`);
+    w.beginBossIntro(this.endless ? `${b.title} - ${this.levelLabel}` : `${b.title} - Stage ${this.stage}`);
   }
 
   onBossDefeated() {
@@ -1095,8 +1340,9 @@ class DungeonRun {
   }
 
   /** Someone used the portal: the whole party goes on to the next stage (or out, after the last). */
-  enterPortal() {
+  enterPortal(hero) {
     const portal = this.portal;
+    if (portal.endless) return this.toggleReady(hero);   // (endless: the portal takes everyone when the break ends)
     this.portal = null;
     if (this.practiceBoss) this.world.events.onPracticeReturn?.();   // boss practice: back to the range
     else if (portal.vault) this.enterVault();
@@ -1180,6 +1426,10 @@ class DungeonRun {
    */
   gemsForProgress() {
     if (this.practiceBoss || this.testBoss) return 0;
+    if (this.endless) {
+      const G = CONFIG.endless.gems;
+      return this.endless.roundsCleared * G.perRound + this.endless.bossesBeaten * G.perBoss;
+    }
     const G = CONFIG.gems;
     const rooms = this.floor.rooms.filter((r) => LOCKING_ROOMS.includes(r.type) && r.type !== 'boss');
     const cleared = rooms.filter((r) => r.state === 'cleared').length;
@@ -1735,6 +1985,7 @@ class DungeonRun {
     if (this.portal && dist(p.x, p.y, this.portal.x, this.portal.y) < 48) p.nearProp = this.portal;
     else for (const pr of this.props) {
       if (pr.opened || pr.ground) continue;
+      if (pr.arrive !== undefined && this.time < pr.arrive + 0.45) continue;   // still teleporting in
       if (pr.kind === 'puzzle' && pr.state !== 'idle') continue;   // busy with a pattern
       if (pr.kind === 'helper' && pr.hired?.[p.netId || 'solo']) continue;   // they're already following this hero
       if (pr.kind === 'hole' && (pr.reveal || 0) < 1) continue;   // still under its trapdoor
@@ -1744,7 +1995,7 @@ class DungeonRun {
     const pr = p.nearProp;
     if (!pr || !Input.pressed('interact')) return;
     Input.consume('interact');
-    if (pr.kind === 'portal') return this.enterPortal();
+    if (pr.kind === 'portal') return this.enterPortal(p);
     if (pr.kind === 'rewardChest') return this.openChest(pr);
     if (pr.kind === 'secretChest') return this.openSecretChest(pr);
     if (pr.kind === 'gemChest') return this.openGemChest(pr);
@@ -2254,6 +2505,7 @@ class DungeonRun {
     if (this.themeId === 'fortress') FortressDecor.drawLava(this, ctx, this.world.camera);   // the lava flowing
     this.drawRubble(ctx);
     this.decor.drawGround(ctx, this.world.camera);
+    if (this.endless) Endless.drawFields(ctx, this);   // (Revitalize)
     for (const e of this.sleepers) e.drawGround(ctx);
     // spike pads: a riveted iron plate with hazard-striped corners, glowing red as it's about to fire
     for (const pad of this.spikePads) {
@@ -2515,12 +2767,47 @@ class DungeonRun {
     ctx.fillRect(x - 40, y - 40, 80, 80);
     ctx.restore();
     const near = this.world.localPlayer.nearProp === P;
+    if (P.endless) {
+      // endless: step in to say you're ready (again to take it back); everyone goes through when the break ends
+      const ready = this.isReady(this.world.localPlayer);
+      if (near) HUD.text(ctx, `[${Settings.prompt('interact')}] ${ready ? 'NOT READY' : 'READY'}`, x, y - 50, { size: 8, align: 'center', color: '#ffe680' });
+      else HUD.text(ctx, ready ? 'READY!' : P.next, x, y - 46, { size: 7, align: 'center', color: ready ? '#9aff6a' : '#e0c0ff' });
+      return;
+    }
     if (near) HUD.text(ctx, `[${Settings.prompt('interact')}] ${P.label}`, x, y - 50, { size: 8, align: 'center', color: '#ffe680' });
     else HUD.text(ctx, this.practiceBoss ? 'PRACTICE RANGE' : P.vault ? 'GEM VAULT' : this.stage < 3 && !P.exit ? 'NEXT STAGE' : 'EXIT', x, y - 46, { size: 7, align: 'center', color: blue ? '#bfe0ff' : '#e0c0ff' });
   }
 
-  /** Placeholder props: a simple stand per kind, with a label. */
+  /**
+   * A prop that teleports in (the endless shop, at `arrive`): a pillar of light comes down where it will
+   * stand, and with a flash it's there, the light fading off it.
+   */
   drawProp(ctx, pr) {
+    if (pr.arrive === undefined) return this.drawPropBody(ctx, pr);
+    const k = (this.time - pr.arrive) / 0.9;
+    if (k < 0) return;
+    if (k >= 0.5) this.drawPropBody(ctx, pr);
+    if (k >= 1) return;
+    const { x, y } = pr;
+    const grow = Math.min(1, k / 0.5);
+    const fade = k < 0.5 ? 1 : 1 - (k - 0.5) / 0.5;
+    const wd = 34 * (k < 0.5 ? grow : 1 + (k - 0.5) * 0.6);
+    const rgb = pr.kind === 'enchanter' ? '140, 180, 255' : '255, 150, 180';
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createLinearGradient(x - wd / 2, 0, x + wd / 2, 0);
+    g.addColorStop(0, `rgba(${rgb}, 0)`);
+    g.addColorStop(0.5, `rgba(255, 255, 255, ${0.9 * fade})`);
+    g.addColorStop(1, `rgba(${rgb}, 0)`);
+    ctx.fillStyle = g;
+    ctx.fillRect(x - wd / 2, y - 260 * grow, wd, 260 * grow + 6);
+    PFX.ring(ctx, x, y + 2, 30 * grow, 16 * grow, `rgba(${rgb}, ${fade})`, 2, { thick: 2 });
+    if (k >= 0.5 && k < 0.62) PFX.glow(ctx, x, y - 30, 70, rgb, 1 - (k - 0.5) / 0.12);
+    ctx.restore();
+  }
+
+  /** Placeholder props: a simple stand per kind, with a label. */
+  drawPropBody(ctx, pr) {
     const x = Math.round(pr.x);
     const y = Math.round(pr.y);
     if (pr.kind === 'hole' || pr.kind === 'holeExit') return this.drawHole(ctx, pr);
@@ -2833,6 +3120,7 @@ class DungeonRun {
     const x = Math.round(pr.x);
     const y = Math.round(pr.y);
     if (pr.opened) return;
+    if (pr.arrive !== undefined && this.time < pr.arrive + 0.45) return;   // (still teleporting in)
     if (pr.kind === 'helper' && pr.hired?.[this.world.localPlayer.netId || 'solo']) return;   // the camp's empty: they're with you
     const near = this.world.localPlayer.nearProp === pr;
     const npc = ['shopkeeper', 'chef', 'enchanter', 'pawn', 'restaurant5', ...SPECIAL_KEEPERS].includes(pr.kind);
@@ -3105,7 +3393,10 @@ class DungeonRun {
 
   /** Top-right: theme + stage, the room objective, and the minimap. */
   drawHud(ctx) {
-    HUD.text(ctx, this.testBoss ? `TEST DUNGEON  ${this.theme.name.toUpperCase()}` : `${this.theme.name.toUpperCase()}  STAGE ${this.stage}/3`, CONFIG.screen.width - 14, 14, { size: 9, align: 'right', color: '#f2a541' });
+    const title = this.testBoss ? `TEST DUNGEON  ${this.theme.name.toUpperCase()}`
+      : this.endless ? `ENDLESS  ${this.theme.name.toUpperCase()}  ${this.levelLabel}`
+        : `${this.theme.name.toUpperCase()}  STAGE ${this.stage}/3`;
+    HUD.text(ctx, title, CONFIG.screen.width - 14, 14, { size: 9, align: 'right', color: '#f2a541' });
     const goal = this.objectiveText();
     if (goal) HUD.text(ctx, goal, CONFIG.screen.width - 14, 30, { size: 7, align: 'right' });
     this.drawMinimap(ctx, CONFIG.screen.width - 14, 46);
@@ -3114,6 +3405,7 @@ class DungeonRun {
       HUD.text(ctx, Touch.enabled ? 'TAP A ROOM TO TELEPORT' : 'CLICK A ROOM TO TELEPORT', L.left + L.w, L.top + L.h + 6, { size: 5, align: 'right', color: '#a8d8ff' });
     }
     this.drawTimer(ctx);
+    if (this.endless) Endless.drawSlots(ctx, this.world.localPlayer);
   }
 
   /** The minimap's layout on screen (see drawMinimap): its top-left, each grid cell's size and each room box's size. */
@@ -3183,6 +3475,7 @@ class DungeonRun {
    * seconds flash red and tick.
    */
   drawTimer(ctx) {
+    if (this.endless) this.drawEndlessTimer(ctx);
     const r = this.active;
     if (!r || !(r.type === 'survival' || r.type === 'defend') || !(r.timeLeft > 0) || r.retry > 0) return;
     const left = r.timeLeft;
@@ -3214,6 +3507,8 @@ class DungeonRun {
   objectiveText() {
     const r = this.active;
     const w = this.world;
+    if (this.endless && this.endless.countdown > 0) return 'GET READY';
+    if (this.portal?.endless) return 'STEP INTO THE PORTAL WHEN READY';
     if (this.portal) return this.portal.exit ? 'LEAVE THE DUNGEON' : 'ENTER THE PORTAL';
     if (this.props.some((pr) => pr.kind === 'gemChest' && !pr.opened)) return 'OPEN THE GEM CHEST';
     if (!r) {

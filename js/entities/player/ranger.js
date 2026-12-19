@@ -1,5 +1,5 @@
-// Archer (class id 'ranger'): LMB arrow, RMB fire/ice arrow (choose with LMB/RMB),
-// E rapid fire, F camo (invisible + fast, broken by attacking),
+// Archer (class id 'ranger'): LMB arrow, RMB camo (invisible + fast, broken by attacking),
+// E rapid fire, F fire/ice arrow (then choose with LMB fire / RMB ice),
 // Q arrow volley (mark an area, then LMB rains arrows).
 
 // pixel effect colours: the archer's hood greens and linen, plus fire and frost
@@ -30,12 +30,12 @@ class Ranger extends Player {
     const c = this.cfg;
     this.weapon = Sprites.weapons.bow;
     this.maxCooldowns = {
-      primary: c.arrow.cooldown, secondary: c.elemental.cooldown, e: c.rapidFire.cooldown,
-      f: c.camo.cooldown, dodge: this.dodgeCooldown,
+      primary: c.arrow.cooldown, secondary: c.camo.cooldown, e: c.rapidFire.cooldown,
+      f: c.elemental.cooldown, dodge: this.dodgeCooldown,
     };
-    this.icons = { primary: 'ARROW', secondary: 'FIRE/ICE', e: 'RAPID', f: 'CAMO', q: 'VOLLEY' };
+    this.icons = { primary: 'ARROW', secondary: 'CAMO', e: 'RAPID', f: 'FIRE/ICE', q: 'VOLLEY' };
     this.targeting = false;     // Q pressed: choosing where the volley lands
-    this.choosingArrow = false; // RMB pressed: LMB fire arrow, RMB ice arrow
+    this.choosingArrow = false; // F pressed: LMB fire arrow, RMB ice arrow
     this.targetPos = { x, y };
     this.volleys = [];
     this.clouds = [];           // Cloud of Confusion smoke: { x, y, t, tick }
@@ -106,11 +106,11 @@ class Ranger extends Player {
     Sound.play('bowShot');
   }
 
-  // ---------- F: swift camo ----------
+  // ---------- RMB: swift camo ----------
 
-  abilityF(world) {
+  secondary(world) {
     const c = this.cfg.camo;
-    this.cooldowns.f = c.cooldown;
+    this.cooldowns.secondary = c.cooldown;
     this.choosingArrow = false;
     this.targeting = false;
     this.camo = c.duration;
@@ -139,19 +139,19 @@ class Ranger extends Player {
     Sound.play('rapidFire');
   }
 
-  // ---------- RMB: fire / ice arrow ----------
+  // ---------- F: fire / ice arrow ----------
 
-  /** RMB opens the choice; the next click fires the arrow (LMB fire, RMB ice). */
-  secondary() {
-    this.choosingArrow = true;
+  /** F opens the choice (F again puts the arrow away); the next click fires it (LMB fire, RMB ice). */
+  abilityF() {
+    this.choosingArrow = Touch.enabled || !this.choosingArrow;   // (a phone's arrow buttons always open it: they pick for you)
     this.targeting = false;
-    Sound.play('bowDraw');
+    Sound.play(this.choosingArrow ? 'bowDraw' : 'uiClick');
   }
 
   shootElemental(world, c, opts) {
     this.breakCamo(world);
     this.choosingArrow = false;
-    this.cooldowns.secondary = this.cfg.elemental.cooldown;
+    this.cooldowns.f = this.cfg.elemental.cooldown;
     this.cooldowns.primary = 0.25; // so the choosing click doesn't also loose a normal arrow
     this.recoil = 0.15;
     world.playerProjectiles.push(new Projectile({
@@ -497,7 +497,7 @@ class Ranger extends Player {
   /** Ability outlines while a key is held: rapid fire on herself, the elemental arrow's line, the volley's circle. */
   /** Rapid fire: round himself. Volley: a green rain zone placed on a spot. Fire / ice arrow (touch): a dash of fire or frost. */
   abilityPreview(slot) {
-    if (slot === 'secondary' && Touch.enabled) {
+    if (slot === 'f' && Touch.enabled) {
       const ice = Touch.holding('ice');
       return { lane: { x: this.pivotX, y: this.pivotY, angle: this.aim, length: 320, width: 10, arrow: true }, rgb: ice ? '150, 210, 255' : '255, 130, 60' };
     }

@@ -27,6 +27,8 @@ class FloorMap extends Dungeon {
    * opts.practice: a boss practice floor (from the practice range): only the start room and the boss room.
    * opts.vault: the run's last floor: it also has the gem vault, sealed off like the secret room (the
    *   last boss's blue portal is the way in).
+   * opts.endless: an endless round's floor: 'arena' (one big fight room, where the heroes arrive) or
+   *   'boss' (like boss practice: a small entrance room and the boss's room).
    */
   constructor(stage, themeId, seed = Math.floor(Math.random() * 1e9), opts = {}) {
     super({ custom: true });
@@ -36,6 +38,7 @@ class FloorMap extends Dungeon {
     this.bossType = opts.boss || null;
     this.practice = !!opts.practice;   // boss practice: just a small entrance room and the boss's room
     this.test = !!opts.test;           // the test dungeon: a fixed floor with one of every room (see testLayout)
+    this.endless = opts.endless || null;   // an endless round: 'arena' or 'boss' (see layout)
     this.hasVault = (!!opts.vault || this.test) && !this.practice;
     this.seed = seed;
     this.T = CONFIG.tileSize;
@@ -55,7 +58,7 @@ class FloorMap extends Dungeon {
     this.bridges = new Map();     // ...and the lava tiles a stone bridge crosses: idx -> { across, side }
     this.chunks = new Map();
     this.generate();
-    const s = this.startRoom;
+    const s = this.startRoom || this.arenaRoom;
     this.center = { x: s.cx, y: s.cy };
     this.playerStart = { x: s.cx, y: s.cy + this.T };
   }
@@ -94,8 +97,16 @@ class FloorMap extends Dungeon {
       this.links.push({ a: a.id, b: b.id });
     };
 
-    // boss practice: the entrance room, and the boss room beside it (entered from the side)
-    if (this.practice) {
+    // an endless round's arena: one big fight room in the middle cell, where the heroes arrive
+    if (this.endless === 'arena') {
+      const arena = addRoom(Math.floor(g.cols / 2), Math.floor(g.rows / 2));
+      arena.arena = true;
+      arena.size = CONFIG.endless.arena;
+      return true;
+    }
+
+    // boss practice (and an endless boss round): the entrance room, and the boss room beside it (entered from the side)
+    if (this.practice || this.endless === 'boss') {
       const start = addRoom(Math.floor(g.cols / 2) - 1, Math.floor(g.rows / 2));
       const boss = addRoom(Math.floor(g.cols / 2), Math.floor(g.rows / 2));
       link(start, boss);
@@ -243,7 +254,7 @@ class FloorMap extends Dungeon {
    */
   placeRoom(r) {
     const g = CONFIG.run.grid;
-    const size = ROOM_SIZES[r.type];
+    const size = r.size || ROOM_SIZES[r.type];
     const roll = (v) => (Array.isArray(v) ? randInt(v[0], v[1]) : v) | 1;
     const w = roll(size[0]);
     const h = roll(size[1]);
@@ -344,6 +355,8 @@ class FloorMap extends Dungeon {
   // ---------- queries ----------
 
   get startRoom() { return this.rooms.find((r) => r.type === 'start'); }
+  /** An endless round's arena (its one fight room), or undefined. */
+  get arenaRoom() { return this.rooms.find((r) => r.arena); }
 
   /** The room whose floor contains (x, y), or null (walls, hallways). margin in tiles shrinks the room. */
   roomAt(x, y, margin = 0) {

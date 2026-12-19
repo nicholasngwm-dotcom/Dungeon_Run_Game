@@ -608,25 +608,30 @@ const HUD = {
    * the mouse ({ u, x, y, s, cd }) or null.
    */
   drawUpgradeTiles(ctx, p, x0, y0, perRow) {
-    const owned = SHOP_UPGRADES.filter((u) => p.upgradeLevels[u.id]);
+    // the endless dungeon: its own cards (rarity-coloured frames, copies in the corner); a carried-over card
+    // shows its main-game upgrade's cooldown, stacks and flashes
+    const endless = !!p.lastWorld?.run?.endless;
+    const owned = endless
+      ? Endless.owned(p).map(({ u, n }) => ({ u, n, main: u.carry ? UPGRADE_BY_ID[u.carry] : null, img: Endless.iconOf(u), frame: ENDLESS_RARITIES[u.rarity].color }))
+      : SHOP_UPGRADES.filter((u) => p.upgradeLevels[u.id]).map((u) => ({ u, n: 1, main: u, img: Sprites.upgrades[u.id], frame: u.hero ? '#ffd34a' : null }));
     const now = p.lastWorld?.time ?? 0;
     const flash = p.upg?.flash || {};
     const m = Input._mouse;
     const s = 22;
     let hover = null;
-    owned.forEach((u, i) => {
+    owned.forEach(({ u, n, main, img, frame }, i) => {
       const x = x0 + (i % perRow) * UPGRADE_TILE;
       const y = y0 + Math.floor(i / perRow) * UPGRADE_TILE;
-      const info = u.hud ? u.hud(p) : {};
+      const info = main?.hud ? main.hud(p) : {};
       this.panel(ctx, x, y, s, s);
-      if (u.hero) {
-        ctx.fillStyle = '#ffd34a';
+      if (frame) {
+        ctx.fillStyle = frame;
         ctx.fillRect(x - 1, y - 1, s + 2, 1);
         ctx.fillRect(x - 1, y + s, s + 2, 1);
         ctx.fillRect(x - 1, y, 1, s);
         ctx.fillRect(x + s, y, 1, s);
       }
-      ctx.drawImage(Sprites.upgrades[u.id], x + 1, y + 1);
+      ctx.drawImage(img, x + 1, y + 1);
       const cd = info.cd || 0;
       if (cd > 0) {
         const r = clamp(cd / (info.max || 1), 0, 1);
@@ -642,19 +647,34 @@ const HUD = {
         ctx.restore();
       }
       if (info.count) this.text(ctx, `${info.count}`, x + s - 1, y + s - 7, { size: 5, align: 'right', color: '#ffe680' });
-      const since = now - (flash[u.id] ?? -99);
+      if (n > 1) {
+        // copies owned: a little badge on the top-right corner
+        const label = `x${n}`;
+        const bw = label.length * 4 + 3;
+        ctx.fillStyle = 'rgba(10, 6, 18, 0.85)';
+        ctx.fillRect(x + s - bw, y - 3, bw + 2, 8);
+        this.text(ctx, label, x + s + 1, y - 2, { size: 5, align: 'right', color: '#ffffff' });
+      }
+      const since = now - (flash[main?.id ?? u.id] ?? -99);
       if (since >= 0 && since < 0.5) {
         ctx.fillStyle = `rgba(255, 255, 240, ${0.8 * (1 - since / 0.5)})`;
         ctx.fillRect(x, y, s, s);
       }
-      if (m.x >= x && m.x < x + s && m.y >= y && m.y < y + s) hover = { u, x, y, s, cd };
+      if (m.x >= x && m.x < x + s && m.y >= y && m.y < y + s) hover = { u, n, x, y, s, cd };
     });
     return hover;
   },
 
   /** What an upgrade tile under the mouse does (and its cooldown). */
   upgradeTooltip(ctx, hover) {
-    const { u, cd } = hover;
+    const { u, cd, n } = hover;
+    if (u.rarity) {
+      // an endless card: its rarity, copies, and what it does
+      const R = ENDLESS_RARITIES[u.rarity];
+      const copies = R.oneTime ? '' : ` Copies: ${n}${u.max && u.max !== Infinity ? ` of ${u.max}` : ''}.${u.more ? ` Each copy: ${u.more}.` : ''}`;
+      this.tooltip(ctx, hover.x + hover.s / 2, hover.y - 4, `${u.name}${n > 1 ? ` x${n}` : ''} (${R.name.toUpperCase()})`, R.color, u.desc + copies);
+      return;
+    }
     const who = u.hero ? ` (${CONFIG.classes[u.hero].name.toUpperCase()})` : '';
     const cdText = u.cooldown ? (cd > 0 ? ` Recharging: ${Math.ceil(cd)}s.` : ` Cooldown ${u.cooldown >= 60 ? `${u.cooldown / 60} min` : `${u.cooldown}s`}: ready.`) : '';
     this.tooltip(ctx, hover.x + hover.s / 2, hover.y - 4, u.name + who, u.color, u.desc + cdText);
@@ -776,6 +796,39 @@ const HUD = {
       const icon = Sprites.potions[p.inventory[drag.from].id];
       ctx.drawImage(icon, m.x - icon.width / 2, m.y - icon.height / 2);
       if (!this.inBag(m.x, m.y)) this.text(ctx, 'DROP', m.x, m.y + 16, { size: 6, align: 'center', color: '#ffe680' });
+    }
+    if (p.lastWorld?.run?.endless && !Touch.enabled) this.drawFlask(ctx, p, hover < 0 && !drag);
+  },
+
+  /**
+   * The endless dungeon's flask: its own slot past the bag (not one of the numbered ones), a small health
+   * potion that never runs out, with its key (H) and, while it refills, a dark sweep and the seconds left.
+   */
+  drawFlask(ctx, p, canHover) {
+    const last = this.bagSlotRect(p.inventory.length - 1);
+    const s = last.s;
+    const sx = last.x + last.s + 16;
+    const sy = last.y;
+    this.text(ctx, 'FLASK', sx + 2, sy - 9, { size: 5, color: '#ff9aa8' });
+    this.panel(ctx, sx, sy, s, s);
+    ctx.fillStyle = 'rgba(120, 20, 30, 0.35)';
+    ctx.fillRect(sx + 3, sy + 3, s - 6, s - 6);
+    const icon = Sprites.potions['health-potion'];
+    ctx.drawImage(icon, sx + s / 2 - icon.width / 2, sy + s / 2 - icon.height / 2 + 2);
+    const cd = p.endless?.flask || 0;
+    const F = CONFIG.endless.flask;
+    if (cd > 0) {
+      const k = cd / F.cooldown;
+      ctx.fillStyle = 'rgba(10, 6, 18, 0.7)';
+      ctx.fillRect(sx, sy + s * (1 - k), s, s * k);
+      this.text(ctx, `${Math.ceil(cd)}s`, sx + s / 2, sy + s / 2 - 4, { size: 7, align: 'center', color: '#ffffff' });
+    }
+    this.readyFlash(ctx, 'flask', cd, sx, sy, s, s);
+    this.text(ctx, Settings.label('quickHeal'), sx + 3, sy + 3, { size: 6, color: '#f2a541' });
+    const m = Input._mouse;
+    if (canHover && m.x >= sx && m.x < sx + s && m.y >= sy && m.y < sy + s) {
+      const heal = Math.round(F.heal * Upgrades.potionScale(p));
+      this.tooltip(ctx, sx + s / 2, sy - 24, 'Endless Flask', '#ff9aa8', `Heals ${heal} HP. Never runs out: refills ${F.cooldown}s after each drink. Press ${Settings.label('quickHeal')} to drink.`);
     }
   },
 
@@ -1142,7 +1195,8 @@ const HUD = {
     const w = 600;
     const perRow = Math.floor((w - 60) / UPGRADE_TILE);
     // every hero's row: name and stats, then their upgrades underneath (one or more strips)
-    const strips = (p) => Math.max(1, Math.ceil(Object.keys(p.upgradeLevels).length / perRow));
+    const tiles = (p) => (p.lastWorld?.run?.endless ? Endless.owned(p).length : Object.keys(p.upgradeLevels).length);
+    const strips = (p) => Math.max(1, Math.ceil(tiles(p) / perRow));
     const rowH = (p) => 30 + strips(p) * UPGRADE_TILE + 4;
     const h = 74 + players.reduce((a, p) => a + rowH(p), 0);
     const x = this.W / 2 - w / 2;
@@ -1153,7 +1207,7 @@ const HUD = {
     const run = game.run;
     const secs = Math.floor(game.time);
     this.text(ctx, 'SCOREBOARD', x + 14, y + 10, { size: 12, color: '#f2a541' });
-    this.text(ctx, `${run.testBoss ? 'TEST DUNGEON' : `${run.theme.name.toUpperCase()}  STAGE ${run.stage}/3`}   ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`, x + w - 14, y + 14, { size: 7, align: 'right', color: '#d8c8a0' });
+    this.text(ctx, `${run.testBoss ? 'TEST DUNGEON' : run.endless ? `ENDLESS ${run.theme.name.toUpperCase()}  ${run.levelLabel}` : `${run.theme.name.toUpperCase()}  STAGE ${run.stage}/3`}   ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`, x + w - 14, y + 14, { size: 7, align: 'right', color: '#d8c8a0' });
     const colX = (i) => x + 250 + i * 72;
     cols.forEach(([label, , color], i) => this.text(ctx, label, colX(i), y + 40, { size: 6, align: 'center', color }));
     ctx.fillStyle = 'rgba(220, 180, 76, 0.35)';
@@ -1185,7 +1239,7 @@ const HUD = {
         if (top) PFX.star(ctx, colX(i) + 26, ry + 10, 2, '#ffd34a', '#ffffff');
       });
       // their upgrades
-      if (Object.keys(p.upgradeLevels).length) hover = this.drawUpgradeTiles(ctx, p, x + 48, ry + 30, perRow) || hover;
+      if (tiles(p)) hover = this.drawUpgradeTiles(ctx, p, x + 48, ry + 30, perRow) || hover;
       else this.text(ctx, 'NO UPGRADES YET', x + 48, ry + 36, { size: 5, color: '#6a5a7e' });
       ry += rowH(p);
     });

@@ -1160,22 +1160,25 @@ const Bardsong = {
       74, 72, 71, 69, 64, 69],
   },
 
-  /** One plucked lute string: a bright attack mellowing as it rings out. soft = the calming tune's gentler touch. */
-  pluck(midi, { delay = 0, vol = 0.1, dur = 0.55, soft = false, bus = null } = {}) {
+  /**
+   * One plucked lute string: a bright attack mellowing as it rings out. soft = the calming tune's gentler touch;
+   * mellow = rounder and less biting (her basic strums, heard all the time).
+   */
+  pluck(midi, { delay = 0, vol = 0.1, dur = 0.55, soft = false, mellow = false, bus = null } = {}) {
     const c = Sound.ctx;
     if (!c) return;
     const t = c.currentTime + delay;
     const f = 440 * 2 ** ((midi - 69) / 12);
     const lp = c.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(soft ? 1600 : 3200, t);
-    lp.frequency.exponentialRampToValueAtTime(soft ? 380 : 600, t + dur);
+    lp.frequency.setValueAtTime(soft ? 1600 : mellow ? 2000 : 3200, t);
+    lp.frequency.exponentialRampToValueAtTime(soft ? 380 : mellow ? 450 : 600, t + dur);
     const g = c.createGain();
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(vol, t + (soft ? 0.012 : 0.004));
+    g.gain.exponentialRampToValueAtTime(vol, t + (soft ? 0.012 : mellow ? 0.008 : 0.004));
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     lp.connect(g).connect(bus || Sound.sfxBus);
-    for (const [type, mul, v] of [['sawtooth', 1, soft ? 0.25 : 0.5], ['triangle', 1, 0.6], ['triangle', 2, 0.3]]) {
+    for (const [type, mul, v] of [['sawtooth', 1, soft ? 0.25 : mellow ? 0.3 : 0.5], ['triangle', 1, 0.6], ['triangle', 2, mellow ? 0.2 : 0.3]]) {
       const o = c.createOscillator();
       const og = c.createGain();
       o.type = type;
@@ -1195,7 +1198,8 @@ const Bardsong = {
     bard.melodyAt = bard.melodyAt || { energetic: 0, calming: 0 };
     for (let i = 0; i < 3; i++) {
       const n = mel[(bard.melodyAt[tune] + i) % mel.length];
-      this.pluck(n, { delay: i * (soft ? 0.09 : 0.055), vol: soft ? 0.08 : 0.09, dur: soft ? 0.8 : 0.45, soft });
+      // (quieter and rounder than her other songs: it plays with every attack, so it shouldn't grate)
+      this.pluck(n, { delay: i * (soft ? 0.09 : 0.055), vol: soft ? 0.05 : 0.055, dur: soft ? 0.8 : 0.45, soft, mellow: true });
     }
     bard.melodyAt[tune] = (bard.melodyAt[tune] + 3) % mel.length;
   },

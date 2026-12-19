@@ -505,7 +505,7 @@ const Upgrades = {
   },
 
   /** How much faster basic attacks come back right now (Adrenaline Rush). */
-  rushScale(p) { return p.upg?.rush > 0 ? 1 + UPGRADE_BY_ID.adrenalineRush.attackSpeed : 1; },
+  rushScale(p) { return (p.upg?.rush > 0 ? 1 + UPGRADE_BY_ID.adrenalineRush.attackSpeed : 1) * Endless.attackScale(p); },   // (and the endless Berserker's Pact)
 
   /** Resurrect (Priestess): owned, and not yet used this stage. */
   canResurrect(p) { return this.has(p, 'resurrect') && !this.state(p).resurrected; },
@@ -689,7 +689,7 @@ const Upgrades = {
 
   panicking(p) { return this.has(p, 'panicGetaway') && !p.dead && p.hp < p.maxHp * 0.5; },
 
-  speedScale(p) { return this.panicking(p) ? 1.2 : 1; },
+  speedScale(p) { return (this.panicking(p) ? 1.2 : 1) * Endless.speedScale(p); },   // (and the endless jackpot)
 
   burstCooldown(p) { return p.dodgeCooldown * 1.6; },
 
@@ -1023,10 +1023,18 @@ const Upgrades = {
   // ---------- shops, energy and projectiles ----------
 
   /** How much more a health or regeneration potion heals this hero (Higher Potion Dosage). */
-  potionScale(p) { return this.has(p, 'potionDosage') ? UPGRADE_BY_ID.potionDosage.scale : 1; },
+  potionScale(p) {
+    const n = p?.endlessLevels?.potionDosage;   // (the endless card stacks: +25% a copy)
+    if (n) return 1 + 0.25 * n;
+    return this.has(p, 'potionDosage') ? UPGRADE_BY_ID.potionDosage.scale : 1;
+  },
 
   /** What this hero pays of a shop price (Discount Cards: 10% off). */
-  priceScale(hero) { return this.has(hero, 'discountCards') ? 1 - UPGRADE_BY_ID.discountCards.discount : 1; },
+  priceScale(hero) {
+    const n = hero?.endlessLevels?.discountCards;   // (the endless card stacks: 10% a copy)
+    if (n) return 1 - UPGRADE_BY_ID.discountCards.discount * n;
+    return this.has(hero, 'discountCards') ? 1 - UPGRADE_BY_ID.discountCards.discount : 1;
+  },
 
   /** How much faster this hero's energy comes back (Energy Drink). */
   energyScale(p) { return p.resource?.name === 'ENERGY' && this.has(p, 'energyDrink') ? UPGRADE_BY_ID.energyDrink.rate : 1; },
@@ -1405,8 +1413,10 @@ const Shop = {
     this.mode = mode;
     this.justChose = null;
     this.forgeReveal = null;
+    this.summonCards = mode === 'endless' ? 'all' : null;   // (Bram's endless cards are summoned in as the window opens)
     const lines = {
       potions: ['Fresh from the cauldron!', 'One sip and you\'ll feel brand new, dear.', 'Mind the fizzy ones.'],
+      endless: ['Quickly now, the portal will not wait!', 'Fresh runes for the next round. Take what you can carry.', 'Rarer runes surface the deeper you go...'],
       upgrades: ['Power has a price, adventurer. Take as much as you can carry.', 'Each enchantment I bind costs a little more than the last.', 'Not to your liking? The runes can show you others... for a fee.'],
       pick: ['Before you go deeper: the runes offer you one gift. Choose it well.', 'A new stage, a new gift. Take one.'],
       sell: ['Let us see what you have got.', 'Everything has a price. Mine is just... smaller.', 'No haggling, friend. Tobin pays fair. Ish.'],
@@ -1428,12 +1438,18 @@ const Shop = {
   /** Everything the window shows, to notice changes. */
   signature() {
     const p = this.hero;
-    return JSON.stringify([this.mode, p.coins, p.upgradeLevels, p.inventory, this.run.shopState(p), this.run.potionStock, this.run.startPicks, p.forged, p.forgePending, this.forgeReveal]);
+    // Bram's endless cards: only what's on them (coins and affordability update every frame, see tickEndless)
+    if (this.mode === 'endless') return JSON.stringify([this.mode, p.endlessLevels, this.run.endlessShop?.[p.netId || 'solo'], this.run.isReady(p), this.run.portal?.next]);
+    return JSON.stringify([this.mode, p.coins, p.upgradeLevels, p.inventory, this.run.shopState(p), this.run.potionStock, this.run.startPicks, p.forged, p.forgePending, this.forgeReveal,
+      p.endlessLevels, this.run.endlessShop?.[p.netId || 'solo'], this.run.endless && this.run.isReady(p)]);
   },
 
   /** Re-renders if anything shown changed since last time. */
   refresh() {
     if (!this.isOpen || !this.run) return;
+    // the endless break ended (the party went through the portal): the shop closes
+    if (this.run.endless && (this.mode === 'endless' || this.mode === 'potions') && !(this.run.endless.breakLeft > 0)) { App.closePanel(); return; }
+    if (this.mode === 'endless') this.tickEndless();
     if (this.signature() !== this.shown) this.render();
   },
 
@@ -1441,16 +1457,18 @@ const Shop = {
     this.shown = this.signature();
     const p = this.hero;
     document.getElementById('shop-coins').textContent = p.coins;
-    const titles = { potions: "Mira's Potions", upgrades: "Bram's Enchantments", pick: 'A Gift for the Journey', sell: "Tobin's Trade-ins", forge: "Borin's Forge", trade: "Wren's Wares" };
+    const titles = { potions: "Mira's Potions", upgrades: "Bram's Enchantments", endless: "Bram's Enchantments", pick: 'A Gift for the Journey', sell: "Tobin's Trade-ins", forge: "Borin's Forge", trade: "Wren's Wares" };
     document.getElementById('shop-title').textContent = titles[this.mode];
     document.getElementById('shop-leave').classList.toggle('hidden', this.mode === 'pick' && this.run.needsPick(p));
     const grid = document.getElementById('shop-items');
-    grid.className = `shop-items ${this.mode === 'pick' || this.mode === 'forge' ? 'upgrades' : this.mode === 'trade' ? 'sell' : this.mode}`;
+    grid.className = `shop-items ${this.mode === 'endless' ? 'enchant' : this.mode === 'pick' || this.mode === 'forge' ? 'upgrades' : this.mode === 'trade' ? 'sell' : this.mode}`;
+    document.getElementById('screen-shop').classList.toggle('enchant-mode', this.mode === 'endless');
     if (this.mode === 'forge') Forge.render(this, grid, p);
     else if (this.mode === 'trade') this.renderTrade(grid, p);
     else if (this.mode === 'potions') this.renderPotions(grid, p);
     else if (this.mode === 'sell') this.renderSell(grid, p);
     else if (this.mode === 'pick') this.renderPick(grid, p);
+    else if (this.mode === 'endless') this.renderEndless(grid, p);
     else this.renderUpgrades(grid, p);
   },
 
@@ -1723,7 +1741,14 @@ const Shop = {
   onPurchase(hero, what, ok) {
     if (!this.run || hero !== this.hero) return;
     if (ok) {
-      Sound.play('buy');
+      if (what !== 'bind' && what !== 'unbind') Sound.play('buy');   // (binding costs nothing: no coin sound)
+      if (what === 'reroll' && this.mode === 'endless') { this.summonCards = 'all'; this.rerolled = true; }
+      if (what === 'bind' || what === 'unbind') {
+        Sound.play(what === 'bind' ? 'magic' : 'uiClick');
+        this.say(what === 'bind' ? vchoose(['Bound. It will wait for you.', 'Sealed to your name. No one else touches it.', 'I will keep that one aside, friend.']) : vchoose(['Released. The runes may take it back.', 'Unbound. As you wish.']));
+        this.render();
+        return;
+      }
       if (what === 'reroll') this.say(vchoose(['Hmm... how about these?', 'Fresh choices, fresh fortunes.', 'The runes shift...']));
       else if (what === 'potion') this.say(vchoose(['Drink it while it\'s fizzy!', 'Pleasure doing business.', 'Come back soon, dear!']));
       else if (what === 'sellPotion' || what === 'sellUpgrade') this.say(vchoose(['A fine piece. Here is your coin.', 'Done! Pleasure doing business.', 'I know just the buyer for this.']));
@@ -1743,6 +1768,10 @@ const Shop = {
         this.forgeReveal = null;
         this.say(what === 'forgeTake' ? vchoose(['There. Feel the weight of that.', 'She\'ll serve you well.', 'Fitted and ready.'])
           : vchoose(['Into the slag it goes.', 'Not to your taste? Fair enough.', 'Back in the fire with it.']));
+      } else if (what.startsWith('endless:')) {
+        this.justChose = Number(what.split(':')[1]);
+        Sound.play('magic');
+        this.say(vchoose(['Bound to you. Go on, there is more.', 'Feel it take hold? Next!', 'A fine choice. The runes shift...']));
       } else {
         this.justChose = what === 'pick' ? true : this.buying;
         Sound.play('magic');

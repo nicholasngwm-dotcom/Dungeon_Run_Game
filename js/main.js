@@ -140,6 +140,8 @@ const App = {
       // &special=blacksmith makes every special room that kind
       const special = params.get('special');
       if (special && SPECIAL_INFO[special]) CONFIG.run.specials = [special];
+      // ?run=endless, optionally &level=2-3 to start deeper
+      if (run === 'endless') { this.startDungeonRun({ mode: 'endless', level: params.get('level') || '1-1' }); return; }
       this.startDungeonRun(run === 'random' ? { mode: 'random' } : { mode: 'set', theme: CONFIG.themes[run] ? run : 'graveyard' });
       const stage = parseInt(params.get('stage'), 10);
       for (let s = 1; s < Math.min(3, stage || 1); s++) this.game.run.nextStage();
@@ -261,6 +263,11 @@ const App = {
   talkTo(kind, run, hero, stand = null) {
     if (hero && hero !== this.game.localPlayer) return;
     this.openPanel();
+    // the endless dungeon's break is short: straight to the shelves and the cards
+    if (run?.endless && (kind === 'shopkeeper' || kind === 'enchanter')) {
+      Shop.open(run, kind === 'shopkeeper' ? 'potions' : 'endless');
+      return;
+    }
     if (kind === 'shopkeeper') {
       Dialog.open({
         name: 'MIRA', frames: Sprites.npcs.shopkeeper,
@@ -862,6 +869,10 @@ const App = {
       // an online game whose session is gone would read this keyboard for every hero: end it instead
       if (this.game.multiplayer) this.leaveMultiplayer('Lost the connection to the game.');
       else this.game.update(dt);
+    } else if (this.state === 'panel' && this.game?.run?.endless && !this.game.multiplayer) {
+      // the endless dungeon's break keeps counting down while the shop is open (the hero stands still meanwhile)
+      Input.reset();
+      this.game.update(dt);
     }
     // entering a stage: this screen's hero gets to choose a free upgrade (once the stage's banner has had a moment)
     const run = this.game?.run;

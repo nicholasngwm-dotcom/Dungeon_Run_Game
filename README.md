@@ -23,6 +23,7 @@ VS Code Live Server.
 | `index.html?touch&class=mage&practice` | Use the phone touch controls on a PC (add to any of these) |
 | `index.html?lobby&class=rogue` | Start in the lobby as the Rogue |
 | `index.html?run=graveyard&class=mage` | Start a Graveyard set-dungeon run (`run=random` for random mode, `&stage=2` or `3` to skip ahead) |
+| `index.html?run=endless&class=mage&level=2-3` | Start an endless run (`&level` is optional and starts deeper) |
 
 Class ids in the URL are `warrior` (Knight), `ranger` (Archer), `mage`, `rogue`, `priestess`, `bard`, `rocketeer` and `baker`.
 
@@ -56,6 +57,11 @@ The gate offers:
 
 - **Set Dungeon**: pick a theme (the **Graveyard**, the **Castle**, the **Ancient Ruins** or the **Fiery Fortress**) and clear its 3 stages.
 - **Random Dungeon**: each stage rolls a theme; repeats are very rare (with one theme it is always the Graveyard).
+- **Endless Dungeon**: rounds shown as 1-1 ... 1-5, 2-1 ..., each in a big arena room with 4-7 waves of a random
+  theme's full stage 3 roster. Every 5th round is a random boss from that theme, and each new stage rolls a new theme
+  and heals everyone to full. After each round a portal opens in the middle: step in to ready up. The break lasts
+  80 seconds, or 5 once everyone is ready. Enemy damage keeps climbing while their health levels off. Design notes:
+  `docs/endless-mode.md`.
 - **Test Dungeon**: pick a boss, then play one floor with every kind of room on it (combat, defend, survival,
   puzzle, shop, all nine special rooms, the secret room and the gem vault) at the stage that boss is met. You
   start with 9999 coins and the practice cheat panel; it pays no gems and never touches your saved run.

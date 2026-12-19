@@ -110,7 +110,7 @@ class Player extends Entity {
   get critChance() { return ((this.cfg.crit?.chance ?? CONFIG.player.critChance) + this.bonusCrit + this.brew('focus')) * Upgrades.critScale(this); }
 
   /** Crit damage: this hero's own (CONFIG.classes[id].crit), or the shared one (doubled standing still with Deadly Precision). */
-  get critMultiplier() { return (this.cfg.crit?.multiplier ?? CONFIG.player.critMultiplier) * Upgrades.critScale(this); }
+  get critMultiplier() { return ((this.cfg.crit?.multiplier ?? CONFIG.player.critMultiplier) + (this.critDmgBonus || 0)) * Upgrades.critScale(this); }
 
   /** How much further this hero's hits knock enemies back (Bulldose potions). */
   get knockbackMultiplier() { return 1 + this.brew('bulldose'); }
@@ -489,6 +489,7 @@ class Player extends Entity {
     const angle = moving && !aimed ? Math.atan2(this.moveDir.y, this.moveDir.x) : this.aim;
     this.cooldowns.dodge = Upgrades.dodgeCooldown(this);
     this.dodge = { t: 0, angle, ghost: 0 };
+    Endless.onDodge(this);   // (Time Slip)
     this.busy = c.duration;
     this.iframes = Math.max(this.iframes, c.invulnerability);
     this.facing = Math.cos(angle) >= 0 ? 1 : -1;
@@ -820,6 +821,8 @@ class Player extends Entity {
     }
     // Ironskin: flat defence off every hit (always at least 1 gets through)
     if (this.brews.ironskin) amount = Math.max(1, amount - this.brew('ironskin'));
+    // endless cards: Glass Cannon (more), Thick Hide and Premium Milk (less)
+    amount = Endless.incoming(this, amount);
     // Thorns: part of the hit goes back at whoever dealt it
     if (this.brews.thorns) this.reflectDamage(amount * this.brew('thorns'), world, fromX, fromY, opts.projectile);
     this.onHitTaken(world);
@@ -840,6 +843,8 @@ class Player extends Entity {
     if (this === world.localPlayer) world.shake(5, 0.2);
     Sound.play('playerHurt');
     if (fromX !== undefined) this.knockback(angleTo(fromX, fromY, this.x, this.y), 160);
+    if (this.hp <= 0 && Endless.cheatDeath(this, world)) return true;   // (Phoenix Feather)
+    Endless.afterHurt(this, world);   // (Nova Heart)
     if (this.hp <= 0) {
       this.hp = 0;
       this.dead = true;
@@ -1024,6 +1029,7 @@ class Player extends Entity {
   /** Quick heal (H): drinks the strongest health potion in the bag, wherever it sits. */
   quickHeal(world) {
     if (this.dead) return;
+    if (world.run?.endless) return Endless.drinkFlask(this, world);   // the endless dungeon: the flask that never runs out
     let best = -1;
     this.inventory.forEach((s, i) => {
       const pot = s && POTIONS[s.id];
