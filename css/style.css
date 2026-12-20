@@ -85,7 +85,7 @@ html, body {
 }
 #loader-text { font-size: 12px; color: var(--muted); min-height: 14px; }
 
-/* ===== Main menu (links down the left over the showcase fights) ===== */
+/* ===== Main menu (links down the left over the showcase scene) ===== */
 #screen-menu.menu-side {
   align-items: flex-start;
   justify-content: center;
@@ -99,73 +99,83 @@ html, body {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 12px;
+  gap: 14px;
   animation: menu-in 0.9s ease-out both;
 }
 .menu-side .title { font-size: 34px; text-align: left; }
-/* the logo (Sprites.logo, drawn small and scaled up with sharp pixels) in place of the title text */
-.title .logo { display: block; width: 281px; height: auto; image-rendering: pixelated; margin-left: -18px; }
+/* the logo (Sprites.logo) in place of the title text: twice its size, so its pixels are the scene's */
+.title .logo { display: block; width: 352px; height: auto; image-rendering: pixelated; margin-left: -10px; }
 .menu-side .title span { font-size: 60px; }
-.menu-ornament {
-  position: relative;
-  width: 230px;
-  height: 12px;
-}
-.menu-ornament::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 20px;
-  top: 5px;
-  height: 2px;
-  background: linear-gradient(90deg, #ffd34a, #a07a24 60%, rgba(160, 122, 36, 0));
-}
-.menu-ornament i {
-  position: absolute;
-  left: 2px;
-  top: 0;
-  width: 10px;
-  height: 10px;
-  margin-top: 1px;
-  background: #ffd34a;
-  border: 2px solid #6a4a10;
-  transform: rotate(45deg);
-}
-.menu-links { display: flex; flex-direction: column; gap: 2px; }
+
+/* the links: slabs of the tower's stone (MenuArt.dressLinks cuts them). Pointed at, the cracks run hot and a flame
+   catches beside it */
+.menu-links { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
 .btn.menu-link {
   position: relative;
+  box-sizing: border-box;
+  width: 240px;
   min-width: 0;
-  background: none;
+  height: 42px;
+  padding: 0 14px 5px 48px;
+  display: flex;
+  align-items: center;
+  background: var(--cold) 0 0 / 100% 100% no-repeat;
+  image-rendering: pixelated;
   border: none;
   box-shadow: none;
-  padding: 6px 0 6px 22px;
-  font-size: 22px;
+  font-size: 20px;
   text-align: left;
-  color: var(--text);
-  text-shadow: 2px 2px 0 var(--border);
-  transition: color 0.12s, padding-left 0.15s ease;
+  color: #e6e0f0;
+  text-shadow: 0 2px 0 #16151f, 2px 2px 0 #16151f;
+  transition: transform 0.14s ease-out;
 }
+.btn.menu-link.big { width: 268px; height: 54px; padding-left: 60px; font-size: 26px; }
+/* the lit slab lies over the cold one and fades in, breathing like embers while it's there */
+.btn.menu-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--lit) 0 0 / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  opacity: 0;
+  transition: opacity 0.14s;
+}
+.btn.menu-link > span { position: relative; z-index: 1; }
 .btn.menu-link::before {
   content: '';
   position: absolute;
-  left: 2px;
-  top: 50%;
-  width: 8px;
-  height: 8px;
-  margin-top: -5px;
-  background: var(--accent);
-  transform: rotate(45deg) scale(0);
-  transition: transform 0.15s ease;
+  left: -32px;
+  bottom: 4px;
+  width: 28px;
+  height: 48px;
+  background: var(--flame) 0 0 / 800% 100% no-repeat;
+  image-rendering: pixelated;
+  transform: scale(0);
+  transform-origin: 50% 100%;
+  transition: transform 0.16s ease-out;
+  animation: link-flame 0.6s steps(8, jump-none) infinite;
 }
-.btn.menu-link:hover {
-  background: none;
+.btn.menu-link:hover, .btn.menu-link:focus-visible {
+  background: var(--cold) 0 0 / 100% 100% no-repeat;
   box-shadow: none;
-  color: #ffe680;
-  padding-left: 30px;
-  text-shadow: 2px 2px 0 var(--border), 0 0 10px rgba(255, 200, 80, 0.55);
+  outline: none;
+  color: #ffe9a8;
+  text-shadow: 0 2px 0 #3a0e08, 2px 2px 0 #3a0e08, 0 0 10px rgba(255, 138, 30, 0.8);
+  transform: translateX(10px);
 }
-.btn.menu-link:hover::before { transform: rotate(45deg) scale(1); }
-.menu-side .hint { text-align: left; }
+.btn.menu-link:hover::after, .btn.menu-link:focus-visible::after { opacity: 1; animation: link-embers 1.3s ease-in-out infinite; }
+.btn.menu-link:hover::before, .btn.menu-link:focus-visible::before { transform: scale(1); }
+.btn.menu-link:active { transform: translate(10px, 2px); }
+@keyframes link-flame { to { background-position: 100% 0; } }
+@keyframes link-embers { 50% { filter: brightness(1.25); } }
+
+/* the keys that work here */
+.menu-keys { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 12px; color: #a9a3bb; text-shadow: 1px 1px 0 var(--border); }
+.menu-keys kbd {
+  font-family: inherit; font-size: 11px; color: #e6e0f0; padding: 2px 7px 3px;
+  background: #3e3d4e; border: 2px solid #16151f; box-shadow: inset 0 2px 0 #5e5d73, 0 2px 0 #16151f;
+}
+.menu-keys span { margin-right: 10px; }
 .menu-scene {
   position: absolute;
   right: 24px;
@@ -185,8 +195,8 @@ html, body {
 #menu-scene-dots i.on { background: var(--accent); }
 #menu-scene-dots i { cursor: pointer; }
 #menu-scene-dots i:hover { background: rgba(244, 234, 215, 0.7); }
-.menu-scene-hint { font-size: 8px; color: rgba(244, 234, 215, 0.45); }
-/* the fight behind the menu is clickable (next scene); the menu panel itself is not */
+#menu-scene-name { font-size: 14px; color: #ffe6a0; text-shadow: 2px 2px 0 var(--border); }
+/* the scene behind the menu is clickable (the hero goes in); the menu panel itself is not */
 #screen-menu { cursor: pointer; }
 #screen-menu .menu-panel { cursor: default; }
 @keyframes menu-in {
@@ -1588,7 +1598,7 @@ body.touch .controls-list { padding: 8px 16px; line-height: 1.6; }
 body.touch .screen > * { flex-shrink: 0; }
 
 /* ===== Main menu on phones: a mobile title screen ===== */
-/* the showcase fight fills the screen; the logo top left, darkened corners behind the buttons */
+/* the showcase scene fills the screen; the logo top left, darkened corners behind the buttons */
 body.touch #screen-menu.menu-side {
   justify-content: flex-start;
   padding: 14px 0 0 22px;
@@ -1598,9 +1608,14 @@ body.touch #screen-menu.menu-side {
     radial-gradient(ellipse at 100% 100%, rgba(10, 6, 16, 0.85) 0%, rgba(10, 6, 16, 0) 48%),
     linear-gradient(0deg, rgba(10, 6, 16, 0.5) 0%, rgba(10, 6, 16, 0) 30%);
 }
-body.touch #screen-menu .menu-links,
-body.touch #screen-menu .menu-ornament { display: none; }
-body.touch #screen-menu .title .logo { width: 220px; margin-left: -14px; }
+body.touch #screen-menu .menu-links { display: none; }
+body.touch #screen-menu .title .logo { width: 220px; margin-left: -10px; }
+/* the same stone as the tower's */
+#screen-menu .m-tile, #screen-menu .m-mp {
+  color: #e6e0f0; background: #4a495c; border-color: #16151f; text-shadow: 2px 2px 0 #16151f;
+  box-shadow: inset -3px -3px 0 #2a2936, inset 3px 3px 0 #74738a, 0 3px 0 #0c0814;
+}
+#screen-menu .m-tile svg { color: #ffb04a; }
 body.touch #screen-menu .menu-scene { left: 22px; right: auto; bottom: 24px; align-items: flex-start; }
 body.touch #screen-menu .hint.credit { left: 22px; right: auto; bottom: 6px; }
 
@@ -1679,8 +1694,9 @@ body.touch #screen-menu .hint.credit { left: 22px; right: auto; bottom: 6px; }
 @keyframes mythicPulse { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.18) saturate(1.2); } }
 
 /* a saved run: Continue on the main menu (with whose and how far), and on the dungeon gate */
-.btn.menu-link.menu-continue { color: #8ac8ff; }
-.btn.menu-link.menu-continue small { display: block; font-size: 10px; color: #d8c8a0; text-shadow: 1px 1px 0 var(--border); margin-top: 2px; }
+.btn.menu-link.menu-continue { font-size: 20px; }
+.btn.menu-link.menu-continue small { display: block; font-size: 10px; color: #8ad8ff; text-shadow: 1px 1px 0 var(--border); margin-top: 1px; }
+.btn.menu-link.menu-continue:hover, .btn.menu-link.menu-continue:focus-visible { color: #e6fbff; text-shadow: 0 2px 0 #0c2240, 2px 2px 0 #0c2240, 0 0 10px rgba(74, 192, 240, 0.8); }
 .m-btn.m-continue { flex-direction: column; gap: 2px; background: #2a4a7a; box-shadow: inset -3px -3px 0 #1a2e4e, inset 3px 3px 0 #4a74b0, 0 0 0 1px #8ac8ff, 0 4px 0 #1a100a; }
 .m-btn.m-continue small { font-size: 9px; color: #d8e4ff; }
 .dungeon-card.continue { border-color: #8ac8ff; box-shadow: 0 0 14px rgba(138, 200, 255, 0.35); }

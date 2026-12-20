@@ -7,14 +7,31 @@ const RUIN_ROCK_GIBS = ['#5c6558', '#a0a892', '#2e342d'];
 const RUIN_CLAY_GIBS = ['#a95f30', '#e3a066', '#5e3018'];
 const RUIN_MAGIC_FX = ['#5cf0d8', '#b8fff0', '#22b8a6'];
 
-/** Hurts every ally within `width / 2` of the segment (x1, y1)-(x2, y2); returns those hit. */
-function hitLine(world, x1, y1, x2, y2, width, damage, onHit = null) {
-  const hit = [];
-  for (const a of world.allies) {
-    if (pointSegmentDistance(a.hx ?? a.x, a.hy ?? a.y, x1, y1, x2, y2) > width / 2 + a.radius) continue;
-    if (a.hurt(damage, world, x1, y1, { projectile: true })) { hit.push(a); onHit?.(a); }
+/** Where a beam fired from (x, y) ends: at a wall, or at a raised shield (then it has a `barrier`; see Game.stopBeam). */
+function castBeam(world, x, y, angle, length) {
+  return world.stopBeam(x, y, world.dungeon.raycast(x, y, angle, length));
+}
+
+/**
+ * A beam from (x, y) to `end` (from castBeam / stopBeam) strikes: it hurts every one of `targets` within
+ * width / 2 of it, except those behind a raised shield. Each shield it meets soaks the blow once.
+ * `hit`: those already hit (they're left alone), and where the newly hit are added.
+ */
+function hitLine(world, x, y, end, width, damage, { targets = world.allies, onHit = null, hit = new Set() } = {}) {
+  const shields = new Set();
+  if (end.barrier) shields.add(end.barrier);
+  for (const a of targets) {
+    const ax = a.hx ?? a.x;
+    const ay = a.hy ?? a.y;
+    if (hit.has(a) || pointSegmentDistance(ax, ay, x, y, end.x, end.y) > width / 2 + (a.radius || 10)) continue;
+    // past the shield that stopped it
+    if (end.barrier && (ax - end.x) * (end.x - x) + (ay - end.y) * (end.y - y) > 0) continue;
+    // the edge of a wide beam, with a shield held up in between
+    const shield = world.barrierOnSegment(x, y, ax, ay);
+    if (shield) { shields.add(shield); continue; }
+    if (a.hurt(damage, world, x, y, { projectile: true })) { hit.add(a); onHit?.(a); }
   }
-  return hit;
+  for (const b of shields) b.absorb(damage, world, b === end.barrier ? end.x : b.x, b === end.barrier ? end.y : b.hy);
 }
 
 /** A beam of magic flashing along a line (visual only): a white core inside teal light, fading. */
@@ -118,7 +135,7 @@ class RockDisc extends Enemy {
 
   update(dt, world) {
     super.update(dt, world);
-    if (this.state === 'windup') this.aimEnd = world.dungeon.raycast(this.hx, this.hy, this.aim, 800);
+    if (this.state === 'windup') this.aimEnd = castBeam(world, this.hx, this.hy, this.aim, 800);
   }
 
   think(dt, world) {
@@ -134,10 +151,8 @@ class RockDisc extends Enemy {
       case 'windup':
         if (this.stateTime < c.windup - c.aimLockAt) { this.aim = angleTo(this.hx, this.hy, p.hx, p.hy); this.faceToward(p.x); }
         if (this.stateTime >= c.windup) {
-          const end = world.dungeon.raycast(this.hx, this.hy, this.aim, 800);
-          const barrier = world.barrierOnSegment?.(this.hx, this.hy, end.x, end.y);
-          if (barrier) barrier.absorb(c.damage, world, barrier.x, barrier.hy);
-          else hitLine(world, this.hx, this.hy, end.x, end.y, c.beamWidth, c.damage);
+          const end = castBeam(world, this.hx, this.hy, this.aim, 800);
+          hitLine(world, this.hx, this.hy, end, c.beamWidth, c.damage);
           magicBeamFx(world, this.hx, this.hy, end.x, end.y, c.beamWidth, c.beamTime);
           Sound.play('laser', 0.15);
           this.setState('recover');
@@ -632,6 +647,7 @@ class RockWizard extends Enemy {
  */
 // the turret's lasers are aimed along the floor, and drawn this high above it (out of its head)
 const TURRET_LIFT = 26;
+const TURRET_CHEST = 14;   // its lasers meet heroes and shields at chest height, this far above the floor line they're aimed along
 
 class RuinedTurret extends Enemy {
   constructor(x, y) {
@@ -657,9 +673,13 @@ class RuinedTurret extends Enemy {
     return off < Math.PI / 8 || off > (3 * Math.PI) / 8 ? 0 : Math.PI / 4;
   }
 
-  /** The four lasers' ends on the floor (to the walls, at most range away): they're aimed along the ground. */
+  /** The four lasers' ends on the floor (to the walls or a raised shield, at most range away): they're aimed along the ground. */
   aimEnds(world) {
-    this.ends = [0, 1, 2, 3].map((k) => world.dungeon.raycast(this.x, this.y, this.rot + (k * Math.PI) / 2, this.cfg.range));
+    this.ends = [0, 1, 2, 3].map((k) => {
+      const wall = world.dungeon.raycast(this.x, this.y, this.rot + (k * Math.PI) / 2, this.cfg.range);
+      const end = world.stopBeam(this.x, this.y - TURRET_CHEST, { x: wall.x, y: wall.y - TURRET_CHEST });
+      return { ...end, y: end.y + TURRET_CHEST };
+    });
   }
 
   think(dt, world) {
@@ -692,15 +712,8 @@ class RuinedTurret extends Enemy {
     this.aimEnds(world);
     const hit = new Set();
     for (const end of this.ends) {
-      const barrier = world.barrierOnSegment?.(this.x, this.y, end.x, end.y);
-      if (barrier) barrier.absorb(c.damage, world, barrier.x, barrier.hy);
-      else {
-        // a hero standing where two lasers cross is still only hit once
-        for (const a of world.allies) {
-          if (hit.has(a) || pointSegmentDistance(a.x, a.y, this.x, this.y, end.x, end.y) > c.beamWidth / 2 + a.radius) continue;
-          if (a.hurt(c.damage, world, this.x, this.headY, { projectile: true })) hit.add(a);
-        }
-      }
+      // a hero standing where two lasers cross is still only hit once
+      hitLine(world, this.x, this.y - TURRET_CHEST, { ...end, y: end.y - TURRET_CHEST }, c.beamWidth, c.damage, { hit });
       magicBeamFx(world, this.x, this.headY, end.x, end.y - TURRET_LIFT, c.beamWidth, c.beamTime);
     }
     world.effects.burst(this.x, this.headY, { count: 14, colors: RUIN_MAGIC_FX, speed: [60, 180], life: [0.15, 0.35] });
@@ -1353,7 +1366,7 @@ class AncientLight extends Enemy {
       case 'charge':
         this.hunt(world, p, this.speed * c.chargeMove, dt);
         this.aim = angleTo(this.x, this.hy, p.hx, p.hy);
-        this.aimEnd = world.dungeon.raycast(this.x, this.hy, this.aim, 900);
+        this.aimEnd = castBeam(world, this.x, this.hy, this.aim, 900);
         if (this.stateTime >= c.chargeTime) { this.setState('beam'); this.tick = 0; Sound.play('laser'); }
         break;
       case 'beam': {
@@ -1361,14 +1374,12 @@ class AncientLight extends Enemy {
         this.hunt(world, p, this.speed * c.beamMove, dt);
         const want = angleTo(this.x, this.hy, p.hx, p.hy);
         this.aim += clamp(angleDiff(this.aim, want), -c.beamTurn * dt, c.beamTurn * dt);
-        this.aimEnd = world.dungeon.raycast(this.x, this.hy, this.aim, 900);
+        this.aimEnd = castBeam(world, this.x, this.hy, this.aim, 900);
         this.tick -= dt;
         if (this.tick <= 0) {
           this.tick = c.beamTick;
           const end = this.aimEnd;
-          const barrier = world.barrierOnSegment?.(this.x, this.hy, end.x, end.y);
-          if (barrier) barrier.absorb(c.damage, world, barrier.x, barrier.hy);
-          else hitLine(world, this.x, this.hy, end.x, end.y, c.beamWidth, c.damage);
+          hitLine(world, this.x, this.hy, end, c.beamWidth, c.damage);
           world.effects.burst(end.x, end.y, { count: 3, colors: RUIN_MAGIC_FX, speed: [40, 140], life: [0.15, 0.3] });
         }
         if (this.stateTime >= c.beamTime) this.setState('rest');
@@ -1526,11 +1537,9 @@ class AncientRotator extends Enemy {
           g.x = lerp(g.x, out.x, Math.min(1, dt * 6));
           g.y = lerp(g.y, out.y, Math.min(1, dt * 6));
           if (g.t < c.laserWindup - 0.3 && !p.dead) g.aim = angleTo(g.x, g.y, p.hx, p.hy);
-          g.end = world.dungeon.raycast(g.x, g.y, g.aim, 800);
+          g.end = castBeam(world, g.x, g.y, g.aim, 800);
           if (g.t >= c.laserWindup) {
-            const barrier = world.barrierOnSegment?.(g.x, g.y, g.end.x, g.end.y);
-            if (barrier) barrier.absorb(c.laserDamage, world, barrier.x, barrier.hy);
-            else hitLine(world, g.x, g.y, g.end.x, g.end.y, c.laserWidth, c.laserDamage);
+            hitLine(world, g.x, g.y, g.end, c.laserWidth, c.laserDamage);
             magicBeamFx(world, g.x, g.y, g.end.x, g.end.y, c.laserWidth);
             Sound.play('laser', 0.12);
             g.state = 'return';

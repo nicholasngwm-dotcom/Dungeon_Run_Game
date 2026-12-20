@@ -43,7 +43,7 @@ const App = {
       ['Waking the dragon...', buildDragonLordSprites],
       ['Furnishing the keep...', () => { buildNpcSprites(); buildPropSprites(); buildPetSprites(); buildObstacleSprites(); buildBarrelSprites(); }],   // obstacles after the cover (they add to Sprites.cover)
       ['Brewing potions...', () => { buildPotionSprites(); buildIconSprites(); buildRocketeerSprites(); buildBakerSprites(); buildCardMasterSprites(); buildPaladinSprites(); buildUpgradeSprites(); buildForgeSprites(); }],   // the rocketeer's, baker's, card master's and paladin's gear add to the weapons, items and icons
-      ['Rehearsing the battles...', () => MenuShowcase.start(0)],
+      ['Lighting the torches...', () => MenuShowcase.start()],
     ];
     const started = performance.now();
     for (let i = 0; i < steps.length; i++) {
@@ -85,11 +85,12 @@ const App = {
 
   /**
    * The logo (built now the Alagard font is in, it's lettered with it): it takes the main menu's
-   * title, its torches flickering through Sprites.logoFrames, and its icon goes on the browser tab.
+   * title, its fire burning through Sprites.logoFrames, and its icon goes on the browser tab. The links get their slabs.
    * The title's text stays as the canvas's accessible label.
    */
   showLogo() {
     buildLogo();
+    MenuArt.dressLinks();
     const h1 = document.querySelector('#screen-menu .title');
     const cv = document.createElement('canvas');
     cv.width = Sprites.logo.width;

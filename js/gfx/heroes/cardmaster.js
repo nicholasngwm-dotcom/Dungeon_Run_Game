@@ -14,15 +14,15 @@ const CARD_MASTER_LOOK = {
 };
 
 /** Where his arms hang from and rest, from his anchor (HERO_ANCHOR), facing right. */
-const CARD_MASTER_ARMS = { staffShoulder: [-4, -24], cardShoulder: [6, -24], staffHand: [-18, -15], staffAngle: -Math.PI / 2 - 0.05, staffGrip: 23 };
+const CARD_MASTER_ARMS = { staffShoulder: [-4, -24], cardShoulder: [6, -24], staffHand: [-12, -14], staffAngle: -Math.PI / 2 - 0.05, staffGrip: 23, cardHand: [12, -15] };
 
 /**
  * One sleeved arm from the shoulder to the hand, the elbow pushed out by `bend`, in whole pixels. rect(x, y, w, h, colour)
  * paints it (PixelArt's or a canvas's). edge: draw its own dark outline (the body frames get theirs from PixelArt).
+ * look: the sleeve, hand and cuff colours (the Rogue throws with the same arm in his own).
  */
-function cardMasterArm(rect, [sx, sy], [hx, hy], bend, edge = false) {
-  const { coat: C, glove: L } = CARD_MASTER_LOOK;
-  const G = CUTE.brass;
+function cardMasterArm(rect, [sx, sy], [hx, hy], bend, edge = false, look = CARD_MASTER_LOOK) {
+  const { coat: C, glove: L, cuff: G = CUTE.brass } = look;
   const len = Math.hypot(hx - sx, hy - sy) || 1;
   const ex = (sx + hx) / 2 - ((hy - sy) / len) * bend;
   const ey = (sy + hy) / 2 + ((hx - sx) / len) * bend;
@@ -61,6 +61,43 @@ function cardMasterPauldron(rect, x, y, big, edge = false) {
   rect(l + 1, y - 1, 2, 1, G[3]);
 }
 
+/**
+ * His face, in the space under the brim: the eyes a row above the other heroes', to leave the nose, a thin moustache, the
+ * mouth and the chin a row each. The goatee comes after the collar (cardMasterGoatee), hanging over it.
+ */
+function cardMasterFace(p, P) {
+  const { hair: HR, iris: I } = CARD_MASTER_LOOK;
+  const Sk = RAMP.skin;
+  const b = P.b;
+  p.round(29, 12 + b, 11, 12, Sk[2], 2);
+  p.rect(29, 13 + b, 11, 1, Sk[0]);                       // the hat's shadow
+  p.rect(30, 14 + b, 10, 1, Sk[1]);
+  if (P.eyes === 'blink') {
+    p.rect(30, 18 + b, 3, 1, OUTLINE); p.rect(35, 18 + b, 4, 1, OUTLINE);
+  } else {
+    p.rect(30, 16 + b, 3, 1, OUTLINE); p.rect(35, 16 + b, 4, 1, OUTLINE); p.px(39, 15 + b, OUTLINE);
+    p.px(31, 17 + b, '#ffffff'); p.px(32, 17 + b, I[0]);
+    p.px(31, 18 + b, I[1]); p.px(32, 18 + b, I[2]);
+    p.px(36, 17 + b, '#ffffff'); p.px(37, 17 + b, I[0]); p.px(38, 17 + b, I[1]);
+    p.px(36, 18 + b, I[1]); p.px(37, 18 + b, I[2]); p.px(38, 18 + b, I[1]);
+  }
+  p.px(34, 19 + b, Sk[1]);                                // nose
+  p.rect(33, 20 + b, 5, 1, HR[2]);                        // moustache
+  p.rect(34, 21 + b, 3, 1, CUTE.mouth);
+  p.rect(29, 13 + b, 1, 10, HR[2]); p.rect(30, 20 + b, 1, 3, HR[2]);   // sideburn, down to the jaw
+  p.px(39, 20 + b, Sk[1]); p.px(39, 21 + b, Sk[1]);
+}
+
+/** His goatee: the width of the mouth, tapering off the chin over the collar. */
+function cardMasterGoatee(p, b) {
+  const HR = CARD_MASTER_LOOK.hair;
+  p.rect(30, 22 + b, 9, 1, HR[2]);                        // the beard along the jaw
+  p.rect(33, 23 + b, 5, 1, HR[1]);
+  p.rect(34, 24 + b, 3, 1, HR[1]);
+  p.px(35, 25 + b, HR[1]);
+  p.px(34, 23 + b, HR[3]);
+}
+
 /** Paints him. full: with his arms at rest, the staff and the fan of cards in them. */
 function drawCardMaster(p, P, full = true) {
   const K = CARD_MASTER_LOOK;
@@ -68,17 +105,16 @@ function drawCardMaster(p, P, full = true) {
   const LI = K.lining;
   const HR = K.hair;
   const G = CUTE.brass;
-  const Sk = RAMP.skin;
   const { b, hb, s, sw } = P;
   const f = P.cf;
 
   // ---------- the cape: short and light, trailing behind him to the knee, its turned edge showing the crimson ----------
-  p.poly([[26, 25 + b], [32, 25 + b], [31, 38], [28 + f * 0.5, 47], [25 + f, 48], [24, 38]], LI[1]);
-  p.line(28, 36 + b, 27 + f * 0.5, 47, LI[2]);
-  p.poly([[25, 24 + b], [30, 25 + b], [27, 37], [25 + f, 48], [19 + f, 46], [21 + f * 0.5, 37], [23, 29 + b]], C[1]);
-  p.line(24, 29 + b, 21 + f, 45, C[3]);
-  p.line(26, 32 + b, 23 + f, 46, C[0]);
-  p.line(19 + f, 46, 25 + f, 48, G[2]);
+  p.poly([[26, 25 + b], [32, 25 + b], [31, 38], [30 + f * 0.5, 47], [27 + f, 48], [24, 38]], LI[1]);
+  p.line(29, 36 + b, 29 + f * 0.5, 47, LI[2]);
+  p.poly([[25, 24 + b], [30, 25 + b], [28, 37], [27 + f, 48], [22 + f, 47], [23 + f * 0.5, 37], [24, 29 + b]], C[1]);
+  p.line(24, 29 + b, 23 + f, 46, C[3]);
+  p.line(26, 32 + b, 25 + f, 47, C[0]);
+  p.line(22 + f, 47, 27 + f, 48, G[2]);
 
   // ---------- legs: black leather laced up the side, gold-cuffed boots ----------
   cuteLeg(p, 29, 29 - s, P.lb, [K.legs[0], K.legs[0], K.legs[1]], [K.boots[0], K.boots[0], K.boots[1]], 51);
@@ -106,33 +142,26 @@ function drawCardMaster(p, P, full = true) {
   p.poly([[26, 13 + b], [32, 13 + b], [32, 24 + b], [29 + sw * 0.5, 31 + hb], [24 + sw, 33 + hb], [25, 24 + b]], HR[2]);
   p.line(27, 16 + b, 26 + sw, 31 + hb, HR[3]);
   p.line(30, 17 + b, 28 + sw * 0.5, 29 + hb, HR[1]);
-  cuteFace(p, P, K.iris, { male: true, mask: true });
-  p.rect(29, 21 + b, 11, 1, HR[2]);                       // the beard, along the jaw
-  p.rect(30, 22 + b, 9, 2, HR[1]);
-  p.rect(33, 20 + b, 5, 1, HR[2]);                        // moustache
-  p.rect(34, 21 + b, 3, 1, '#8a4a3c');
-  p.px(35, 24 + b, HR[1]);
-  p.rect(29, 14 + b, 11, 2, Sk[0]);                       // the hat's shadow
-  p.rect(29, 14 + b, 2, 7, HR[2]);
-  p.px(31, 15 + b, HR[2]); p.px(39, 15 + b, HR[2]); p.px(39, 16 + b, HR[1]);
+  cardMasterFace(p, P);
   // the gold collar standing round his neck
   p.poly(shift([[27, 22], [30, 24], [39, 24], [41, 22], [41, 26], [36, 27], [28, 27]], b), G[1]);
   p.line(28, 24 + b, 31, 26 + b, G[3]);
   p.line(32, 26 + b, 40, 24 + b, G[2]);
+  cardMasterGoatee(p, b);
 
   // the hat: a creased crown, a crimson band with a gold pin, a wide brim curling up at the ends
-  p.poly(shift([[28, 12], [29, 5], [31, 3], [34, 4], [37, 3], [39, 5], [40, 12]], b), C[2]);
-  p.line(29, 5 + b, 29, 9 + b, C[4]);
-  p.line(34, 5 + b, 34, 8 + b, C[0]);
-  p.rect(38, 5 + b, 2, 5, C[1]);
-  p.rect(28, 9 + b, 12, 2, LI[2]);
-  p.rect(28, 9 + b, 5, 1, LI[3]);
-  p.rect(35, 8 + b, 2, 3, G[3]);
-  p.poly(shift([[20, 9], [23, 11], [45, 11], [48, 9], [47, 13], [41, 15], [26, 15], [21, 13]], b), C[1]);
-  p.rect(23, 11 + b, 22, 1, C[3]);
-  p.line(20, 9 + b, 23, 11 + b, C[4]);
-  p.line(45, 11 + b, 47, 9 + b, C[3]);
-  p.rect(27, 14 + b, 13, 1, C[0]);
+  p.poly(shift([[28, 10], [29, 4], [31, 2], [34, 3], [37, 2], [39, 4], [40, 10]], b), C[2]);
+  p.line(29, 4 + b, 29, 7 + b, C[4]);
+  p.line(34, 4 + b, 34, 6 + b, C[0]);
+  p.rect(38, 4 + b, 2, 4, C[1]);
+  p.rect(28, 7 + b, 12, 2, LI[2]);
+  p.rect(28, 7 + b, 5, 1, LI[3]);
+  p.rect(35, 6 + b, 2, 3, G[3]);
+  p.poly(shift([[20, 7], [23, 9], [45, 9], [48, 7], [47, 11], [41, 13], [26, 13], [21, 11]], b), C[1]);
+  p.rect(23, 9 + b, 22, 1, C[3]);
+  p.line(20, 7 + b, 23, 9 + b, C[4]);
+  p.line(45, 9 + b, 47, 7 + b, C[3]);
+  p.rect(27, 12 + b, 13, 1, C[0]);
 
   if (!full) return;
   // ---------- arms at rest: the staff by his side, the cards fanned in front ----------
@@ -146,22 +175,22 @@ function drawCardMaster(p, P, full = true) {
     p.rect(x, 14 + b, 1, 43 - b, C[4]);
     p.rect(x + 1, 14 + b, 1, 43 - b, C[2]);
     p.rect(x, 29 + b, 2, 10, LI[2]);
-    p.circle(x + 0.5, 10 + b, 6, OUTLINE);
-    p.circle(x + 0.5, 10 + b, 5, G[2]);
-    p.circle(x + 0.5, 10 + b, 3.5, K.ivory[2]);
+    p.circle(x + 0.5, 10 + b, 5, OUTLINE);
+    p.circle(x + 0.5, 10 + b, 4, G[2]);
+    p.circle(x + 0.5, 10 + b, 3, K.ivory[2]);
     p.rect(x, 7 + b, 1, 6, LI[2]); p.rect(x - 1, 8 + b, 3, 4, LI[2]); p.rect(x - 2, 9 + b, 5, 2, LI[2]);
     p.rect(x - 1, 16 + b, 3, 1, G[3]);
     p.rect(x - 1, 55, 3, 2, G[2]);
   }
   cardMasterArm(rect, at(A.staffShoulder), staff, 2);
   cardMasterPauldron(rect, 28, 26 + b, true);
-  const card = [47, 33 + b];
+  const card = at(A.cardHand);
   for (const [dx, dy] of [[-5, -8], [-2, -10], [1, -10], [4, -8]]) {
     p.rect(card[0] + dx - 1, card[1] + dy - 1, 6, 10, OUTLINE);
     p.rect(card[0] + dx, card[1] + dy, 4, 8, K.ivory[2]);
     p.rect(card[0] + dx + 1, card[1] + dy + 1, 2, 6, LI[2]);
   }
-  cardMasterArm(rect, at(A.cardShoulder), card, -2);
+  cardMasterArm(rect, at(A.cardShoulder), card, 3);
   cardMasterPauldron(rect, 39, 26 + b, false);
 }
 
@@ -208,12 +237,12 @@ function buildCardMasterSprites() {
       p.rect(18, 8, 10, 3, LI[1]);
       for (let x = 18; x < 28; x += 3) p.rect(x, 8, 1, 3, LI[2]);
       for (const x of [16, 28, 33]) { p.rect(x, 7, 2, 5, G[1]); p.rect(x, 7, 2, 1, G[3]); }
-      p.poly([[46, 5], [51, 9.5], [46, 14]], G[3]);
-      p.poly([[34, 2], [40, 3], [37, 7]], G[2]);
-      p.poly([[34, 17], [40, 16], [37, 12]], G[1]);
-      p.circle(42.5, 9.5, 7.5, G[1]);
-      p.circle(42.5, 9.5, 7, G[2]);
-      p.circle(42.5, 9.5, 5.5, '#fbf4e6');
+      p.poly([[46, 6], [50, 9.5], [46, 13]], G[3]);
+      p.poly([[35, 4], [40, 4], [37, 8]], G[2]);
+      p.poly([[35, 15], [40, 15], [37, 11]], G[1]);
+      p.circle(42, 9, 6, G[1]);
+      p.circle(42, 9, 5.5, G[2]);
+      p.circle(42, 9, 4.5, '#fbf4e6');
       pip.forEach((row, j) => [...row].forEach((ch, i) => { if (ch === 'X') p.px(45 - j, 6 + i, ink); }));
     }, OUTLINE) };
     Sprites.cards[suit] = PixelArt.make(17, 23, (p) => {

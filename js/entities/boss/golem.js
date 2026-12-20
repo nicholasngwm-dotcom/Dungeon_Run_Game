@@ -437,20 +437,12 @@ class Golem {
         L.locked = true;
         Sound.play('laserCharge', 0.2);
       }
-      L.end = world.dungeon.raycast(h.x, h.y, L.angle);
+      if (!L.fired) L.end = castBeam(world, h.x, h.y, L.angle);   // once fired it's a flash: it stays as it struck
       if (!L.fired && L.t >= c.laserWindup) {
         L.fired = true;
         Sound.play('laser');
         world.shake(2, 0.1);
-        const barrier = world.barrierOnSegment(h.x, h.y, L.end.x, L.end.y);
-        if (barrier) barrier.absorb(c.laserDamage, world, barrier.x, barrier.hy);
-        else {
-          for (const hero of world.heroes) {
-            if (pointSegmentDistance(hero.hx, hero.hy, h.x, h.y, L.end.x, L.end.y) < c.laserWidth / 2 + hero.radius) {
-              hero.hurt(c.laserDamage, world, h.x, h.y, { projectile: true });
-            }
-          }
-        }
+        hitLine(world, h.x, h.y, L.end, c.laserWidth, c.laserDamage, { targets: world.heroes });
         world.effects.burst(L.end.x, L.end.y, { count: 8, colors: ['#5cf0d8', '#e8fffa'], speed: [40, 140], life: [0.15, 0.3] });
       }
       if (L.t >= c.laserWindup + c.laserDuration) {

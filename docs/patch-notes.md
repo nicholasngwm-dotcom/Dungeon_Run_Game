@@ -2,6 +2,19 @@
 
 ## 20 December 2026
 
+### Main menu
+- A new title screen instead of the fights: the dungeon is a tower built out of all four dungeons, under a vortex and an aurora.
+- A random hero walks up, shows off their weapon (each has their own magic), then goes in through the gate, the torches lighting as they pass.
+- Click the scene to send them in, or a dot in the corner to pick a hero.
+- A new burning logo, and menu buttons cut from the tower's stone that heat up when you point at them.
+
+### Knight: the shield stops lasers
+- The raised shield now blocks every laser beam, including the Guardian's giant beam, which used to go straight through it.
+- Beams end at the shield instead of passing through it. Everyone behind it is safe; anyone in front can still be hit.
+- In the Guardian's second phase, cover behind the shield is safe from the beam too.
+- Each hit wears the shield down, so it can't hold back the Guardian's whole beam: be ready to move when it breaks.
+- The Baker's oven stops beams the same way.
+
 ### New heroes
 
 **Card Master** - a gambler-sorcerer with four decks, who brings two at a time.
@@ -27,8 +40,9 @@
 ### Heroes
 - **Knight**: Whirlwind is replaced by **Slash Wave** (E), a wave of steel that flies through enemies and slows them.
 - **Knight**: Charge starts at once and goes in a straight line. Hitting a wall or pressing F again stops it.
-- **Archer, Rogue and others**: new attack animations. The Archer nocks and draws each arrow, and the Rogue draws each
-  dagger from his belt. Damage and timing are the same.
+- **Card Master**: a redrawn face, in proportion.
+- **Archer and Rogue**: new attack animations. The Archer nocks and draws each arrow, and the Rogue flicks his daggers
+  out the way the Card Master throws his cards. Damage and timing are the same.
 
 ### Barriers and spawn protection
 - **Spawn protection**: nothing can hurt, stun or poison you for 2 seconds after a new stage, a revive, or

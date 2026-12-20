@@ -497,6 +497,14 @@ class BakerOven {
 
   crossesSegment(x1, y1, x2, y2) { return pointSegmentDistance(this.x, this.hy, x1, y1, x2, y2) <= this.cfg.radius; }
 
+  /** How far along a beam (0..1) the oven stops it, or null if it misses. */
+  beamStop(x1, y1, x2, y2) {
+    if (!this.crossesSegment(x1, y1, x2, y2)) return null;
+    const len = dist(x1, y1, x2, y2) || 1;
+    const along = ((this.x - x1) * (x2 - x1) + (this.hy - y1) * (y2 - y1)) / len;
+    return clamp((along - this.cfg.radius) / len, 0, 1);
+  }
+
   absorb(amount, world, x, y) {
     if (this.dead) return;
     this.hp -= amount;

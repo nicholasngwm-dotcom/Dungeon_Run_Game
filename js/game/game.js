@@ -30,16 +30,15 @@ class Game {
       this.effects.othersActing = () => !!this.actor && this.actor !== this.localPlayer;
       this.effects.nearMe = (x, y) => { const me = this.localPlayer; return Math.hypot(x - me.x, y - me.y) < 48; };
     }
-    this.showcase = !!opts.showcase;   // the main menu's backdrop fights (no HUD or name tags)
     // each player's gem enhancements, { id: { classId: count } }: from their roster entry in
     // multiplayer, from the profile playing on this machine in single player
     this.enh = {};
     for (const r of this.roster) this.enh[r.id] = { ...(r.enh || {}) };
-    if (!this.multiplayer && !this.showcase) this.enh[this.roster[0].id] = { ...(Profiles.current?.enhancements || {}) };
+    if (!this.multiplayer) this.enh[this.roster[0].id] = { ...(Profiles.current?.enhancements || {}) };
     // the pet each player brings along, { id: kind or null }: the same way round as the enhancements
     this.petChoice = {};
     for (const r of this.roster) this.petChoice[r.id] = Profiles.cleanPet(r.pet);
-    if (!this.multiplayer && !this.showcase) this.petChoice[this.roster[0].id] = Profiles.pet;
+    if (!this.multiplayer) this.petChoice[this.roster[0].id] = Profiles.pet;
     this.pets = [];                // the heroes' pets (see Pet, syncPets)
     this.helpers = [];             // hirelings from the helper room, and the priest's acolytes (js/entities/allies.js)
     this.minions = [];             // Dark Minions (the dark trader's upgrade)
@@ -562,6 +561,20 @@ class Game {
   /** The first barrier crossing the segment, or null (lasers and other hitscan shots). */
   barrierOnSegment(x1, y1, x2, y2) {
     return this.barriers.find((b) => !b.dead && b.crossesSegment(x1, y1, x2, y2)) || null;
+  }
+
+  /**
+   * Cuts a beam from (x, y) to `end` short at the first raised shield in its way: the point it really
+   * stops at, with the `barrier` that stopped it (none if it runs its whole length).
+   */
+  stopBeam(x, y, end) {
+    let t = 1;
+    let barrier = null;
+    for (const b of this.barriers) {
+      const at = b.dead ? null : b.beamStop(x, y, end.x, end.y);
+      if (at !== null && at <= t) { t = at; barrier = b; }
+    }
+    return barrier ? { x: lerp(x, end.x, t), y: lerp(y, end.y, t), barrier } : end;
   }
 
   /** The first barrier a projectile at (x, y) with radius r is touching, or null. */
@@ -1444,7 +1457,7 @@ class Game {
     if (this.lobby) this.lobby.drawLighting(ctx, this.camera);   // night falls over the keep (under the prompts and names)
     if (this.hub) this.hub.drawPrompts(ctx);
     this.drawRevivePrompt(ctx);
-    if (this.multiplayer && !this.showcase) this.drawNameTags(ctx);
+    if (this.multiplayer) this.drawNameTags(ctx);
     if (this.boss) this.drawBossSleep(ctx);
     this.effects.drawTexts(ctx);
     ctx.restore();
@@ -1455,12 +1468,10 @@ class Game {
       ctx.globalAlpha = 1;
     }
     // low health and ailment borders, the big STUNNED word (a fault in them never takes the HUD down with it)
-    if (!this.showcase) {
-      ctx.save();
-      try { StatusFx.draw(ctx, this); } catch (e) { if (!StatusFx.failed) console.error('StatusFx:', e); StatusFx.failed = true; }
-      ctx.restore();
-    }
-    if (!this.showcase) HUD.draw(ctx, this);
+    ctx.save();
+    try { StatusFx.draw(ctx, this); } catch (e) { if (!StatusFx.failed) console.error('StatusFx:', e); StatusFx.failed = true; }
+    ctx.restore();
+    HUD.draw(ctx, this);
   }
 
   /** A suppressed boss (Earthshaker): stars round its head, and bands of golden light holding it to the ground. */

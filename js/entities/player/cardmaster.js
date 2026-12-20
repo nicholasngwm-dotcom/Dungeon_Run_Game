@@ -638,7 +638,8 @@ class CardMaster extends Player {
   /** The card hand: where it is { x, y }, the fan's turn (0 = upright), its cards and how wide they're spread (0-1). */
   cardPose() {
     const la = this.localAim;
-    const rest = { x: 17, y: -18 + this.bob, rot: 0.3, n: 5, spread: 1 };   // (held still, whatever he aims at)
+    const [hx, hy] = CARD_MASTER_ARMS.cardHand;
+    const rest = { x: hx, y: hy + this.bob, rot: 0.3, n: 5, spread: 1 };   // (held still, whatever he aims at)
     const raised = { x: 11, y: -36 + this.bob, rot: 0.15, n: 5, spread: 1.3 };
     const act = this.cardAct;
     if (!act) return this.choosingDecks || this.choosingFlush ? raised : rest;
@@ -727,7 +728,8 @@ class CardMaster extends Player {
       const turn = c.rot + (i - (c.n - 1) / 2) * 0.3 * c.spread;
       drawRotated(ctx, img, c.x, c.y, img.width / 2, img.height + 1, turn);
     }
-    cardMasterArm(rect, shoulder(R.cardShoulder), [c.x, c.y], -2, true);
+    // at rest the elbow tucks in under the fan, so the arm doesn't cover the cards
+    cardMasterArm(rect, shoulder(R.cardShoulder), [c.x, c.y], this.cardAct || this.choosingDecks || this.choosingFlush ? -2 : 3, true);
     cardMasterPauldron(rect, R.cardShoulder[0] + 1, R.cardShoulder[1] + b, false, true);
     ctx.restore();
   }

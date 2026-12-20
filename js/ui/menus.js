@@ -280,7 +280,8 @@ const Menus = {
     const btn = document.getElementById('set-music');
     btn.textContent = on ? 'ON' : 'OFF';
     btn.classList.toggle('off', !on);
-    document.getElementById('menu-music-hint').textContent = `${Settings.label('music')} - music: ${on ? 'ON' : 'OFF'}`;
+    document.getElementById('menu-music-key').textContent = Settings.label('music');
+    document.getElementById('menu-music-hint').textContent = `Music ${on ? 'on' : 'off'}`;
     if (toast) this.toast(on ? 'MUSIC: ON' : 'MUSIC: OFF', on ? '#6cff7a' : '#a99bbd');
   },
 

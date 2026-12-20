@@ -21,7 +21,7 @@ function drawRogue(p, P) {
 
   // back arm
   const ba = P.ba;
-  if (!P.bothless) p.poly([[28, 24 + b], [31, 25 + b], [30 + ba, 32 + b], [26 + ba, 33 + b]], D[1]);
+  p.poly([[28, 24 + b], [31, 25 + b], [30 + ba, 32 + b], [26 + ba, 33 + b]], D[1]);
 
   // dark trousers, boots with leather wraps
   const xb = cuteLeg(p, 29, 29 - s, P.lb, [D[0], D[1], D[2]], [LR[0], LR[1], LR[2]], 51);
@@ -71,7 +71,7 @@ function drawRogue(p, P) {
   // hood point at the back
   p.poly(shift([[27, 13], [24, 11], [22, 13], [24, 15], [27, 17]], b), D[2]);
 
-  if (P.armless || P.bothless) return;
+  if (P.armless) return;
   // dagger arm: sleeve, strapped bracer, hand
   p.round(36, 26 + b, 5, 5, D[2], 1);
   p.rect(37, 27 + b, 2, 1, D[3]);
@@ -86,12 +86,17 @@ function drawRogue(p, P) {
 const ROGUE_POSES = cutePoses({ ib: [1, 1, 2, 2, 2, 2, 1, 1], wb: [2, 1, 1, 1, 2, 1, 1, 1], stride: [5, 3, 0, -3, -5, -3, 0, 3], lift: 3, trail: 1 });
 const ROGUE_FPS = { idle: 9, walk: 21 };
 
-/** His frames, plus `armless` (no dagger arm) and `bothless` (neither arm) for moving them (Rogue.armPose). */
+/** His throwing arm (cardMasterArm, in his colours): charcoal sleeve, bare hand, leather bracer; where it hangs from. */
+const ROGUE_ARM = {
+  shoulder: [6, -22],
+  coat: ['#121218', '#1e1e28', '#2c2c3a', '#3e3e52', '#56566e'], glove: ['#8a5040', '#b37158', '#e0a584'], cuff: ['#1e1410', '#33221a', '#6a4a34'],
+};
+
+/** His frames, plus `armless` (no dagger arm) for while he throws (Rogue.drawThrow). */
 function buildRogueFrames() {
   const build = (extra) => buildCuteHero((p, P) => drawRogue(p, { ...P, ...extra }), rogueEyeGlint, ROGUE_POSES, ROGUE_FPS);
   const frames = build({});
   frames.armless = build({ armless: true });
-  frames.bothless = build({ bothless: true });
   return frames;
 }
 

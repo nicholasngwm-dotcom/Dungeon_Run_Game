@@ -699,11 +699,9 @@ class Warrior extends Player {
   get braced() { return this.guarding || (!!this.charge && !this.riding); }
 
   get striding() { return super.striding || !!((this.charge || this.bash) && !this.riding); }
-  get armsLive() { return !this.braced && super.armsLive; }
-  get twoHanded() { return !!this.cleave || this.chop > 0; }
 
   get weaponSpot() { return this.braced ? null : super.weaponSpot; }
-  get shieldAtSide() { return !this.braced && !this.twoHanded; }
+  get shieldAtSide() { return !this.braced; }
 
   currentFrame() {
     return this.braced ? this.bodyFrame(this.frames.guard) : super.currentFrame();
@@ -739,55 +737,24 @@ class Warrior extends Player {
   }
 
   /** (The guard pose draws its own sword.) */
-  drawWeapon(ctx) {
-    if (this.braced) return;
-    super.drawWeapon(ctx);
-    const k = this.habit;
-    if (k === null || k < 0.3 || k > 0.7 || !this.armsLive) return;
-    // looking his blade over: a glint runs up it
-    const { hand: [hx, hy], angle } = this.armPose();
-    const along = lerp(10, 44, (k - 0.3) / 0.4);
-    PFX.star(ctx, this.x + this.facing * (hx + Math.cos(angle) * along), this.y + hy + this.bob + Math.sin(angle) * along, 3, '#9ad0ff', '#ffffff', 2);
-  }
+  drawWeapon(ctx) { if (!this.braced) super.drawWeapon(ctx); }
 
-  /** (For drawing him without live arms: armPose moves the sword otherwise.) */
-  heldAngle() { return this.hold.rest; }
-
-  /** Swings from the shoulder, the arm sweeping round with the blade and on a little past it; the cleave goes up in both hands. */
-  armPose() {
-    const { rest: restAngle, attack, lean, arm } = this.hold;
-    const rest = this.restHand;
-    const [sx, sy] = arm.shoulder;
+  /** The sword turns in his hand: it sweeps with a swing and on a little past it, and goes up over his shoulder for the cleave. */
+  heldAngle() {
+    const { rest, attack, lean } = this.hold;
     const aim = clamp(this.localAim, -Math.PI / 2, Math.PI / 2);
-    const out = (a, r) => [sx + Math.cos(a) * r, sy + Math.sin(a) * r];
-    const both = (hand, angle) => ({ hand, angle, off: [hand[0] - Math.cos(angle) * 5, hand[1] - Math.sin(angle) * 5], side: -1, offSide: -1 });
-    const over = [[6, -42], -2.3];   // up over his head, the blade hanging down his back
-    if (this.cleave) {
-      const k = easeInOut(this.cleave.t / 0.3);
-      const shake = this.cleavePower * Math.sin(this.animTime * 55) * 0.05;
-      return both(lerpPoint(rest, over[0], k), lerp(restAngle, over[1], k) + shake);
-    }
+    const up = -1.9;
+    if (this.cleave) return lerp(rest, up, easeInOut(this.cleave.t / 0.3)) + this.cleavePower * Math.sin(this.animTime * 55) * 0.05;
     if (this.chop > 0) {
       const t = 1 - this.chop / CHOP_TIME;
-      const down = aim * 0.6 + 0.35;
       const cut = 1 - (1 - clamp(t / 0.2, 0, 1)) ** 3;
-      const back = easeInOut((t - 0.6) / 0.4);
-      const hand = lerpPoint(over[0], out(down, 12), cut);
-      return both(lerpPoint(hand, rest, back), lerp(lerp(over[1], down, cut), restAngle, back));
-    }
-    const habit = this.habit;
-    if (habit !== null) {
-      const k = easeInOut(Math.min(habit, 1 - habit) / 0.25);
-      return { hand: lerpPoint(rest, [12, -19], k), angle: lerp(restAngle, -Math.PI / 2 + 0.12, k) };
+      return lerp(lerp(up, aim * 0.6 + 0.35, cut), rest, easeInOut((t - 0.6) / 0.4));
     }
     const k = easeInOut((this.swingTime + 0.42) / 0.28);   // held out through the next swing's cooldown, then back to rest
-    if (k <= 0) return { hand: rest, angle: restAngle };
     const half = (this.cfg.combo.arcDegrees * DEG) / 2;
-    const dir = this.swingDir * this.facing;
     const through = easeInOut(-this.swingTime / 0.12) * 0.22;
-    const turn = (lerp(-half, half, swingEase(clamp(1 - this.swingTime / SWING_TIME, 0, 1))) + through) * dir;
-    const middle = attack + aim * lean;
-    return { hand: lerpPoint(rest, out(middle + turn * 0.75, 12), k), angle: lerp(restAngle, middle + turn, k), side: middle + turn > 0.9 ? -1 : 1 };
+    const turn = (lerp(-half, half, swingEase(clamp(1 - this.swingTime / SWING_TIME, 0, 1))) + through) * this.swingDir * this.facing;
+    return lerp(rest, attack + aim * lean + turn, k);
   }
 }
 
@@ -836,6 +803,14 @@ class KnightBarrier {
 
   crossesSegment(x1, y1, x2, y2) {
     return this.raised && segmentsIntersect(this.ax, this.ay, this.bx, this.by, x1, y1, x2, y2);
+  }
+
+  /** How far along a beam (0..1) the wall stops it, or null if it misses. */
+  beamStop(x1, y1, x2, y2) {
+    if (!this.crossesSegment(x1, y1, x2, y2)) return null;
+    const wx = this.bx - this.ax;
+    const wy = this.by - this.ay;
+    return ((this.ax - x1) * wy - (this.ay - y1) * wx) / ((x2 - x1) * wy - (y2 - y1) * wx);
   }
 
   absorb(amount, world, x, y) {

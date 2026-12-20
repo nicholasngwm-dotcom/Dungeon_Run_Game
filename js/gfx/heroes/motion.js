@@ -4,8 +4,6 @@
 
 const MOTION = {
   stopFps: 14,                    // the cape and hair swinging on after a stop
-  habitAfter: 4, habitEvery: 7,   // s standing still before an idle habit, and between them
-  habits: { warrior: 1.9, rogue: 1.5 },   // s each hero's habit lasts
 };
 
 /** 0-1, easing in and out. */
@@ -42,19 +40,6 @@ function heroArm(ctx, [sx, sy], [hx, hy], look, white = false) {
   ctx.fillRect(x - 1, y - 1, 3, 3);
   ctx.fillStyle = glove[1];
   ctx.fillRect(x - 1, y - 1, 2, 1);
-}
-
-/** Draws fn(ctx) as one picture at the alpha ctx is set to, so overlapping parts don't show through each other. Centred on the origin. */
-function drawFaded(ctx, fn) {
-  if (ctx.globalAlpha >= 1) return fn(ctx);
-  const layer = (drawFaded.layer ??= Object.assign(document.createElement('canvas'), { width: 160, height: 160 }));
-  const c = layer.getContext('2d');
-  c.setTransform(1, 0, 0, 1, 0, 0);
-  c.clearRect(0, 0, 160, 160);
-  c.imageSmoothingEnabled = false;
-  c.translate(80, 100);
-  fn(c);
-  ctx.drawImage(layer, -80, -100);
 }
 
 /**
@@ -107,7 +92,7 @@ const HERO_DETAILS = {
   ],
   cardmaster: [
     { glow: [0, 0], weapon: true, r: 12, rgb: '220, 180, 76' },
-    { shine: [[13, -26], [27, -17]], every: 3, time: 0.4, color: '#fbe796' },             // across his cards
+    { shine: [[8, -23], [22, -14]], every: 3, time: 0.4, color: '#fbe796' },             // across his cards
     { motes: [0, 4], weapon: true, n: 3, spread: 8, drift: [0, -20], life: 1.7, kind: 'dot', suit: true },
     { glint: [0, 8], weapon: true, every: 4.2, at: 2, color: '#fff2a0', big: true },
   ],
@@ -149,7 +134,7 @@ function drawHeroDetails(ctx, hero, spot) {
     };
     if (d.shine) {
       const k = (t % d.every) / d.time;
-      if (k < 1 && hero.habit === null) spark(at(lerpPoint(d.shine[0], d.shine[1], k)), d.big ? 1 + Math.sin(k * Math.PI) * 2 : 1 + Math.sin(k * Math.PI) * 2.4);
+      if (k < 1) spark(at(lerpPoint(d.shine[0], d.shine[1], k)), d.big ? 1 + Math.sin(k * Math.PI) * 2 : 1 + Math.sin(k * Math.PI) * 2.4);
     } else if (d.glint) {
       const k = ((t + d.every - d.at) % d.every) / 0.4;
       if (k < 1) spark(at(d.glint), Math.sin(k * Math.PI) * (d.big ? 2.4 : 3.4));

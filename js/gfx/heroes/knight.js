@@ -39,9 +39,6 @@ function drawKnight(p, P) {
   const L = RAMP.leather;
   const f = P.cf;
 
-  // both hands on the sword: the shield goes on his back
-  if (P.bothless) drawKnightShield(p, 23 + Math.round(f / 2), 25 + b, 6, 16);
-
   // red cape
   p.poly([[28, 24 + b], [34, 24 + b], [33, 34 + b], [32, 48], [28, 51], [23 + f, 51],
     [20 + f, 49], [22, 38 + b], [25, 28 + b]], R[2]);
@@ -129,8 +126,6 @@ function drawKnight(p, P) {
     return;
   }
 
-  if (P.bothless) return;
-
   // off arm: pauldron, then the shield strapped over the forearm
   const o = P.ba;
   p.rect(24 + Math.round(o / 2), 27 + b, 4, 5, S[2]);
@@ -138,40 +133,28 @@ function drawKnight(p, P) {
   p.rect(25, 24 + b, 4, 1, S[5]);
   p.rect(25, 28 + b, 5, 1, S[1]);
   drawKnightShield(p, 24 + o, 28 + b, 6, 16);
-  if (P.armless) return;
 
-  // sword arm: pauldron, upper arm, vambrace and gauntlet in one line, the hand ahead of his hip
-  p.poly([[38, 28 + b], [42, 28 + b], [44, 35 + b], [40, 35 + b]], S[3]);
-  p.line(38, 29 + b, 40, 34 + b, S[4]);
-  p.line(41, 28 + b, 43, 34 + b, S[1]);
-  p.rect(39, 31 + b, 4, 1, S[1]);
-  p.round(40, 35 + b, 5, 4, S[2], 1);
-  p.rect(41, 35 + b, 3, 1, S[4]);
-  p.round(36, 23 + b, 7, 6, S[3], 2);
-  p.rect(37, 24 + b, 4, 1, S[5]);
-  p.rect(37, 28 + b, 5, 1, S[1]);
+  // sword arm: big rounded pauldron, vambrace, gauntlet
+  p.round(35, 22 + b, 9, 7, S[3], 2);
+  p.rect(36, 23 + b, 5, 1, S[5]);
+  p.rect(36, 24 + b, 2, 2, S[4]);
+  p.rect(35, 28 + b, 9, 1, S[1]);
+  p.rect(38, 29 + b, 4, 2, S[2]);
+  p.rect(38, 31 + b, 4, 3, S[3]);
+  p.rect(38, 31 + b, 1, 3, S[5]);
+  p.round(38, 34 + b, 4, 3, S[1], 1);
+  p.rect(39, 34 + b, 2, 1, S[3]);
 }
 
 /** A heavy man in plate: slow, planted strides that sink as each foot lands. */
 const KNIGHT_POSES = cutePoses({ ib: [0, 0, 0, 1, 1, 1, 1, 0], wb: [2, 1, -1, 0, 2, 1, -1, 0], trail: 1 });
 const KNIGHT_FPS = { idle: 7, walk: 15 };
 
-/**
- * The knight's frames, plus `guard` (idle / walk with the shield up) and the raised `shield` itself. For moving his arms
- * (Warrior.armPose): `armless` (no sword arm), `bothless` (neither, the shield on his back) and the `pauldron` over each shoulder.
- */
+/** The knight's frames, plus `guard` (idle / walk with the shield up) and the raised `shield` itself. */
 function buildKnightFrames() {
   const build = (extra) => buildCuteHero((p, P) => drawKnight(p, { ...P, ...extra }), null, KNIGHT_POSES, KNIGHT_FPS);
   const frames = build({});
   frames.guard = build({ guard: true });
-  frames.armless = build({ armless: true });
-  frames.bothless = build({ bothless: true });
-  frames.pauldron = PixelArt.make(11, 10, (p) => {
-    const S = RAMP.steel;
-    p.round(2, 2, 7, 6, S[3], 2);
-    p.rect(3, 3, 4, 1, S[5]);
-    p.rect(3, 7, 5, 1, S[1]);
-  }, OUTLINE, 0.5);
   const img = PixelArt.make(20, 26, (p) => drawKnightShield(p, 10, 2, 8, 22), OUTLINE, 0.5);
   frames.shield = { img, flash: PixelArt.silhouette(img), pivotX: 10, pivotY: 12 };
   return frames;

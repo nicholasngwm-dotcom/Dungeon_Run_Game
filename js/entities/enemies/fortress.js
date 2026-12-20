@@ -1117,7 +1117,7 @@ class MoltenElemental extends Enemy {
 
   update(dt, world) {
     super.update(dt, world);
-    if (this.state === 'beam') this.aimEnd = world.dungeon.raycast(this.hx, this.hy, this.aim, 700);
+    if (this.state === 'beam') this.aimEnd = castBeam(world, this.hx, this.hy, this.aim, 700);
     this.updateWave(dt, world);
     // its pool of lava sears whoever steps in it
     this.auraTick -= dt;
@@ -1151,10 +1151,8 @@ class MoltenElemental extends Enemy {
       case 'beam':
         if (this.stateTime < c.beamWindup - c.aimLockAt) { this.aim = angleTo(this.hx, this.hy, p.hx, p.hy); this.faceToward(p.x); }
         if (this.stateTime >= c.beamWindup) {
-          const end = world.dungeon.raycast(this.hx, this.hy, this.aim, 700);
-          const barrier = world.barrierOnSegment?.(this.hx, this.hy, end.x, end.y);
-          if (barrier) barrier.absorb(c.damage, world, barrier.x, barrier.hy);
-          else hitLine(world, this.hx, this.hy, end.x, end.y, c.beamWidth, c.damage, (a) => searLava(world, a));
+          const end = castBeam(world, this.hx, this.hy, this.aim, 700);
+          hitLine(world, this.hx, this.hy, end, c.beamWidth, c.damage, { onHit: (a) => searLava(world, a) });
           lavaBeamFx(world, this.hx, this.hy, end.x, end.y, c.beamWidth, c.beamTime);
           Sound.play('laser', 0.12);
           this.setState('recover');

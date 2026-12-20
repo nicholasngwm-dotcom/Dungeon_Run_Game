@@ -15,12 +15,10 @@
  * (The Card Master poses both his arms himself.)
  */
 const WEAPON_HOLDS = {
-  warrior: { hand: [10, -13], grip: [6, 8], rest: -1, attack: 0, lean: 0.7, glove: ['#585d6c', '#adb2c0'],
-    arm: { shoulder: [7, -23], off: [-4, -23], upper: ['#80869a', '#e4e7ee'], fore: ['#585d6c', '#adb2c0'], hand: ['#585d6c', '#adb2c0'], w: 5, bone: 8 } },
+  warrior: { hand: [8, -14], grip: [6, 8], rest: -1, attack: 0, lean: 0.7, glove: ['#585d6c', '#adb2c0'] },
   ranger: { hand: [13, -20], grip: [9, 21], rest: 0.25, attack: 0, lean: 0.5, glove: ['#e0a584', '#f7d3b6'] },
   mage: { hand: [11, -16], grip: [18, 8], rest: -1.4, attack: -0.6, lean: 0.4, glove: ['#e0a584', '#f7d3b6'] },
-  rogue: { hand: [8, -15], grip: [4, 4], rest: -0.5, attack: 0, lean: 0.6, glove: ['#b37158', '#e0a584'],
-    arm: { shoulder: [6, -22], off: [-2, -22], upper: ['#2c2c3a', '#56566e'], fore: ['#4c3426', '#86603f'], hand: ['#b37158', '#e0a584'], w: 4, bone: 7 } },
+  rogue: { hand: [8, -15], grip: [4, 4], rest: -0.5, attack: 0, lean: 0.6, glove: ['#b37158', '#e0a584'] },
   priestess: { hand: [9, -14], grip: [14, 8], rest: -1.35, attack: -0.6, lean: 0.4, glove: ['#e0a584', '#f7d3b6'] },
   bard: { hand: [8, -15], grip: [9, 9], rest: -0.6, attack: -0.6, lean: 0, glove: ['#e0a584', '#f7d3b6'] },
   rocketeer: { hand: [8, -15], grip: [13, 14], rest: -0.15, attack: 0, lean: 0.6, glove: ['#e0a584', '#f7d3b6'] },
@@ -52,7 +50,7 @@ class Player extends Entity {
     this.busy = 0;                // > 0 while an ability controls the hero
     this.dodge = null;
     // looks only (see updateMotion): s left of the cape swinging on after a stop, s spent standing still, and what it watches for both
-    this.motion = { stop: 0, still: 0, walking: false, cds: {} };
+    this.motion = { stop: 0, walking: false };
     this.cooldowns = { primary: 0, secondary: 0, e: 0, f: 0, dodge: 0 };
     this.maxCooldowns = { primary: 1, secondary: 1, e: 1, f: 1, dodge: this.dodgeCooldown };
     this.icons = { primary: '', secondary: '', e: '', f: '', q: '' }; // HUD labels
@@ -921,7 +919,6 @@ class Player extends Entity {
     this.invulnerable = CONFIG.player.hurtInvulnerability;
     Game.statsOf(this).taken += amount;
     this.flashTime = 0.12;
-    this.motion.still = 0;
     world.effects.text(this.hx, this.hy - 24, `-${Math.round(amount)}`, { color: '#ff5050', size: 10 });
     world.effects.burst(this.hx, this.hy, { count: 10, colors: ['#ff4a4a', '#b81e2e'], speed: [60, 160] });
     if (this === world.localPlayer) world.shake(5, 0.2);
@@ -1368,50 +1365,24 @@ class Player extends Entity {
     return frames[anim][i];
   }
 
-  currentFrame() {
-    if (!this.posing || !this.armsLive) return this.bodyFrame(this.frames);
-    return this.bodyFrame(this.twoHanded ? this.frames.bothless : this.frames.armless);
-  }
+  currentFrame() { return this.bodyFrame(this.frames); }
 
   // ---------- moving parts (looks only, see js/gfx/heroes/motion.js) ----------
-
-  /** True if this hero's weapon arm is drawn live (armPose), over a body painted without it. */
-  get armsLive() { return !!(this.hold?.arm && this.frames.armless); }
-
-  /** True while the other arm is being moved as well. */
-  get twoHanded() { return false; }
-
-  /** 0-1 through this hero's idle habit, or null. Standing about brings it on now and then. */
-  get habit() {
-    const habit = MOTION.habits[this.classId];
-    const t = this.motion.still - MOTION.habitAfter;
-    if (!habit || t < 0 || t % MOTION.habitEvery > habit) return null;
-    return (t % MOTION.habitEvery) / habit;
-  }
 
   updateMotion(dt) {
     const m = this.motion;
     const walking = this.striding;
-    // an attack or ability just went off (its cooldown jumped)
-    let acted = false;
-    for (const [slot, cd] of Object.entries(this.cooldowns)) {
-      if (cd > 0 && cd > (m.cds[slot] ?? 0) + 0.05) acted = true;
-      m.cds[slot] = cd;
-    }
     if (walking !== m.walking) {
       m.walking = walking;
       m.stop = walking || this.busy > 0 ? 0 : 5 / MOTION.stopFps;
     }
     m.stop -= dt;
-    m.still = walking || acted || this.busy > 0 || this.stunTime > 0 || this.channeling || this.seat ? 0 : m.still + dt;
   }
 
   /** Where the weapon is for drawHeroDetails: { x, y, a (its angle) } from the feet, facing right. null: not to be seen. */
   get weaponSpot() {
-    const pose = this.armsLive ? this.armPose() : { hand: this.hold.hand, angle: this.heldAngle() };
-    if (pose.bare) return null;
-    const [x, y] = pose.at || pose.hand;
-    return { x, y: y + this.bob, a: pose.angle };
+    const [x, y] = this.hold.hand;
+    return { x, y: y + this.bob, a: this.heldAngle() };
   }
 
   /** The shield is strapped to his arm, at his side (the Knight, the Paladin). */
@@ -1461,51 +1432,8 @@ class Player extends Entity {
     };
   }
 
-  /**
-   * Where a live arm has the weapon, as it looks facing right and measured from the feet: { hand, angle }, and if need be
-   * at (the weapon's own spot, when it's let go of), bare (nothing in the hand), off (the other hand, which needs twoHanded),
-   * offAngle (a second weapon in it), and side / offSide (which way that elbow points).
-   */
-  armPose() { return { hand: this.hold.hand, angle: this.heldAngle() }; }
-
-  /** Where the hand hangs with nothing to do: it swings a little against the stride. */
-  get restHand() {
-    const [x, y] = this.hold.hand;
-    const [anim, i] = this.animAt();
-    return [x + Math.round((this.frames.poses?.[anim][i].ba || 0) * 0.7), y];
-  }
-
-  /** The weapon in a live arm: the far arm, the weapon, then the arm holding it. */
-  drawLiveArms(ctx) {
-    const { grip: [gx, gy], arm } = this.hold;
-    const pose = this.armPose();
-    const b = this.bob;
-    const white = this.flashTime > 0;
-    const down = ([x, y]) => [x, y + b];
-    const held = (c, at, angle) => { const [x, y] = down(at); drawRotated(c, this.weapon.img, x, y, gx, gy, angle); };
-    const limb = (c, shoulder, hand, side) => {
-      const [sx, sy] = down(shoulder);
-      heroArm(c, [sx, sy], down(hand), { ...arm, side }, white);
-      const pad = this.frames.pauldron;
-      if (pad && !white) c.drawImage(pad, Math.round(sx - pad.width / 2), Math.round(sy - pad.height / 2) - 1);
-    };
-    ctx.save();
-    ctx.translate(Math.round(this.x), Math.round(this.y));
-    if (this.facing < 0) ctx.scale(-1, 1);
-    drawFaded(ctx, (c) => {
-      if (pose.off) {
-        if (pose.offAngle !== undefined) held(c, pose.off, pose.offAngle);
-        limb(c, arm.off, pose.off, pose.offSide ?? 1);
-      }
-      if (!pose.bare) held(c, pose.at || pose.hand, pose.angle);
-      limb(c, arm.shoulder, pose.hand, pose.side ?? 1);
-    });
-    ctx.restore();
-  }
-
   drawWeapon(ctx) {
     if (!this.weapon) return;
-    if (this.posing && this.armsLive) return this.drawLiveArms(ctx);
     const { hand: [hx, hy], grip: [gx, gy], glove } = this.hold;
     const y = hy + this.bob;
     ctx.save();

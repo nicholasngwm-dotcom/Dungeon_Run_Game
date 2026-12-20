@@ -376,7 +376,7 @@ class Guardian {
   }
 
   /**
-   * Where the beam stops along `angle` from the chest: at the walls always, and in phase 1 at any
+   * Where the beam stops along `angle` from the chest: at the walls and raised shields always, and in phase 1 at any
    * obstacle too (cover, and the solid furniture and braziers that shots usually fly over). In
    * phase 2 it runs on through cover: `smash` is the first piece of cover it's going through.
    */
@@ -403,7 +403,10 @@ class Guardian {
       x += dx;
       y += dy;
     }
-    return { end: { x, y }, smash: hit };
+    const end = world.stopBeam(this.coreX, this.coreY, { x, y });
+    // cover behind the shield is safe too
+    if (hit && end.barrier && dist(this.coreX, this.coreY, hit.x, hit.y) > dist(this.coreX, this.coreY, end.x, end.y)) hit = null;
+    return { end, smash: hit };
   }
 
   updateBeam(dt, world) {
@@ -420,17 +423,13 @@ class Guardian {
     B.end = ray.end;
     // phase 2: it blasts straight through whatever cover is in its way, and tears up the floor as it sweeps
     if (ray.smash && world.run && world.run.destroyObstacles(ray.smash.x, ray.smash.y, 14)) this.smashFx(world, ray.smash.x, ray.smash.y);
-    if (this.phase === 2) this.scorch(dt, world, B);
+    if (this.phase === 2 && !B.end.barrier) this.scorch(dt, world, B);
     // whoever's in it is hurt every tick
     B.tick -= dt;
     if (B.tick <= 0) {
       B.tick += c.tick;
-      for (const a of world.allies) {
-        if (a.dead || a.prop) continue;
-        if (pointSegmentDistance(a.hx, a.hy, this.coreX, this.coreY, B.end.x, B.end.y) < c.width[this.phase - 1] / 2 + (a.radius || 10)) {
-          a.hurt(this.phase === 2 ? c.damage2 : c.damage, world, this.coreX, this.coreY, { projectile: true });
-        }
-      }
+      hitLine(world, this.coreX, this.coreY, B.end, c.width[this.phase - 1], this.phase === 2 ? c.damage2 : c.damage,
+        { targets: world.allies.filter((a) => !a.dead && !a.prop) });
     }
     // sparks and scorching where it strikes
     if (vrand(0, 1) < 0.8) {
