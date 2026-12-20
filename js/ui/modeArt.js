@@ -93,6 +93,27 @@ const ModeArt = {
     }
   },
 
+  /** A felled log to sit on, lying along the ground: its top left corner, and its length. */
+  log(g, x, y, w) {
+    this.shadow(g, x + w / 2, y + 12, w / 2 + 4);
+    g.fillStyle = '#1c100c';
+    g.fillRect(x + 1, y - 1, w - 2, 14);
+    g.fillRect(x - 1, y + 1, w + 2, 10);
+    for (const [dy, h, c] of [[0, 2, '#8a5c36'], [2, 4, '#6b4426'], [6, 4, '#54331d'], [10, 2, '#3b2416']]) {
+      g.fillStyle = c;
+      g.fillRect(x + (dy % 10 ? 0 : 1), y + dy, w - (dy % 10 ? 0 : 2), h);
+    }
+    g.fillStyle = '#3b2416';   // bark
+    for (let i = 0; i < w - 14; i += 7) g.fillRect(x + 3 + i, y + 3 + ((i * 3) % 5), 5, 1);
+    g.fillStyle = '#c89a62';   // the sawn end, with its rings
+    g.fillRect(x + w - 7, y + 1, 5, 10);
+    g.fillRect(x + w - 8, y + 3, 7, 6);
+    g.fillStyle = '#93663a';
+    g.fillRect(x + w - 6, y + 3, 3, 6);
+    g.fillStyle = '#c89a62';
+    g.fillRect(x + w - 5, y + 5, 1, 2);
+  },
+
   // ---------- the scenes ----------
 
   scenes: {
@@ -206,31 +227,17 @@ const ModeArt = {
       horde: [['skeleton', 24, 112, 0.75], ['demonWarrior', 148, 112, 0.75], ['reaper', 52, 108, 0.75], ['clayGuard', 120, 108, 0.75], ['undeadKnight', 14, 136, 0.9], ['eliteDemon', 160, 138, 0.9], ['zombie', 44, 134, 0.9], ['jester', 130, 134, 0.9]],
       back(g, A) {
         A.room(g, 92, ['#0c0818', '#1e1636', '#2a2048', '#1a1230', '#100a20']);
-        A.glow(g, 86, 60, 100, 'rgba(150, 70, 255, 0.55)');
+        A.glow(g, 86, 60, 100, 'rgba(50, 220, 180, 0.4)');
       },
       draw(g, t, A) {
-        // the portal: rings of violet turning into a bright heart
-        for (let k = 0; k < 5; k++) {
-          g.fillStyle = ['#2a1060', '#4a1ea0', '#7a3ae0', '#b070ff', '#f0dcff'][k];
-          const r = [46, 39, 29, 18, 8][k] + Math.sin(t * 3 - k) * 1.5;
-          g.beginPath();
-          g.ellipse(86, 56, r * 0.86, r, 0, 0, TAU);
-          g.fill();
-        }
-        for (let i = 0; i < 26; i++) {
-          const p = (i / 26 + t * 0.12) % 1;
-          const a = i * 2.4 + p * 7;
-          const r = 46 * (1 - p);
-          g.fillStyle = i % 2 ? '#e8d0ff' : '#c08aff';
-          g.fillRect(Math.round(86 + Math.cos(a) * r * 0.86), Math.round(56 + Math.sin(a) * r), 2, 2);
-        }
+        PortalArt.draw(g, 86, 112, 'endless', t);
         this.horde.forEach(([id, x, y, s], i) => {
           const f = Sprites.enemies[id];
           A.put(g, A.frame(f.idle || f, t + i * 0.3), x, y + Math.round(Math.abs(Math.sin(t * 4 + i * 1.3)) * -2), { flip: x > 86, s, shadow: 13 });
         });
         A.glow(g, 86, 140, 34, 'rgba(255, 220, 150, 0.4)');
         A.put(g, A.frame(Sprites.heroes.mage.idle, t), 86, 163, { shadow: 14 });
-        A.motes(g, t, 14, '#c08aff', 20);
+        A.motes(g, t, 14, '#62ecc4', 20);
       },
     },
 
@@ -254,10 +261,11 @@ const ModeArt = {
         g.fillStyle = '#2a4e38';
         for (let i = 0; i < 60; i++) g.fillRect((i * 41) % MODE_ART_W, 112 + ((i * 23) % 50), 3, 1);
         A.put(g, A.frame(Sprites.props.tent, 0), 124, 132, { s: 1.4 });
+        A.log(g, 22, 144, 36);
       },
       draw(g, t, A) {
         A.glow(g, 84, 138, 66, 'rgba(255, 140, 50, 0.6)', 0.85 + Math.sin(t * 9) * 0.15);
-        A.put(g, A.frame(Sprites.heroes.ranger.sit, t, 2), 40, 160, { shadow: 16 });
+        A.put(g, A.frame(Sprites.heroes.ranger.sit, t, 2), 40, 160);
         g.fillStyle = '#3b2416';
         g.fillRect(74, 150, 22, 4);
         g.fillStyle = '#5b3922';

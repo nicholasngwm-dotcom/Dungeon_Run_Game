@@ -579,6 +579,7 @@ class FloorDecor {
             R(bx + 2, by - 9, 2, 2, '#9a6a3a');
           }
         }
+        drawGlints(ctx, [[x - 10, y - 31], [x + 13, y - 19], [x - 5, y - 7], [x + 8, y - 31]], this.time + d.seed);
         // a hand-painted sign
         R(-12, -42, 24, 9, OUTLINE); R(-11, -41, 22, 7, '#f4ead7');
         R(-7, -39, 3, 3, '#e84a4a'); R(-2, -39, 3, 3, '#2a5ad0'); R(3, -39, 3, 3, '#3ab84a');

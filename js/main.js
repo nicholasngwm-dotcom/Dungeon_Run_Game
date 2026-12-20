@@ -20,6 +20,7 @@ const App = {
   lastTime: 0,
   practiceMode: false,
   lastRun: null,        // the dungeon run picked at the gate (null = test dungeon)
+  trip: null,           // on the way to another place (menu, lobby, a run...): the loading screen is up (travel)
   mp: null,             // the multiplayer Session while in an online game
   // practice-range cheats, kept when switching hero
   practiceOptions: { god: false, infiniteMana: false, infiniteEnergy: false, noCooldowns: false },
@@ -65,7 +66,7 @@ const App = {
     // Browsers only allow audio after a user gesture.
     const unlock = () => {
       Sound.init();
-      if (!Music.track) Music.play(this.game ? (this.game.lobby ? 'lobby' : 'battle') : 'menu');
+      if (!Music.track && !this.game?.transit && !(this.trip && !this.trip.arrived)) Music.play(this.game ? this.game.music : 'menu');
     };
     window.addEventListener('pointerdown', unlock);
     window.addEventListener('keydown', unlock);
@@ -76,7 +77,9 @@ const App = {
     // an online game keeps going while this tab is in the background (see backgroundTicks)
     document.addEventListener('visibilitychange', () => this.backgroundTicks(document.hidden));
 
+    this.instant = true;   // (the URL's shortcuts go straight there, no loading screen)
     this.applyDevShortcuts();
+    this.instant = false;
     requestAnimationFrame((t) => this.loop(t));
     const loader = document.getElementById('loader');
     loader.classList.add('done');
@@ -90,6 +93,7 @@ const App = {
    */
   showLogo() {
     buildLogo();
+    MenuArt.dressStone();
     MenuArt.dressLinks();
     const h1 = document.querySelector('#screen-menu .title');
     const cv = document.createElement('canvas');
@@ -199,6 +203,47 @@ const App = {
     else if (this.game) this.game.applyCommand(cmd, this.game.localId);
   },
 
+  // ---------- going places ----------
+
+  /**
+   * Leaves for another place (the menu, the lobby, a run...): the music stops, the loading screen (PortalScreen)
+   * covers everything, go() builds the new place behind it and starts its music from the beginning, and it clears.
+   */
+  travel(go, { title = '', style = 'dungeon' } = {}) {
+    if (this.instant) return go();
+    if (this.trip) return;   // (already on the way)
+    this.state = 'travel';   // (nothing moves meanwhile)
+    this.trip = { t: 0, go, title, style, word: 'LOADING', arrived: false };
+    Input.reset();
+    Menus.show(null);
+    Music.stop();
+    Sound.play('phantomAppear');
+  },
+
+  updateTravel(dt) {
+    const T = this.trip;
+    if (!T) return;
+    T.t += dt;
+    if (!T.arrived && T.t >= PortalScreen.SWAP) {
+      T.arrived = true;
+      T.go();
+    } else if (T.arrived && T.t >= PortalScreen.END) this.trip = null;
+  },
+
+  /** True while the loading screen is still on its way to the next place. */
+  get travelling() { return !!this.trip && !this.trip.arrived; },
+
+  /** Where a run leads, for the loading screen: { title, style }. */
+  runTrip(run, save) {
+    if (this.practiceMode) return { title: 'PRACTICE RANGE', style: 'practice' };
+    if (save) return { title: Menus.saveLabel(save, false).toUpperCase(), style: 'dungeon' };
+    if (run?.practiceBoss) return { title: 'BOSS PRACTICE', style: 'practice' };
+    if (run?.mode === 'endless') return { title: 'ENDLESS DUNGEON', style: 'endless' };
+    if (run?.mode === 'test') return { title: 'TEST DUNGEON', style: 'dungeon' };
+    if (run?.mode === 'random') return { title: 'RANDOM DUNGEON', style: 'dungeon' };
+    return { title: (CONFIG.themes[run?.theme]?.name || 'The Dungeon').toUpperCase(), style: 'dungeon' };
+  },
+
   // ---------- lobby ----------
 
   /** Host, mid-run: rebuild the stage for everyone (back in sync), keeping the run's progress. */
@@ -215,13 +260,14 @@ const App = {
       return;
     }
     Sound.init();
-    this.practiceMode = false;
-    this.game = new Game(this.classId, this.events, { lobby: true, welcome });
-    this.state = 'playing';
-    Input.reset();
-    Menus.show(null);
-    Music.stop();
-    Music.play('lobby');
+    this.travel(() => {
+      this.practiceMode = false;
+      this.game = new Game(this.classId, this.events, { lobby: true, welcome });
+      this.state = 'playing';
+      Input.reset();
+      Menus.show(null);
+      Music.restart('lobby');
+    }, { title: 'THE LOBBY' });
   },
 
   /** A lobby station was used (E). Menus only open on the screen of the hero who used it. */
@@ -230,7 +276,7 @@ const App = {
     switch (station.kind) {
       case 'hero': this.openPanel(); Menus.showHero(station.id, this.game.localPlayer.classId); break;
       case 'workshop': this.openPanel('workshop'); break;
-      case 'pets': this.openPanel('pets'); Menus.showPets(station.pet || null); break;   // (at a pet's pen: its card stands out)
+      case 'pets': this.openPanel('pets'); Menus.showPets(station.pet || null); Shop.stock(Menus.screens.pets); break;   // (at a pet's pen: its card stands out)
       case 'practice':
         // multiplayer: the host takes the whole party there
         if (this.mp && !this.mp.isHost) Menus.toast('ONLY THE HOST CAN OPEN THE PRACTICE RANGE', '#ffe680');
@@ -242,6 +288,7 @@ const App = {
       case 'potions': this.openPanel(); PotionGuide.open(); break;
       case 'tome': this.openPanel(); UpgradeGuide.open(); break;
       case 'smith': this.openPanel(); ForgeGuide.open(); break;
+      case 'jukebox': this.openPanel(); Jukebox.open(); break;
     }
   },
 
@@ -363,7 +410,7 @@ const App = {
       });
     } else if (kind === 'friendlyTrader') {
       Dialog.open({
-        name: 'WREN', frames: Sprites.npcs.trader,
+        name: 'WREN', frames: Sprites.npcs.wren,
         text: "Welcome, friend! See my wares on the stands? Walk up to one you fancy, and give me one of your upgrades for it - you choose which. Fair's fair!",
         options: [{ label: "I'll have a look", fn: () => Dialog.close() }],
       });
@@ -555,12 +602,22 @@ const App = {
   get mpEvents() {
     return {
       onScene: (game, kind) => {
+        const from = this.game;
         this.game = game;
         this.state = 'playing';
         Input.reset();
         Menus.show(null);
         Music.stop();
-        Music.play(kind === 'lobby' ? 'lobby' : 'battle');
+        // the new scene is already running for everyone, so the loading screen just covers its first moments
+        // here. Not when the lobby restarts for a newcomer, nor out of a portal (its own screen was up).
+        if (kind === 'lobby' && from?.lobby) Music.play(game.music);
+        else if (from?.transit?.arrived) Music.restart(game.music);
+        else {
+          const to = kind === 'lobby' ? { title: 'THE LOBBY', style: 'dungeon' }
+            : kind === 'practice' ? { title: 'PRACTICE RANGE', style: 'practice' }
+              : { title: game.run?.endless ? 'ENDLESS DUNGEON' : 'THE DUNGEON', style: game.run?.endless ? 'endless' : 'dungeon' };
+          this.trip = { ...to, t: 0.9, word: 'LOADING', arrived: false, go: () => Music.restart(game.music) };
+        }
         Chat.hint();
       },
       onRejected: (reason) => this.leaveMultiplayer(reason),
@@ -663,12 +720,19 @@ const App = {
     Chat.reset();
     if (s) s.close();
     Net.close();
-    this.state = 'menu';
-    this.game = null;
-    Music.stop();
-    Music.play('menu');
-    this.openMultiplayer();
-    Menus.mpStatus(reason);
+    const toScreen = () => {
+      this.state = 'menu';
+      this.game = null;
+      this.openMultiplayer();
+      Menus.mpStatus(reason);
+    };
+    this.trip = null;   // (whatever was loading is off)
+    if (!this.game) {   // (turned away before getting in: still on that screen)
+      toScreen();
+      Music.play('menu');
+      return;
+    }
+    this.travel(() => { toScreen(); Music.restart('menu'); }, { title: 'MULTIPLAYER' });
   },
 
   // ---------- runs ----------
@@ -727,6 +791,14 @@ const App = {
   startGame(classId) {
     Sound.init();
     this.classId = classId;
+    // (out of a portal, its own screen is up already)
+    if (this.game?.transit?.arrived) this.buildGame(classId);
+    else this.travel(() => this.buildGame(classId), this.runTrip(this.lastRun, this.resumeSave));
+  },
+
+  /** Builds the place startGame leads to (the practice range, a run, a saved run) and puts the hero in it. */
+  buildGame(classId) {
+    const trip = this.game?.transit;   // come here through a portal (boss practice): its screen clears over the new place
     const save = this.resumeSave;   // a saved run being continued (continueRun)
     this.resumeSave = null;
     this.game = new Game(classId, this.events, {
@@ -735,6 +807,7 @@ const App = {
       cheats: this.practiceMode || this.lastRun?.practiceBoss || this.lastRun?.mode === 'test' ? this.practiceOptions : null,
       run: this.practiceMode ? null : save ? { ...this.lastRun, resume: save.snapshot } : this.lastRun,
     });
+    if (trip?.arrived) this.game.transit = { ...trip, t: PortalScreen.SWAP, hold: false };
     if (save) {
       // the clock, kills and scoreboard carry on from where they were
       this.game.time = Number(save.time) || 0;
@@ -747,7 +820,7 @@ const App = {
     Input.reset();
     Menus.show(null);
     Music.stop();
-    Music.play('battle');
+    Music.restart(this.game.music);
   },
 
   endGame(won, stats) {
@@ -773,11 +846,13 @@ const App = {
 
   quitToMenu(screen = 'menu') {
     if (this.mp) return this.leaveMultiplayer('You left the game.');
-    this.state = 'menu';
-    this.game = null;
-    Menus.show(screen);
-    Music.stop();
-    Music.play('menu');
+    this.travel(() => {
+      this.state = 'menu';
+      this.game = null;
+      Menus.menuPage('main');
+      Menus.show(screen);
+      Music.restart('menu');
+    }, { title: 'MAIN MENU' });
   },
 
   /**
@@ -822,6 +897,8 @@ const App = {
       else if (this.state === 'playing') this.pause();
       else if (this.state === 'paused') this.resume();
       else if (this.state === 'panel') this.closePanel();
+      else if (this.state === 'menu' && Jukebox.isOpen) Jukebox.close();
+      else if (this.state === 'menu' && Menus.choosingPlayers) Menus.menuPage('main');
     }
     if (Input.pressed('music')) Menus.handleAction('toggleMusic', this);
     // the interact key finishes a dialogue line that's still typing, then picks the highlighted choice (PC: W / S, 1-9 too)
@@ -862,10 +939,11 @@ const App = {
     // and in the test dungeon, a click on a room on the minimap teleports there
     HUD.handleMinimapMouse(this.state === 'playing' && this.game ? this.game : null);
 
+    this.updateTravel(dt);
     if (this.mp) {
       // multiplayer: the session steps the shared world whatever menu is open here;
       // this screen's hero only gets input while nothing is open
-      const active = this.state === 'playing';
+      const active = this.state === 'playing' && !this.travelling;
       this.mp.pollLocal(active);
       this.mp.update(dt, active);
       if (this.mp && this.mp.game) this.game = this.mp.game;
@@ -880,25 +958,30 @@ const App = {
     }
     // entering a stage: this screen's hero gets to choose a free upgrade (once the stage's banner has had a moment)
     const run = this.game?.run;
-    if (this.state === 'playing' && run && run.stageTime > 0.8 && !this.game.localPlayer.dead && run.needsPick(this.game.localPlayer)) {
+    if (this.state === 'playing' && run && !this.game.transit && !this.trip && run.stageTime > 0.8 && !this.game.localPlayer.dead && run.needsPick(this.game.localPlayer)) {
       this.openPanel();
       Shop.open(run, 'pick');
     }
+    if (this.game?.transit) this.closePanel();   // (the portal takes you from the shop too)
     Shop.refresh();
     Menus.updateReadyPanel(this);
 
-    if (this.game) {
+    if (this.trip && PortalScreen.covers(this.trip)) { /* (nothing shows behind the loading screen) */ }
+    else if (this.game) {
       this.game.render(this.ctx);
       if (this.mp) this.drawNetStatus(this.ctx);
-      if (this.state === 'playing' && Touch.enabled) Touch.draw(this.ctx, this.game);
+      if (this.game.transit || this.travelling) { /* (no controls between levels) */ }
+      else if (this.state === 'playing' && Touch.enabled) Touch.draw(this.ctx, this.game);
       else if (this.state === 'playing' && !Input.freeMouse) HUD.drawCrosshair(this.ctx, Input.mouse.x, Input.mouse.y);
     } else {
       MenuShowcase.update(dt);
       MenuShowcase.render(this.ctx);
     }
+    if (this.trip) PortalScreen.draw(this.ctx, this.trip);
+    this.stage.classList.toggle('arriving', !!this.trip?.arrived);   // (a menu at the other end fades in with it)
     Menus.drawPreviews(now / 1000);
     if (Touch.editing) Touch.drawEditor(this.ctx);
-    const g = this.state === 'playing' && this.game;
+    const g = this.state === 'playing' && !this.game?.transit && !this.travelling && this.game;
     this.practicePanel.classList.toggle('hidden', !(g && g.cheats));
     this.practicePanel.classList.toggle('arena', !!(g && g.cheats && !g.practice));
     this.practicePanel.classList.toggle('testrun', !!(g && g.cheats && g.run?.testBoss));

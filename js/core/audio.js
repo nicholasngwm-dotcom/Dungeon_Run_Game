@@ -1,5 +1,6 @@
 // Retro sound effects and music, synthesized with the Web Audio API.
-// No audio files needed: every sound is built from oscillators + noise.
+// Every sound is built from oscillators + noise. The only recordings are the songs in
+// MUSIC_SONGS; a track whose song file is missing plays its synthesized version instead.
 
 const Sound = {
   ctx: null,
@@ -175,6 +176,7 @@ const Sound = {
 
   /** Music / SFX loudness from Settings (music muted when toggled off). */
   applyVolumes() {
+    Music.applySongVolume();
     if (!this.ctx) return;
     const s = Settings.data;
     this.musicBus.gain.value = s.music ? 0.3 * s.musicVolume : 0;
@@ -233,6 +235,19 @@ const SFX = {
   coin: (s) => { s.tone({ type: 'square', freq: 1320, dur: 0.05, vol: 0.06 }); s.tone({ type: 'square', freq: 1760, dur: 0.08, vol: 0.06, delay: 0.05 }); },
   chestOpen: (s) => { s.noise({ dur: 0.15, vol: 0.15, filter: 'lowpass', freq: 800 }); [784, 988, 1175, 1568].forEach((f, i) => s.tone({ type: 'triangle', freq: f, dur: 0.12, vol: 0.1, delay: 0.1 + i * 0.07 })); },
   buy: (s) => { [880, 1320].forEach((f, i) => s.tone({ type: 'square', freq: f, dur: 0.08, vol: 0.07, delay: i * 0.06 })); },
+  // a shop opening: the cabinet thuds down, then the goods clink onto it one by one
+  shopStock: (s) => {
+    s.noise({ dur: 0.12, vol: 0.16, filter: 'lowpass', freq: 420, delay: 0.12 });
+    s.tone({ type: 'sine', freq: 130, to: 60, dur: 0.14, vol: 0.2, delay: 0.12 });
+    [1480, 1760, 1320, 1980, 1560, 2090].forEach((f, i) => s.tone({ type: 'triangle', freq: f, to: f * 0.92, dur: 0.07, vol: 0.05, delay: 0.42 + i * 0.08 }));
+  },
+  // Bram's three cards coming down onto his rune circle
+  cardsLand: (s) => {
+    [523, 659, 784].forEach((f, i) => {
+      s.noise({ dur: 0.07, vol: 0.09, filter: 'lowpass', freq: 900, delay: 0.3 + i * 0.12 });
+      s.tone({ type: 'triangle', freq: f, dur: 0.22, vol: 0.08, delay: 0.3 + i * 0.12 });
+    });
+  },
   talk: (s) => s.tone({ type: 'triangle', freq: 520 + nativeRandom() * 160, dur: 0.03, vol: 0.04 }),
   uiClick: (s) => { s.tone({ freq: 520, to: 900, dur: 0.08, vol: 0.1 }); },
   denied: (s) => s.tone({ type: 'square', freq: 140, dur: 0.1, vol: 0.08 }),
@@ -309,7 +324,7 @@ const SFX = {
   },
   // the oven set down: a heavy clank and the door rattling
   ovenPlace: (s) => {
-    s.layer({ src: 'sine', freq: 110, to: 50, dur: 0.18, vol: 0.35 });
+    s.layer({ src: 'sine', freq: 110, to: 50, dur: 0.18, vol: 0.26 });
     s.ring({ freq: 900, dur: 0.3, vol: 0.05, delay: 0.02 });
     s.layer({ src: 'square', freq: 180, to: 120, dur: 0.05, vol: 0.05, delay: 0.12, filter: 'lowpass', ffreq: 1000 });
   },
@@ -373,7 +388,7 @@ const SFX = {
   // the club shot blowing up
   clubBoom: (s) => {
     s.layer({ src: 'brown', dur: 0.55, vol: 0.5, filter: 'lowpass', ffreq: 1500, fto: 90, wet: 0.3 });
-    s.layer({ src: 'sine', freq: 110, to: 36, dur: 0.4, vol: 0.35 });
+    s.layer({ src: 'sine', freq: 110, to: 36, dur: 0.4, vol: 0.26 });
     s.layer({ src: 'sine', freq: 740, to: 220, dur: 0.3, vol: 0.05, vib: 40, vibRate: 22 });
   },
   // the heart cards going off: soft pops under a warm chord
@@ -470,7 +485,7 @@ const SFX = {
   // the rocket jump: a boom underfoot and the whoosh of him flying off
   rocketJump: (s) => {
     s.layer({ src: 'brown', dur: 0.45, vol: 0.45, filter: 'lowpass', ffreq: 1400, fto: 100, wet: 0.2 });
-    s.layer({ src: 'sine', freq: 110, to: 40, dur: 0.3, vol: 0.35 });
+    s.layer({ src: 'sine', freq: 110, to: 40, dur: 0.3, vol: 0.26 });
     s.whoosh({ from: 400, to: 2600, dur: 0.4, vol: 0.3, q: 1, swell: 0.5 });
   },
   // the ammo pack dropped and torn open: a thud, then rockets clacking in
@@ -1199,26 +1214,178 @@ const MUSIC_TRACKS = {
   },
 };
 
+// Recorded songs by track name (the menu's and the lobby's is picked on the jukebox: see JUKEBOX_SONGS).
+// vol: loudness at full music volume (recordings are far louder than the synth)
+const MUSIC_SONGS = {
+  graveyard: { src: 'assets/music/the-flute-of-the-crypt.mp3', vol: 0.26 },
+  castle: { src: 'assets/music/the-stone-kings-court.mp3', vol: 0.26 },
+  ruins: { src: 'assets/music/animated-stone-guardians.mp3', vol: 0.26 },
+  fortress: { src: 'assets/music/flute-of-the-volcanus-keep.mp3', vol: 0.26 },
+};
+// The boss fights' songs: each fight plays one of them at random (see Music.bossFight)
+const BOSS_SONGS = [
+  { src: 'assets/music/boss-1.mp3', vol: 0.26 },
+  { src: 'assets/music/boss-2.mp3', vol: 0.26 },
+];
+MUSIC_SONGS.boss = BOSS_SONGS[0];
+// a dungeon theme with a track of its own name plays it instead of 'battle' (see DungeonRun.music)
+MUSIC_TRACKS.graveyard = { ...MUSIC_TRACKS.battle };
+MUSIC_TRACKS.castle = { ...MUSIC_TRACKS.battle };
+MUSIC_TRACKS.ruins = { ...MUSIC_TRACKS.battle };
+MUSIC_TRACKS.fortress = { ...MUSIC_TRACKS.battle };
+
+// The jukebox's songs (see Jukebox), in its order: the one picked (Settings.data.themeSong) plays in the main menu
+// and the lobby. from: where the song belongs; album: the list's album column; track: the synthesized track it is,
+// or falls back on if its recording (song) is missing; len: the recording's length in seconds.
+const JUKEBOX_SONGS = [
+  { id: 'chill', name: 'Title Theme', from: 'The Castle Keep', album: 'Home Sweet Keep', track: 'lobby', len: 203.6, song: { src: 'assets/music/medieval-chill.mp3', vol: 0.26 } },
+  { id: 'crypt', name: 'The Flute of the Crypt', from: 'Graveyard', album: 'Songs of the Dungeon', track: 'graveyard', len: 203.7, song: MUSIC_SONGS.graveyard },
+  { id: 'court', name: "The Stone King's Court", from: 'Castle', album: 'Songs of the Dungeon', track: 'castle', len: 190, song: MUSIC_SONGS.castle },
+  { id: 'guardians', name: 'Animated Stone Guardians', from: 'Ancient Ruins', album: 'Songs of the Dungeon', track: 'ruins', len: 224.9, song: MUSIC_SONGS.ruins },
+  { id: 'volcanus', name: 'Flute of the Volcanus Keep', from: 'Fiery Fortress', album: 'Songs of the Dungeon', track: 'fortress', len: 242.9, song: MUSIC_SONGS.fortress },
+  { id: 'boss1', name: 'Boss 1', from: 'Boss Fights', album: 'Final Phase', track: 'boss', len: 229.8, song: BOSS_SONGS[0] },
+  { id: 'boss2', name: 'Boss 2', from: 'Boss Fights', album: 'Final Phase', track: 'boss', len: 214.8, song: BOSS_SONGS[1] },
+];
+
 const Music = {
-  track: null,
+  place: null,     // what was asked for: 'menu', 'lobby', 'battle'...
+  track: null,     // the MUSIC_TRACKS entry playing now (or standing behind the recording), or null
+  wanted: null,    // the recording it should play, missing or not
+  song: null,      // the recording playing now, or null
   step: 0,
   nextTime: 0,
   timer: null,
 
+  /** The jukebox song picked for the menu and lobby. */
+  get theme() { return JUKEBOX_SONGS.find((s) => s.id === Settings.data.themeSong) || JUKEBOX_SONGS[0]; },
+
+  /** What plays in a place: { track, song }. */
+  pickFor(name) {
+    if (name === 'menu' || name === 'lobby') return { track: MUSIC_TRACKS[this.theme.track], song: this.theme.song || null };
+    return { track: MUSIC_TRACKS[name], song: MUSIC_SONGS[name] || null };
+  },
+
   play(name) {
-    if (this.track === MUSIC_TRACKS[name]) return;
+    const { track, song } = this.pickFor(name);
+    if (this.track === track && this.wanted === song) { this.place = name; return; }
     this.stop();
     if (!Sound.ctx) return;
-    this.track = MUSIC_TRACKS[name];
+    this.place = name;
+    this.track = track;
+    this.wanted = song;
+    if (song && !song.missing) this.playSong(song);
+    else this.playSynth();
+  },
+
+  /** Picks the menu and lobby's song on the jukebox (remembered), and starts it in `place`. */
+  chooseTheme(id, place) {
+    Settings.data.themeSong = id;
+    Settings.saveOne('themeSong');
+    this.restart(place);
+  },
+
+  /** The settings were put back (reset, discarded): the song they name plays, if it's a different one. */
+  syncTheme() { if (this.track) this.play(this.place); },
+
+  /** play, but from the song's beginning (a new level), even if it's the one already playing. */
+  restart(name) {
+    this.stop();
+    const { song } = this.pickFor(name);
+    if (song?.audio) song.audio.currentTime = 0;
+    this.play(name);
+  },
+
+  /**
+   * A boss fight begins: one of the boss songs at random, from its beginning. Called while the shared
+   * simulation steps, and rolled with its dice (choose) whether or not this machine can play it, so in
+   * multiplayer everyone gets the same song.
+   */
+  bossFight() {
+    MUSIC_SONGS.boss = choose(BOSS_SONGS);
+    this.restart('boss');
+  },
+
+  // ---------- the jukebox's player ----------
+
+  /** True while the jukebox's song is what's playing (the menu and the lobby). */
+  get themed() { return this.place === 'menu' || this.place === 'lobby'; },
+
+  /** How many eighths a synthesized track counts as one play of: its loop, round and round for about a minute. */
+  synthSteps(tr) {
+    const loop = Math.max(tr.lead.length, tr.bass.length * 4, (tr.chords?.length || 0) * 8);
+    return loop * Math.ceil((tr.bpm * 2) / loop);
+  },
+
+  /** A jukebox song's length in seconds. */
+  lengthOf(s) {
+    if (s.song && !s.song.missing) return s.song.audio?.duration || s.len;
+    const tr = MUSIC_TRACKS[s.track];
+    return (this.synthSteps(tr) * 30) / tr.bpm;
+  },
+
+  /** How far into the song it is, in seconds. */
+  get time() {
+    if (this.song) return this.song.audio.currentTime;
+    return this.track ? ((this.step % this.synthSteps(this.track)) * 30) / this.track.bpm : 0;
+  },
+
+  seek(t) {
+    if (this.song) this.song.audio.currentTime = t;
+    else if (this.track) this.step = Math.round((t * this.track.bpm) / 30);
+  },
+
+  /** A recording loops, unless the jukebox is to go on to the next song after it. */
+  syncLoop() { if (this.song) this.song.audio.loop = !this.themed || Settings.data.themeRepeat; },
+
+  playSynth() {
     this.step = 0;
     this.nextTime = Sound.ctx.currentTime + 0.1;
     this.timer = setInterval(() => this.schedule(), 50);
+  },
+
+  /**
+   * Plays a recording, looped, from where it last stopped. It's a plain audio element, not wired into
+   * Sound's buses: browsers silence that when the game is opened straight from disk (file://).
+   */
+  playSong(song) {
+    if (!song.audio) {
+      song.audio = new Audio(song.src);
+      song.audio.addEventListener('ended', () => { if (this.song === song) Jukebox.skip(1); });   // (only with repeat off: see syncLoop)
+      // no such file: the synthesized track from now on
+      song.audio.addEventListener('error', () => {
+        song.missing = true;
+        if (this.song !== song) return;
+        this.song = null;
+        this.playSynth();
+      });
+    }
+    this.song = song;
+    this.syncLoop();
+    this.applySongVolume();
+  },
+
+  /** The recording's loudness; with the music off it's paused, and picks up from there when it's back on. */
+  applySongVolume() {
+    const song = this.song;
+    if (!song) return;
+    song.audio.volume = song.vol * Settings.data.musicVolume;
+    if (!Settings.data.music) song.audio.pause();
+    else if (song.audio.paused) {
+      song.audio.play().catch((e) => {
+        // not allowed before a click or key press: forget the track, so the next one starts it (App's unlock)
+        if (e.name === 'NotAllowedError' && this.song === song) this.stop();
+      });
+    }
   },
 
   stop() {
     clearInterval(this.timer);
     this.timer = null;
     this.track = null;
+    this.wanted = null;
+    this.place = null;
+    this.song?.audio.pause();
+    this.song = null;
   },
 
   /** Music on/off. Returns the new state. save = false inside the settings screen (Save there stores it). */
@@ -1233,6 +1400,8 @@ const Music = {
     const ctx = Sound.ctx;
     const tr = this.track;
     if (!ctx || !tr) return;
+    if (!Settings.data.music) { this.nextTime = ctx.currentTime + 0.1; return; }   // paused
+    if (this.themed && !Settings.data.themeRepeat && this.step >= this.synthSteps(tr)) { Jukebox.skip(1); return; }
     const stepDur = 60 / tr.bpm / 2; // eighth notes
     const midiToHz = (m) => 440 * Math.pow(2, (m - 69) / 12);
     const bus = Sound.musicBus;

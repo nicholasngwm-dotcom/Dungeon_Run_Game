@@ -900,7 +900,6 @@ Object.assign(Shop, {
     this.summonCards = null;
     // (a reroll summons the new cards in; the bound ones just stay where they are)
     const tilts = [-3, 0, 3];
-    const motes = Array.from({ length: 18 }, (_, k) => `<i class="ench-mote" style="left:${4 + ((k * 53) % 92)}%;--d:${(k % 9) * 0.55}s;--s:${0.7 + (k % 4) * 0.25}"></i>`).join('');
     const cards = t.slots.map((id, i) => {
       const u = id && ENDLESS_BY_ID[id];
       const bound = !!t.locked?.[i] && !!id;
@@ -930,7 +929,7 @@ Object.assign(Shop, {
         </div>
       </div>`;
     }).join('');
-    grid.innerHTML = `<div class="ench-circle"><i></i><i></i></div><div class="ench-motes">${motes}</div>${cards}`;
+    grid.innerHTML = this.enchBackdrop() + cards;
     for (const c of grid.querySelectorAll('canvas[data-endless]')) drawEndlessIcon(c, c.dataset.endless);
     const rp = Endless.rerollPrice(run, p);
     const ready = run.isReady(p);
@@ -950,7 +949,6 @@ Object.assign(Shop, {
     const run = this.run;
     const E = run?.endless;
     if (!E) return;
-    const p = this.hero;
     const el = document.querySelector('#shop-extra .ench-timer');
     if (el) {
       const up = run.world.players.filter((h) => !h.dead);
@@ -961,10 +959,7 @@ Object.assign(Shop, {
       el.querySelector('small').textContent = up.length > 1 ? `READY ${n}/${up.length}` : '';
       el.classList.toggle('urgent', secs <= 5);
     }
-    document.getElementById('shop-coins').textContent = p.coins;
-    for (const c of document.querySelectorAll('#shop-items .ench-card[data-price], #shop-extra .ench-btn[data-price]')) {
-      c.classList.toggle('cant', p.coins < Number(c.dataset.price));
-    }
+    this.tickPurse();
   },
 });
 

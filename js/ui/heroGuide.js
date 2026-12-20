@@ -185,7 +185,7 @@ HERO_GUIDE.paladin = (c) => ({
     { key: 'PASSIVE', name: c.passive.name, tags: [],
       desc: 'Using any ability (RMB, E, F or Q) raises a radiant shield around you that blocks the next hit completely. You can hold one at a time.' },
     { key: 'LMB', icon: 'primary', name: 'Mace Spin', tags: [`${c.mace.damage} dmg a turn`, `launch ${c.mace.launch[0]}-${c.mace.launch[1]} dmg`],
-      desc: `Hold to swing your mace around you on its chain, hitting everything near you. Let go to launch it at the cursor; a tap is a short throw. The longer you spin (up to ${sec(c.mace.chargeTime)}), the faster it whirls, and the further, faster and harder it flies.` },
+      desc: `Hold to swing your mace around you on its chain, hitting everything near you. Let go to launch it at the cursor; a tap is a short throw. The longer you spin (up to ${sec(c.mace.chargeTime)}), the faster it whirls, and the further, faster and harder it flies. Its chain then pulls it back, hitting everyone in the way again for ${pct(c.mace.returnDamage)} of the launch's damage.` },
     { key: 'RMB', icon: 'secondary', name: 'Shield Throw', tags: [`${c.shield.damage} dmg`, `${sec(c.shield.stun)} stun`, `${sec(c.shield.cooldown)} cd`],
       desc: `Throw your shield. It bounces off walls and from enemy to enemy, up to ${c.shield.hits} hits, damaging each one and stunning it for ${sec(c.shield.stun)}. Then it curves back to you like a boomerang, hitting everything in its way again. Bosses shrug off the stun.` },
     { key: 'E', icon: 'e', name: 'Fortify', tags: [`-${pct(c.fortify.reduction)} damage taken`, sec(c.fortify.duration), `${sec(c.fortify.cooldown)} cd`],

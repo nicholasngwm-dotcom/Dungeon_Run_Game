@@ -29,6 +29,7 @@ const Menus = {
     });
     this.initSettings();
     this.musicChanged(Settings.data.music, false);
+    Jukebox.refresh();
     this.refreshContinue();
   },
 
@@ -211,6 +212,7 @@ const Menus = {
   discardSettings() {
     Settings.data = Settings.copy(this.savedSettings);
     Sound.applyVolumes();
+    Music.syncTheme();
     Display.apply();
     this.musicChanged(Settings.data.music, false);
     this.closeSettings();
@@ -282,6 +284,7 @@ const Menus = {
     btn.classList.toggle('off', !on);
     document.getElementById('menu-music-key').textContent = Settings.label('music');
     document.getElementById('menu-music-hint').textContent = `Music ${on ? 'on' : 'off'}`;
+    Jukebox.refresh();
     if (toast) this.toast(on ? 'MUSIC: ON' : 'MUSIC: OFF', on ? '#6cff7a' : '#a99bbd');
   },
 
@@ -300,6 +303,8 @@ const Menus = {
   handleAction(cmd, app) {
     const [action, arg, arg2] = cmd.split(':');
     switch (action) {
+      case 'startGame': this.menuPage('start'); break;
+      case 'menuBack': this.menuPage('main'); break;
       case 'play': this.showProfiles('play'); break;
       case 'continueRun': {
         // (on the main menu: as the profile the save belongs to)
@@ -360,7 +365,10 @@ const Menus = {
         else if (arg === 'endless') app.startDungeonRun({ mode: 'endless' });
         else this.showDungeonView('bosses');   // the test dungeon: pick its boss first
         break;
-      case 'modeInfo': this.toggleModeInfo(arg); break;
+      case 'modeInfo':
+        // a mouse only has to point at the bubble (style.css); a tap opens and shuts it
+        if (Touch.enabled || !matchMedia('(hover: hover)').matches) this.toggleModeInfo(arg);
+        break;
       case 'theme': app.startDungeonRun({ mode: 'set', theme: arg }); break;
       case 'dungeonBack': this.showDungeonView('modes'); break;
       case 'testBoss': app.startTestDungeon(arg); break;
@@ -393,6 +401,12 @@ const Menus = {
         this.musicChanged(Music.toggle(!this.settingsOpen));
         this.updateSaveState();
         break;
+      case 'jukebox': Jukebox.open(); break;
+      case 'jukeboxClose': Jukebox.close(); break;
+      case 'song': Jukebox.click(arg); break;
+      case 'songPlay': Jukebox.playPause(); break;
+      case 'songFlip': Jukebox.flip(arg); break;
+      case 'songSkip': Jukebox.skip(Number(arg)); break;
       case 'display':
         Display.set(arg);
         this.displayChanged();
@@ -439,6 +453,7 @@ const Menus = {
       case 'resetSettings':
         Settings.reset(false);
         Sound.applyVolumes();
+        Music.syncTheme();
         Display.apply();
         this.refreshSettings();
         break;
@@ -485,6 +500,16 @@ const Menus = {
     if (name === 'menu') this.refreshContinue();
   },
 
+  /** The main menu's page: 'main', or 'start' (behind Start Game: Single Player or Multiplayer). */
+  menuPage(page) {
+    for (const el of document.querySelectorAll('#screen-menu [data-page]')) el.classList.toggle('hidden', el.dataset.page !== page);
+  },
+
+  /** True while the main menu shows its Single Player / Multiplayer page. */
+  get choosingPlayers() {
+    return !this.screens.menu.classList.contains('hidden') && !document.querySelector('#screen-menu nav[data-page="start"]').classList.contains('hidden');
+  },
+
   /** The profile whose saved run the main menu offers to continue (the one playing, or the last one played). */
   get continueProfile() { return Profiles.current?.id || Profiles.lastId; },
 
@@ -511,10 +536,10 @@ const Menus = {
   showPause(inLobby, mp = false, host = false, hero = null) {
     const lobbyBtn = document.getElementById('pause-lobby');
     lobbyBtn.classList.toggle('hidden', mp ? !host : inLobby);
-    lobbyBtn.textContent = mp && inLobby ? 'Restart Lobby (resync)' : 'Return to Lobby';
+    lobbyBtn.firstElementChild.textContent = mp && inLobby ? 'Restart Lobby (resync)' : 'Return to Lobby';
     // the host, mid-run: rebuild the stage for everyone without losing the run (see Session.resyncRun)
     document.getElementById('pause-resync').classList.toggle('hidden', !(mp && host && !inLobby));
-    document.getElementById('pause-quit').textContent = mp ? 'Leave Game' : 'Quit to Menu';
+    document.querySelector('#pause-quit span').textContent = mp ? 'Leave Game' : 'Quit to Menu';
     document.querySelector('#screen-pause h2').textContent = mp ? 'Menu' : 'Paused';
     this.showPauseHero(hero);
     this.show('pause');
@@ -590,7 +615,8 @@ const Menus = {
   /** mpRole: null (single player), 'host' or 'client' - only the host can take everyone back to the lobby. */
   showEnd(won, stats, mpRole = null) {
     document.getElementById('end-title').textContent = won ? 'Victory!' : mpRole ? 'Party Wiped' : 'You Died';
-    document.getElementById('end-title').style.color = won ? '#f2a541' : '#e04545';
+    this.screens.end.classList.toggle('won', won);
+    this.screens.end.classList.toggle('lost', !won);
     document.getElementById('end-sub').innerHTML = won
       ? `${stats.defeatText || "The crypt falls silent."}<br>Time ${stats.time} &nbsp; Kills ${stats.kills}`
       : `${stats.level ? `Fell in the ${stats.theme}, round ${stats.level}.` : stats.stage ? `Fell in the ${stats.theme}, stage ${stats.stage}.` : `Reached wave ${stats.wave}.`}<br>Time ${stats.time} &nbsp; Kills ${stats.kills}`;
@@ -604,7 +630,7 @@ const Menus = {
     document.getElementById('end-retry').classList.toggle('hidden', !!mpRole);
     document.getElementById('end-lobby').classList.toggle('hidden', mpRole === 'client');
     document.getElementById('end-wait').classList.toggle('hidden', mpRole !== 'client');
-    document.getElementById('end-quit').textContent = mpRole ? 'Leave Game' : 'Main Menu';
+    document.querySelector('#end-quit span').textContent = mpRole ? 'Leave Game' : 'Main Menu';
     this.show('end');
   },
 
@@ -716,14 +742,14 @@ const Menus = {
   renderTestBosses() {
     const names = { golem: 'The Clay Golem', guardian: 'The Guardian', flameworm: 'The Decronic Flameworm', dragonLord: 'The Blazing Dragon Lord', phantom: 'The Phantom King', deathbringer: 'The Deathbringer', prince: 'The Prince', princess: 'The Princess', queen: 'The Queen', king: 'The King' };
     document.getElementById('dungeon-boss-cards').innerHTML = Game.practiceBosses.map((b) => `
-      <div class="card dungeon-card boss-card" data-action="testBoss:${b}">
+      <div class="card dungeon-card boss-card" data-action="testBoss:${b}" data-theme="${DungeonRun.bossTheme(b)}">
         <h3>${names[b] || b}</h3>
         <div class="stats">${CONFIG.themes[DungeonRun.bossTheme(b)].name.toUpperCase()} - STAGE ${DungeonRun.bossStage(b)}</div>
         <div class="enter">ENTER</div>
       </div>`).join('');
   },
 
-  /** A mode card's info bubble: shows its description over the picture, or hides it again (null: hides them all). */
+  /** A mode card's info bubble, tapped: shows its description over the picture, or hides it again (null: hides them all). */
   toggleModeInfo(id) {
     for (const card of document.querySelectorAll('#dungeon-modes .mode-card')) {
       const open = card.classList.contains(`mode-${id}`) && !card.classList.contains('show-info');
@@ -949,6 +975,7 @@ const Menus = {
    */
   showPets(picked = this.petPicked) {
     this.petPicked = picked;   // the pet whose pen they're standing at (kept while the window redraws)
+    this.screens.pets.classList.remove('stocking');   // (the cards only drop in as the window opens: Shop.stock)
     document.getElementById('pets-gems').innerHTML = `${this.gemImg()} ${Profiles.gems}`;
     const along = Profiles.pet;
     document.getElementById('pets-list').innerHTML = Object.entries(CONFIG.pets).map(([kind, c]) => {

@@ -94,14 +94,15 @@ const Dialog = {
     App.closePanel();
   },
 
-  /** The portrait: the NPC's idle animation, scaled up. */
+  /** The portrait: the NPC talking while the text types itself out, then idling, scaled up. */
   drawPortrait(time) {
     if (!this.isOpen || !this.npc) return;
     const canvas = document.getElementById('dialog-portrait');
     const ctx = canvas.getContext('2d');
     ctx.imageSmoothingEnabled = false;
-    const frames = this.npc.frames.idle;
-    const frame = frames[Math.floor(time * CUTE.fps.idle) % frames.length].img;
+    const talking = this.shown < this.full.length && this.npc.frames.talk;
+    const frames = talking || this.npc.frames.idle;
+    const frame = frames[Math.floor(time * CUTE.fps.idle * (talking ? 1.5 : 1)) % frames.length].img;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     // head and shoulders: crop the top of the 64px sprite and scale it up
     ctx.drawImage(frame, 12, 2, 40, 40, 0, 0, canvas.width, canvas.height);

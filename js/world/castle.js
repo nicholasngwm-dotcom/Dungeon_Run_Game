@@ -1,29 +1,30 @@
-// The lobby's castle keep: the party's home between runs. A great hall with the
-// dungeon gate in its north wall, and rooms off it through doorways: the pet shop,
-// the library, the workshop and the sleeping quarters, with the big hall of heroes
-// through the quarters to the south (every hero busy in a nook of their own, see
-// HeroNooks) and the training grounds outside in the castle yard (grass, hedges
-// and trees instead of walls).
+// The lobby's castle keep: the party's home between runs. Down its middle, north to
+// south, each a room of its own: the portal room with the dungeon gate in its north
+// wall, the dining hall, the sleeping quarters and the big hall of heroes (every hero
+// busy in a nook of their own, see HeroNooks). The pet shop and the workshop open off
+// the portal room, the library and the training grounds (outside in the castle yard:
+// grass, hedges and trees instead of walls) off the dining hall.
 // Warm materials (wood floors, sandstone walls, windows, tapestries) instead of
 // dungeon stone. Same interface as Dungeon (grid, collision, background, torches),
 // plus furniture obstacles (see addObstacle) that bodies bump into.
 
 // The hall of heroes holds four nooks to a row (two either side of the runner); it grows south by a row
-// for every four heroes. cols / y0 / step: where the heroes stand in tiles (see heroSpot).
+// for every four heroes. top: its first floor row; cols / y0 / step: where the heroes stand in tiles (see heroSpot).
 const HERO_HALL = {
-  cols: [17.5, 24.5, 38.5, 45.5], y0: 35.6, step: 7,
+  top: 37, cols: [17.5, 24.5, 38.5, 45.5], y0: 39.6, step: 7,
   rows: Math.ceil(Object.keys(CONFIG.classes).length / 4),
 };
-HERO_HALL.bottom = 38 + (HERO_HALL.rows - 1) * HERO_HALL.step;   // its last floor row
+HERO_HALL.bottom = HERO_HALL.top + 5 + (HERO_HALL.rows - 1) * HERO_HALL.step;   // its last floor row
 
 // Room floors in tile coordinates (inclusive). floor: flag | wood | stone | dirt | grass.
 const KEEP_ROOMS = {
-  hall:     { x0: 24, y0: 5,  x1: 39, y1: 19, floor: 'flag' },
+  portal:   { x0: 24, y0: 5,  x1: 39, y1: 11, floor: 'flag' },   // the dungeon gate's own room
+  dining:   { x0: 24, y0: 15, x1: 39, y1: 20, floor: 'wood' },
   pets:     { x0: 2,  y0: 5,  x1: 21, y1: 12, floor: 'flag' },   // Hazel's pet shop (see PetShop)
-  heroes:   { x0: 14,  y0: 33, x1: 49, y1: HERO_HALL.bottom, floor: 'wood' },
+  heroes:   { x0: 14, y0: HERO_HALL.top, x1: 49, y1: HERO_HALL.bottom, floor: 'wood' },
   library:  { x0: 12,  y0: 16, x1: 21, y1: 28, floor: 'wood' },
   workshop: { x0: 42, y0: 5,  x1: 51, y1: 12, floor: 'flag' },
-  quarters: { x0: 24, y0: 23, x1: 39, y1: 28, floor: 'wood' },
+  quarters: { x0: 24, y0: 24, x1: 39, y1: 32, floor: 'wood' },
   // outdoors: the training grounds, and a garden corner beside the workshop
   yard:     { x0: 42, y0: 16, x1: 61, y1: 29, floor: 'grass', outdoor: true },
   garden:   { x0: 53, y0: 5,  x1: 61, y1: 15, floor: 'grass', outdoor: true },
@@ -31,18 +32,19 @@ const KEEP_ROOMS = {
 
 // Doorways carved through the walls between rooms: [x0, y0, x1, y1] in tiles.
 const KEEP_DOORS = [
-  [22, 9, 23, 11],    // pet shop <-> great hall
-  [22, 17, 23, 19],   // library <-> great hall
-  [40, 9, 41, 11],    // workshop <-> great hall
-  [40, 17, 41, 19],   // great hall <-> the yard (the keep's side door)
+  [22, 9, 23, 11],    // pet shop <-> portal room
+  [22, 17, 23, 19],   // library <-> dining hall
+  [40, 9, 41, 11],    // workshop <-> portal room
+  [40, 17, 41, 19],   // dining hall <-> the yard (the keep's side door)
   [16, 13, 17, 15],     // pet shop <-> library
   [46, 13, 47, 15],   // workshop <-> the yard
-  [31, 20, 32, 22],   // great hall <-> quarters
-  [31, 29, 32, 32],   // quarters <-> hall of heroes
+  [31, 12, 32, 14],   // portal room <-> dining hall
+  [31, 21, 32, 23],   // dining hall <-> quarters
+  [31, 33, 32, 36],   // quarters <-> hall of heroes
 ];
 
 // The keep's floor plan (the practice range has its own: see PracticeGrounds). center / start in tiles.
-const KEEP_PLAN = { cols: 64, rows: HERO_HALL.bottom + 3, rooms: KEEP_ROOMS, doors: KEEP_DOORS, center: [32, 12], start: [32, 17] };
+const KEEP_PLAN = { cols: 64, rows: HERO_HALL.bottom + 3, rooms: KEEP_ROOMS, doors: KEEP_DOORS, center: [32, 8], start: [32, 10] };
 
 // How the training grounds have been worn (drawYardWear), in tiles: paths; bare earth [x, y, rx, ry (px), colour]; the
 // duelling ring's middle; the shooting line [x, from y, to y]; scorch marks [x, y, r (px)]; frost; and the areas
@@ -107,7 +109,7 @@ class CastleKeep extends Dungeon {
     return g;
   }
 
-  /** The room a tile belongs to (doorways count as the great hall's flagstones). */
+  /** The room a tile belongs to (null in a doorway: flagstones). */
   roomOfTile(tx, ty) {
     for (const [id, r] of Object.entries(this.rooms)) {
       if (tx >= r.x0 && tx <= r.x1 && ty >= r.y0 && ty <= r.y1) return id;
@@ -252,12 +254,12 @@ class CastleKeep extends Dungeon {
   }
 
   /**
-   * Baked rugs: the red runner from the gate through the quarters into the hall of
-   * heroes, the pet shop's pens (see PetShop), the library's blue carpet.
+   * Baked rugs: the red runner from the gate through the dining hall and the quarters
+   * into the hall of heroes, the pet shop's pens (see PetShop), the library's blue carpet.
    */
   drawRugs(p) {
     const T = this.T;
-    // runner down the great hall, through the quarters and into the hall of heroes
+    // runner from the gate, through the dining hall and the quarters and into the hall of heroes
     Castle.rug(p, 31 * T + 4, 5 * T, 2 * T - 8, (HERO_HALL.bottom - 4.5) * T, ['#3e0f16', '#7c1f2a', '#dcb44c', '#a63036'], { runner: true });
     PetShop.paintFloor(p, T);   // the pet shop's pens and its long green runner
     Castle.rug(p, 13.2 * T, 20.2 * T, 6.2 * T, 5.4 * T, ['#141a30', '#22305a', '#a07a24', '#2a3a6a']);
@@ -265,7 +267,7 @@ class CastleKeep extends Dungeon {
     // wall; the rows below: reaching down past their furniture)
     for (const n of Object.values(HERO_NOOKS)) {
       const [hx, hy] = n.at;
-      const north = hy < 40;
+      const north = hy < HERO_HALL.y0 + 1;
       const left = hx - 2.5;
       const right = hx + (n.rugTo ?? 2.5);
       const top = north ? hy - 1.3 : hy - 0.8;
@@ -354,21 +356,24 @@ class CastleKeep extends Dungeon {
       this.windows.push({ x: tx * T, top: 3 * T + 4, tall: true });
     }
     // smaller windows into the quarters
-    for (const tx of [24.7, 38]) {
-      Castle.window(p, tx * T, 21 * T + 4, false);
-      this.windows.push({ x: tx * T, top: 21 * T + 4, tall: false });
+    for (const tx of [24.7, 30.1]) {
+      Castle.window(p, tx * T, 22 * T + 4, false);
+      this.windows.push({ x: tx * T, top: 22 * T + 4, tall: false });
     }
-    // tapestries in the great hall flanking the gate
+    // the dining hall's tapestries, either side of the portal room's door
+    for (const tx of [27.2, 36.8]) Castle.tapestry(p, tx * T, 13 * T + 2, ['#1a3020', '#2e5a36', '#d4ac4c']);
+    // tapestries in the portal room flanking the gate
     for (const tx of [28.5, 35]) Castle.tapestry(p, tx * T, 3 * T + 2, tx < 32 ? ['#5a1a22', '#87262a', '#d4ac4c'] : ['#1e2c4e', '#2c4270', '#d4ac4c']);
     // the hall of heroes: each north-row hero's colours hung above their nook
-    for (const n of Object.values(HERO_NOOKS)) if (n.tapestry) Castle.tapestry(p, n.at[0] * T, 31 * T + 2, n.tapestry);
+    for (const n of Object.values(HERO_NOOKS)) if (n.tapestry) Castle.tapestry(p, n.at[0] * T, (HERO_HALL.top - 2) * T + 2, n.tapestry);
     this.drawYardWear(p, KEEP_WEAR);
     // wall sconces (their flames and glow are drawn live by drawTorches)
     PetShop.paintWall(p, T);
-    this.addSconces(p, [[2.6, 3], [9.5, 3], [14.5, 3], [21.4, 3], [24.8, 3], [30.6, 3], [33.4, 3], [39.2, 3], [46.5, 3], [51.4, 3],
+    this.addSconces(p, [[2.6, 3], [9.5, 3], [14.5, 3], [21.4, 3], [24.8, 3], [30.1, 3], [33.9, 3], [39.2, 3], [46.5, 3], [51.4, 3],
       [13.6, 14], [20.4, 14], [43.6, 14], [50.4, 14],
-      [29.4, 21], [33.9, 21], [37.1, 21],
-      [15.6, 31], [21.2, 31], [26.1, 31], [36.2, 31], [42.2, 31], [48.4, 31]]);
+      [25.2, 13], [30.1, 13], [33.9, 13], [38.8, 13],
+      [28.9, 22], [33.6, 22], [37.1, 22],
+      ...[15.6, 21.2, 26.1, 36.2, 42.2, 48.4].map((x) => [x, HERO_HALL.top - 2])]);
   }
 
   /** Wall sconces at [tile x, the wall face's top row]. */

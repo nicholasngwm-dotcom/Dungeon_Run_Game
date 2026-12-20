@@ -577,20 +577,20 @@ const Touch = {
   },
 
   /**
-   * A round button in the keep's style: an outline, a bevelled gold rim lit from the top left,
-   * and a dark walnut face shaded toward its edge. lit: brighter, for a pressed or held button.
+   * A round button of the dungeon's stone: an outline, a bevelled rim lit from the top left, and a
+   * dark face shaded toward its edge. lit: its rim and face glow like embers, for a pressed or held button.
    */
   disc(ctx, x, y, r, lit = false) {
     this.circle(ctx, x, y, r + 3, OUTLINE);
     const rim = ctx.createLinearGradient(x - r, y - r, x + r, y + r);
-    rim.addColorStop(0, lit ? '#fff2a0' : '#e0bc5c');
-    rim.addColorStop(0.5, lit ? '#ffd34a' : '#a8822e');
-    rim.addColorStop(1, lit ? '#b8801c' : '#5a3e16');
+    rim.addColorStop(0, lit ? '#fff2a0' : '#a5a2b8');
+    rim.addColorStop(0.5, lit ? '#ff9a2a' : '#6a697f');
+    rim.addColorStop(1, lit ? '#b83a14' : '#34333f');
     this.circle(ctx, x, y, r + 2, rim);
     this.circle(ctx, x, y, r - 1, OUTLINE);
     const face = ctx.createRadialGradient(x - r * 0.3, y - r * 0.35, r * 0.1, x, y, r);
-    face.addColorStop(0, lit ? '#6e4c32' : '#4e3524');
-    face.addColorStop(1, lit ? '#2e1f17' : '#160e0a');
+    face.addColorStop(0, lit ? '#7a3a22' : '#474659');
+    face.addColorStop(1, lit ? '#2e1418' : '#14131c');
     this.circle(ctx, x, y, r - 2, face);
   },
 
@@ -895,7 +895,7 @@ const Touch = {
     return len <= r ? { x: t.x, y: t.y } : { x: base.x + (dx / len) * r, y: base.y + (dy / len) * r };
   },
 
-  /** A stick's base: a dark well with a gold rim. */
+  /** A stick's base: a dark well with a stone rim. */
   ring(ctx, x, y, r) {
     ctx.fillStyle = 'rgba(14, 8, 22, 0.45)';
     ctx.beginPath();
@@ -904,7 +904,7 @@ const Touch = {
     ctx.strokeStyle = OUTLINE;
     ctx.lineWidth = 3;
     ctx.stroke();
-    ctx.strokeStyle = '#8a6a26';
+    ctx.strokeStyle = '#74738a';
     ctx.lineWidth = 1;
     ctx.stroke();
   },

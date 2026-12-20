@@ -59,6 +59,8 @@ const MenuShowcase = {
     this.layout();
     this.hero = createHero(classId, MENU_HERO.ax, MENU_HERO.ay);
     this.hero.facing = 1;
+    // her bow upright (enlarged, a tilted string is a zigzag) and held further out, so the string is clear of her face
+    if (classId === 'ranger') Object.defineProperty(this.hero, 'hold', { value: { ...this.hero.hold, hand: [16, -20], rest: 0, attack: 0, lean: 0 } });
     this.order = this.order.filter((id) => id !== classId);
     this.enter('arrive');
     this.k = 1.12;
@@ -660,7 +662,7 @@ const MenuShowcase = {
       const w = this.weaponAt((fx.from + fx.to) / 2);
       if (w) {
         g.globalCompositeOperation = 'lighter';
-        MenuArt.glow(g, w.x, w.y, (16 + this.surge * 14) * s, fx.rgb, (0.5 + Math.sin(t * 3) * 0.1 + this.surge * 0.5) * alpha * near);
+        MenuArt.glow(g, w.x, w.y, (16 + this.surge * 14) * s, fx.rgb, (0.28 + Math.sin(t * 3) * 0.06 + this.surge * 0.4) * alpha * near);
         g.globalCompositeOperation = 'source-over';
       }
       this.drawExtra(g, t, s, true);
@@ -708,7 +710,8 @@ const MenuShowcase = {
       g.globalCompositeOperation = 'lighter';
       for (let i = 0; i < 12; i++) {
         const len = (i % 2 ? 24 : 34) * s * (1 + this.surge * 0.5 + Math.sin(t * 2 + i) * 0.06);
-        this.ray(g, halo.x, halo.y, t * 0.22 + (i * TAU) / 12, len, 7 * s, tint(0.12 + this.surge * 0.18));
+        // (in lengths laid over each other, so it fades out towards its end)
+        for (let j = 1; j <= 5; j++) this.ray(g, halo.x, halo.y, t * 0.22 + (i * TAU) / 12, (len * j) / 5, (7 * s * j) / 5, tint(0.035 + this.surge * 0.05));
       }
       g.globalCompositeOperation = 'source-over';
     } else if (extra === 'song' && front && tip) {

@@ -1,12 +1,59 @@
 # Patch notes
 
+## 21 December 2026
+- The shopkeepers and traders have come to life. They look up and greet you when you walk over, their mouths move when they
+  talk, and they get on with things in between: Mira shakes up potions, Bram raises his rune stone, Tobin flips a coin, Borin
+  hammers and wipes his brow, Chef Bruno stirs and tastes, Dusty swings a lasso, Hazel feeds her mouse, and more.
+- Every one of them has a more detailed look, and Wren, the friendly trader, has one of his own (he used to look just like Tobin).
+- The shop's stalls are new: awnings and cloths stirring in the breeze, swinging lanterns, Mira's potions fizzing and hopping,
+  rune stones circling Bram, coins piling up on Tobin's counter. The traders' rooms, the smithy, the stable and the helper's camp move more too.
+- The lobby's great hall is now separate rooms: the dungeon gate has a portal room of its own at the top of the keep, with
+  a smaller dining hall below it, then bigger quarters with six beds and a table to read at. You start in the portal room.
+- Two new boss songs, Boss 1 and Boss 2: every boss fight plays one of them at random (the same one for everyone online). They're on the jukebox too.
+- The jukebox looks and works like a music app: cover art for every song, shuffle, repeat, a seek bar and volume. Turn repeat
+  off and it plays through the list. Music off (M) now pauses the song instead of muting it.
+- A jukebox by the hearth in the quarters: pick the song for the lobby and the main menu from seven themes. The main menu has
+  a music player too (skip songs with the arrows, or click the name for the list; on phones, the Music button).
+- Shops set themselves up as you open them: Mira's bottles drop onto her shelves and the price tags swing on, and Bram's cards,
+  Tobin's, Wren's and Borin's stalls and Hazel's pets all fall into place.
+- Main menu: Start Game now asks whether you're going in alone (Single Player) or with friends (Multiplayer).
+- The lobby's dungeon gate is now a great stone gate with a whirlpool in it, like the portals in the dungeons.
+- Every portal has floating crystals, circling rune stones, lightning round its edge and sparks winding into it.
+- A loading screen between places: the menu, the lobby, the practice range and every run. The music stops as you leave and
+  the next song starts from the beginning when you arrive. Online games get a shorter one.
+- Bram's enchantments and each stage's free gift now use the Endless Dungeon's floating cards: they're summoned in over
+  the rune circle when the window opens, on a reroll and in a bought card's place. Click anywhere on a card to take it.
+- Choosing a free gift: the card you take flares up and the others dissolve.
+- Choose a Mode: all five cards fit on the screen when you have a saved run, and the Archer at the campfire has a log to sit on.
+
 ## 20 December 2026
+
+### Music
+- Recorded songs: "Medieval Chill" in the menu and lobby, "The Flute of the Crypt" in the Graveyard, "The Stone King's
+  Court" in the Castle, "Animated Stone Guardians" in the Ancient Ruins and "Flute of the Volcanus Keep" in the Fiery
+  Fortress. Bosses keep their own music.
+
+### Portals
+- Portals are now stone arches with runes and a whirlpool of light in them. Every portal in a game mode looks the same:
+  violet in dungeons, green in the Endless Dungeon, blue in the practice range.
+- Going through one brings up a loading screen that says where you're headed.
+- The music stops as you leave, and the song starts from the beginning when you arrive.
 
 ### Main menu
 - A new title screen instead of the fights: the dungeon is a tower built out of all four dungeons, under a vortex and an aurora.
 - A random hero walks up, shows off their weapon (each has their own magic), then goes in through the gate, the torches lighting as they pass.
 - Click the scene to send them in, or a dot in the corner to pick a hero.
+- The heroes' weapons up there no longer wash out in their own glow.
+- The Baker's hat isn't cut off at the top any more, the Priestess's halo is a ring of light, and the Bard's braid is tidier (in play too).
 - A new burning logo, and menu buttons cut from the tower's stone that heat up when you point at them.
+
+### A new look for the rest of the game
+- Menus, panels, cards and the HUD are now cut from the title screen's stone, with buttons that heat up when you point at them.
+- Enchanting table, forge and free upgrade cards are rune stones, their cracks glowing in the card's colour. Each dungeon theme glows in its own.
+- The fire goes out when you die and burns gold when you win.
+- Choose a Mode: point at a card's i to read about it (tap it on a touch screen). Clicking it used to start the mode instead.
+- The Controls screen is easier to read and fits the window.
+- Places with a style of their own keep it: the traders' stalls, the pet shop, conversations, the bestiary and the endless cards.
 
 ### Knight: the shield stops lasers
 - The raised shield now blocks every laser beam, including the Guardian's giant beam, which used to go straight through it.
@@ -31,6 +78,7 @@
 **Paladin** - a tough front-liner with a mace on a chain and a shield that comes back.
 - **Radiant Shield** (passive): using an ability raises a barrier that blocks the next hit.
 - **Mace Spin** (LMB): hold to spin, let go to launch it. The longer you spin, the further and harder it flies.
+  It hits again on the way back, for half the launch's damage.
 - **Shield Throw** (RMB): bounces between walls and enemies, stuns, then flies back.
 - **Fortify** (E): a dome; everyone inside takes half damage.
 - **War Shout** (F): speed and 50 overhealth for the team.
@@ -70,6 +118,10 @@
 - The game mode cards have moving pictures, with an info button for the description.
 
 ### Endless Dungeon
+- Boss rounds put you straight into the boss's room: no more entrance room and hallway.
+- Weak monsters now join boss fights one at a time, never more than a few at once. They hold back when the boss calls
+  its own minions or reaches its second phase, and vanish when it falls.
+- Bosses have less health, hit softer and call fewer minions of their own here to make up for it.
 - The first Mythical card: **Echoing Slash** for the Knight. Slash Wave sends a second, smaller wave.
 - Every card has its own painted icon.
 

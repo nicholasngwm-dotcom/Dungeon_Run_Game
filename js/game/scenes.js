@@ -51,14 +51,14 @@ function drawGlints(ctx, pts, t) {
   }
 }
 
-/** The NPC frame for a keeper (the heroes' 8-frame idle), with a soft shadow. */
-function npcPiece(name, x, y, t, flip = false, anim = 'idle', fps = CUTE.fps.idle) {
+/** A keeper going about their business (see NpcAnim), with a soft shadow. after(ctx, pose): what goes with it. */
+function npcPiece(name, x, y, t, opts = {}, after = null) {
   return {
     y,
     draw: (ctx) => {
-      const frames = Sprites.npcs[name][anim];
       drawShadow(ctx, x, y + 9, 13, 5);
-      drawSprite(ctx, frames[Math.floor((t + x * 0.01) * fps) % frames.length].img, x, y, HERO_ANCHOR.x, HERO_ANCHOR.y, flip);
+      const pose = NpcAnim.draw(ctx, name, x, y, t, opts);
+      if (after) after(ctx, pose);
     },
   };
 }
@@ -129,8 +129,9 @@ const Scenes = {
    * boiler and a half-built robot.
    */
   workshop(x, y, t) {
-    const cycle = t % 5;
-    const welding = cycle < 3;
+    const cycle = t % 6;
+    const idling = NpcAnim.pose('tinkerer', x, y, t);
+    const welding = cycle < 3 && idling.anim !== 'wave';   // (the torch goes down to say hello)
     const flash = welding && Math.sin(t * 40) > 0.2;
     const tx = x - 58;   // tesla coil
     const bx = x + 104;  // boiler
@@ -191,9 +192,11 @@ const Scenes = {
         y,
         draw: (ctx) => {
           const frames = Sprites.npcs.tinkerer;
-          const f = welding ? frames.work[Math.floor(t * 12) % 2] : frames.idle[Math.floor(t * CUTE.fps.idle) % frames.idle.length];
+          const f = welding ? frames.work[Math.floor(t * 12) % frames.work.length]
+            : idling.anim === 'wave' ? idling : cycle < 3 ? frames.idle[0]
+              : cycle < 5 ? frames.think[Math.floor((cycle - 3) * 8) % frames.think.length] : frames.idle[Math.floor((cycle - 5) * CUTE.fps.idle) % frames.idle.length];
           drawShadow(ctx, x, y + 9, 13, 5);
-          drawSprite(ctx, f.img, x, y, HERO_ANCHOR.x, HERO_ANCHOR.y);
+          drawSprite(ctx, f.img, x, y, HERO_ANCHOR.x, HERO_ANCHOR.y, f === idling && idling.flip);
         },
       },
       propPiece('workbench', x + 34, y + 8, false, (ctx) => {
@@ -219,10 +222,19 @@ const Scenes = {
 
   /** The blacksmith hammers a glowing bar on the anvil beside a roaring forge. */
   blacksmith(x, y, t) {
-    const cycle = (t * 0.9) % 1;
+    // five blows, then he wipes his brow; and he puts the hammer down to greet whoever walks in
+    const beat = (t * 0.9) % 6.8;
+    const cycle = beat % 1;
+    const hello = NpcAnim.pose('blacksmith', x, y, t);
+    const greeting = hello.anim === 'wave';
+    const working = beat < 5 && !greeting;
+    const smith = Sprites.npcs.blacksmith;
     // raise slowly, swing fast, hold on the strike, rest a moment
-    const frame = cycle < 0.42 ? 0 : cycle < 0.5 ? 1 : cycle < 0.72 ? 2 : 3;
-    const strike = cycle >= 0.5 && cycle < 0.62;
+    const frame = greeting ? hello
+      : working ? smith.work[cycle < 0.16 ? 0 : cycle < 0.3 ? 1 : cycle < 0.43 ? 2 : cycle < 0.5 ? 3 : cycle < 0.72 ? 4 : 5]
+        : smith.wipe[Math.min(smith.wipe.length - 1, Math.floor(((beat - 5) / 1.8) * smith.wipe.length))];
+    const strike = working && cycle >= 0.5 && cycle < 0.62;
+    const blow = working && cycle >= 0.5 ? 1 - (cycle - 0.5) / 0.5 : 0;   // the fire leaps with each blow
     const ax = x + 22;
     const ay = y + 5;
     const forgeX = x - 36;
@@ -230,10 +242,10 @@ const Scenes = {
     return [
       propPiece('forge', forgeX, forgeY, false, (ctx) => {
         // fire in the hearth, flickering, with smoke out of the chimney
-        const fl = 0.75 + Math.sin(t * 9) * 0.12 + Math.sin(t * 23) * 0.06;
+        const fl = 0.75 + Math.sin(t * 9) * 0.12 + Math.sin(t * 23) * 0.06 + blow * 0.25;
         drawGlow(ctx, forgeX, forgeY - 19, 40 * fl, '255, 140, 50', 0.35);
         for (let i = 0; i < 6; i++) {
-          const h = 3 + Math.round((Math.sin(t * 11 + i * 1.9) + 1) * 2.5);
+          const h = 3 + Math.round((Math.sin(t * 11 + i * 1.9) + 1) * 2.5 + blow * 2);
           ctx.fillStyle = i % 2 ? '#ff6a1e' : '#ffb02e';
           ctx.fillRect(forgeX - 8 + i * 3, forgeY - 13 - h, 3, h);
         }
@@ -260,7 +272,7 @@ const Scenes = {
         const cols = ['90, 168, 255', '180, 90, 255', '255, 211, 74', '255, 58, 74'];
         cols.forEach((rgb, i) => {
           const gx = x - 22 + i * 12;
-          const gy = y + 26 + (i % 2);
+          const gy = y + 25 + Math.round(Math.sin(t * 2.2 + i * 1.5) * 1.5);
           const pulse = 0.25 + Math.sin(t * 3 + i * 1.3) * 0.1 + (i === 3 ? Math.sin(t * 9) * 0.08 : 0);
           drawGlow(ctx, gx, gy, i === 3 ? 14 : 10, rgb, pulse);
           const img = Sprites.forge?.[['stone', 'quiver', 'gemstone', 'tome'][i]];
@@ -285,7 +297,7 @@ const Scenes = {
         y,
         draw: (ctx) => {
           drawShadow(ctx, x, y + 9, 15, 5);
-          drawSprite(ctx, Sprites.npcs.blacksmith.work[frame].img, x, y, HERO_ANCHOR.x, HERO_ANCHOR.y);
+          drawSprite(ctx, frame.img, x, y, HERO_ANCHOR.x, HERO_ANCHOR.y, greeting && hello.flip);
         },
       },
       propPiece('anvil', ax, ay, false, (ctx) => {
@@ -356,9 +368,19 @@ const Scenes = {
   /** The 5-star restaurant: the chef by a bubbling pot, laid tables with stools. */
   restaurant5(x, y, t) {
     const pieces = [
-      npcPiece('chef', x, y, t),
-      propPiece('table', x - 60, y + 44),
-      propPiece('table', x + 60, y + 44),
+      npcPiece('chef', x, y, t, { turn: false }, (ctx, pose) => {
+        // that's the one: a heart for his own cooking
+        if (pose.anim !== 'taste' || pose.i < 7) return;
+        ctx.save();
+        ctx.globalAlpha = 1 - (pose.i - 7) / 7;
+        HUD.text(ctx, '♥', x + 16, y - 48 - (pose.i - 7) * 2, { size: 7, align: 'center', color: '#ff7aa0' });
+        ctx.restore();
+      }),
+      // the laid tables: the roast steaming, the candle lit
+      ...[-60, 60].map((dx) => propPiece('table', x + dx, y + 44, false, (ctx) => {
+        drawPuffs(ctx, x + dx, y + 16, t + dx, '240, 240, 240', 2, 14, 1);
+        drawFlame(ctx, x + dx + 5, y + 16, t, dx);
+      })),
       propPiece('stewPot', x + 26, y + 6, false, (ctx) => {
         drawPuffs(ctx, x + 26, y - 18, t, '240, 240, 240', 3, 22, 3);
         drawGlow(ctx, x + 26, y + 4, 16, '255, 140, 50', 0.25 + Math.sin(t * 8) * 0.05);
@@ -399,14 +421,15 @@ const Scenes = {
       }),
       propPiece('fence', x + 16, y - 30),
       propPiece('fence', x + 46, y - 30),
-      npcPiece('mountTrader', x, y, t),
+      npcPiece('mountTrader', x, y, t),   // (Dusty)
       {
         y: y + 2,
         draw: (ctx) => {
-          const frames = Sprites.npcs.pony.idle;
+          // the pony swishes its tail and flicks an ear, and gets its head down for a mouthful of hay
+          const pony = Sprites.npcs.pony;
+          const list = t % 11 < 6 ? pony.stand : pony.graze;
           drawShadow(ctx, x + 52, y + 9, 26, 6);
-          // the pony bobs its head and swishes its tail
-          drawSprite(ctx, frames[Math.floor(t * 1.2) % 2].img, x + 52, y + 9, 40, 58, true);
+          drawSprite(ctx, list[Math.floor(t * 8) % list.length].img, x + 52, y + 9, 40, 58, true);
         },
       },
       propPiece('hayBale', x - 42, y + 8, false, (ctx) => {
@@ -554,9 +577,18 @@ const Scenes = {
             }
           }
           drawGlints(ctx, [[sx + 30, top + 12], [sx + 100, top + 34], [sx + 140, top + 10]], t);
+          // a string of pennants along the top, fluttering one after another
+          for (let i = 0; i < 14; i++) {
+            const px = Math.round(sx + 6 + i * 12);
+            const py = Math.round(top - 1 + Math.sin(((i % 7) / 7) * Math.PI) * 4);
+            const lean = Math.round(Math.sin(t * 3 - i * 0.7) * 1.4);
+            ctx.fillStyle = ['#e84a4a', '#ffd34a', '#4aa0a4', '#f4ead7'][i % 4];
+            for (let r = 0; r < 6; r++) ctx.fillRect(px + (r >> 1) + Math.round((lean * r) / 5), py + r, 7 - (r >> 1) * 2, 1);
+          }
+          for (const dx of [-70, 70]) Stalls.lantern(ctx, x + dx, top + 6, t + dx, '255, 200, 100');
         },
       },
-      npcPiece('trader', x, y, t),
+      npcPiece('wren', x, y, t),
       // the counter in front of him, coins and a scale on it
       {
         y: y + 18,
@@ -603,6 +635,10 @@ const Scenes = {
           ctx.fillRect(sx - 1, sy - 22, 4, 24);
           ctx.fillStyle = '#7d532f';
           ctx.fillRect(sx, sy - 21, 2, 22);
+          ctx.save();   // the board rocks on its nail
+          ctx.translate(sx + 1, sy - 30);
+          ctx.rotate(Math.sin(t * 1.5) * 0.05);
+          ctx.translate(-sx - 1, 30 - sy);
           ctx.fillStyle = OUTLINE;
           ctx.fillRect(sx - 15, sy - 32, 32, 12);
           ctx.fillStyle = '#c8925a';
@@ -610,6 +646,7 @@ const Scenes = {
           ctx.fillStyle = '#e0b07a';
           ctx.fillRect(sx - 14, sy - 31, 30, 1);
           HUD.text(ctx, 'TRADE', sx + 1, sy - 29, { size: 5, align: 'center', color: '#3a2416', shadow: false });
+          ctx.restore();
         },
       },
     ];
@@ -627,27 +664,38 @@ const Scenes = {
     const pieces = [];
     const kind = extra.hire;
     if (kind && !extra.hired) {
-      const frames = Sprites.npcs[`hired${kind[0].toUpperCase()}${kind.slice(1)}`].idle;
-      const frame = () => frames[Math.floor((t + 50) * CUTE.fps.idle) % frames.length].img;
+      const name = `hired${kind[0].toUpperCase()}${kind.slice(1)}`;
       pieces.push({
         y,
         draw: (ctx) => {
           drawShadow(ctx, x, y + 9, 13, 5);
           const W = Sprites.weapons;
+          // the weapon goes with the hand: raised in a salute (or a blessing) now and then, and to greet you
+          const f = NpcAnim.pose(name, x, y, t, { turn: false });
+          const body = () => drawSprite(ctx, f.img, x, y, HERO_ANCHOR.x, HERO_ANCHOR.y);
+          const hand = (dx, dy, rest) => [f.arm ? x + f.arm[0] - HERO_ANCHOR.x : x + dx, f.arm ? y + f.arm[1] + f.b - HERO_ANCHOR.y : y + dy, f.ang ?? rest];
+          const weapon = (w, dx, dy, rest) => { const [hx, hy, a] = hand(dx, dy, rest); drawRotated(ctx, w.img, hx, hy, w.pivotX, w.pivotY, a, false); return [hx, hy]; };
           if (kind === 'knight') {
             // shield on the off arm, sword resting point-down at his side
             drawRotated(ctx, W.heaterShield.img, x - 7, y - 10, W.heaterShield.pivotX, W.heaterShield.pivotY, 0, false);
-            drawSprite(ctx, frame(), x, y, HERO_ANCHOR.x, HERO_ANCHOR.y);
-            drawRotated(ctx, W.sword.img, x + 9, y - 12, W.sword.pivotX, W.sword.pivotY, 1.3, false);
+            body();
+            const [hx, hy] = weapon(W.sword, 9, -12, 1.3);
+            if (f.anim === 'wave' && f.i > 4 && f.i < 11) PFX.star(ctx, hx, hy - 26 + f.i, 3 + (f.i % 2) * 2, '#cfe8ff');   // light running up the blade
           } else if (kind === 'archer') {
-            drawSprite(ctx, frame(), x, y, HERO_ANCHOR.x, HERO_ANCHOR.y);
-            drawRotated(ctx, W.bow.img, x + 9, y - 14, W.bow.pivotX, W.bow.pivotY, 0.25, false);
+            body();
+            weapon(W.bow, 9, -14, 0.25);
           } else {
-            drawSprite(ctx, frame(), x, y, HERO_ANCHOR.x, HERO_ANCHOR.y);
-            drawRotated(ctx, W.crosier.img, x + 9, y - 10, W.crosier.pivotX, W.crosier.pivotY, -Math.PI / 2 + 0.15, false);
+            body();
+            const [hx, hy] = weapon(W.crosier, 9, -10, -Math.PI / 2 + 0.15);
+            const bless = f.anim === 'wave' ? 1 : 0;
             ctx.save();
             ctx.globalCompositeOperation = 'lighter';
-            PFX.glow(ctx, x + 9, y - 46, 14, '255, 230, 128', 0.3 + Math.sin(t * 2) * 0.1);
+            PFX.glow(ctx, hx, hy - 36, 14 + bless * 10, '255, 230, 128', 0.3 + bless * 0.3 + Math.sin(t * 2) * 0.1);
+            for (let i = 0; i < bless * 6; i++) {   // motes of light falling from it
+              const k = (t * 0.9 + i / 6) % 1;
+              ctx.fillStyle = `rgba(255, 240, 170, ${1 - k})`;
+              ctx.fillRect(Math.round(hx + Math.sin(i * 2.4 + k * 3) * 14), Math.round(hy - 36 + k * 34), 1, 2);
+            }
             ctx.restore();
           }
         },

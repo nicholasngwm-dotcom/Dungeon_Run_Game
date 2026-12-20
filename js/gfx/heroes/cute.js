@@ -187,7 +187,8 @@ function cuteFace(p, P, iris, opts = {}) {
   if (!opts.mask) {
     p.rect(30, 21 + b, 2, 1, CUTE.blush);
     p.rect(37, 21 + b, 2, 1, CUTE.blush);
-    p.rect(34, 22 + b, 2, 1, CUTE.mouth);
+    if (P.mouth) { p.rect(33, 21 + b, 3, 3, CUTE.mouth); p.rect(34, 22 + b, 2, 1, '#4a1420'); }   // talking (NPCs)
+    else p.rect(34, 22 + b, 2, 1, CUTE.mouth);
   }
 }
 

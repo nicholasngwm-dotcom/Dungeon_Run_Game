@@ -17,7 +17,7 @@ const ROOM_INFO = {
   special: { name: 'Special', color: '#c08aff', desc: 'Something unusual: a blacksmith who forges weapon enhancements, a wishing well, traders (dark, friendly, or one with horses), a camp of helpers for hire, treasure... The restaurant is coming soon.' },
   secret: { name: 'Secret', color: '#fff6c8', desc: 'Not connected to anything. Look for a glowing hole in a combat room floor and jump in. Three chests, open two: one is a mimic.' },
   boss: { name: 'Boss', color: '#ff3b30', desc: 'The theme\'s boss. Beat it to open the portal to the next stage.' },
-  vault: { name: 'Gem Vault', color: '#7ac8ff', desc: 'Beat the last boss of a run and its blue portal leads here. Open the chest for your gems, then leave the dungeon.' },
+  vault: { name: 'Gem Vault', color: '#7ac8ff', desc: 'Beat the last boss of a run and its portal leads here. Open the chest for your gems, then leave the dungeon.' },
 };
 
 // 8x8 minimap icon per room type: X = the room's colour, w = highlight, k = dark
@@ -291,6 +291,8 @@ class DungeonRun {
 
   get themeId() { return this.endless ? this.endless.theme : this.themes[this.stage - 1]; }
   get theme() { return CONFIG.themes[this.themeId]; }
+  /** The music for exploring and fighting on this floor: its theme's own track, or the usual battle one. */
+  get music() { return MUSIC_TRACKS[this.themeId] ? this.themeId : 'battle'; }
   get scale() { return this.endless ? DungeonRun.endlessScale(this.endlessN) : CONFIG.run.stages[this.stage - 1]; }
   get summonPool() { return this.theme.summons; }
   get floor() { return this.world.dungeon; }
@@ -374,7 +376,7 @@ class DungeonRun {
       s.state = 'cleared';
       this.visit(s);
     }
-    // endless: the heroes arrive in the arena, which waits out a short countdown before its first wave
+    // endless: the heroes arrive in the arena (or the boss's room), which waits out a short countdown before the fight
     if (E) {
       E.countdown = f.arenaRoom ? CONFIG.endless.countdown : 0;
       E.breakLeft = 0;
@@ -394,8 +396,9 @@ class DungeonRun {
     const s = this.floor.playerStart;
     w.players.forEach((p, i) => {
       const off = Game.spawnOffset(i);
-      p.x = s.x + off.x;
-      p.y = s.y + off.y;
+      const pt = this.endless ? this.floor.freePoint(s.x + off.x, s.y + off.y, p.hw, p.hh) : { x: s.x + off.x, y: s.y + off.y };
+      p.x = pt.x;
+      p.y = pt.y;
       p.spawnProtect();
     });
     w.camera.follow(s.x, s.y, 0, this.floor.width, this.floor.height, true);
@@ -411,7 +414,7 @@ class DungeonRun {
     }
     if (this.endless) {
       const boss = !!this.bossType;
-      w.banner(`${this.theme.name.toUpperCase()} - ${this.levelLabel}`, boss ? 'The boss waits through the door' : 'Defeat every wave', 3);
+      w.banner(`${this.theme.name.toUpperCase()} - ${this.levelLabel}`, boss ? 'The boss is coming' : 'Defeat every wave', 3);
       return;   // (endless runs aren't saved yet: Phase 5)
     }
     const lines = this.theme.stageLines || ['Clear the rooms and find the boss', 'The enemies grow stronger', 'The enemies grow stronger'];
@@ -431,7 +434,7 @@ class DungeonRun {
     this.clearWorld();
     this.buildStage();
     this.start();
-    Music.play('battle');
+    Music.restart(this.music);
   }
 
   /**
@@ -457,7 +460,7 @@ class DungeonRun {
     this.buildStage();
     this.start();
     Sound.play('phantomVanish');
-    Music.play('battle');
+    Music.restart(this.music);
   }
 
   /** Between floors: everything of the last one goes (enemies, shots, pickups, hazards...), and the followers are made whole. */
@@ -504,6 +507,42 @@ class DungeonRun {
     return Math.min(P.max, Math.floor(P.base + P.growth * this.endlessN)) + randInt(0, P.random);
   }
 
+  /**
+   * Endless boss fights, every frame: a weak monster joins in now and then (CONFIG.endless.bossAdds), never
+   * more than a few up at once, the boss's own minions included: when it calls its own, these hold back.
+   * They go when the boss does.
+   */
+  updateBossAdds(r, dt) {
+    const w = this.world;
+    const b = w.boss;
+    const A = CONFIG.endless.bossAdds;
+    if (!b || b.dying > 0 || r.bossDown) {
+      for (const e of w.enemies) {
+        if (e.bossAdd && !e.dead) w.effects.burst(e.hx, e.hy, { count: 12, colors: ['#b45aff', '#e0c0ff'], speed: [30, 100], life: [0.3, 0.6], up: 40 });
+      }
+      w.enemies = w.enemies.filter((e) => !e.bossAdd || e.dead);   // (one killed this very tick still counts)
+      return;
+    }
+    if (w.cutscene) return;   // (its entrance)
+    r.addTimer -= dt;
+    // the second phase (the Flameworm's is its split) is busier on its own: fewer, further apart
+    const late = b.phase >= 2 || b.split ? 1 : 0;
+    const max = Math.round(A.max[late] * w.playerScale.count);
+    if (w.enemies.filter((e) => !e.dead).length + w.pendingSpawns >= max) {
+      r.addTimer = Math.max(r.addTimer, A.rest);
+      return;
+    }
+    if (r.addTimer > 0) return;
+    r.addTimer = A.every[late];
+    this.spawnIn(r, choose(A.types[this.themeId]), (e) => {
+      e.bossAdd = true;
+      e.maxHp = Math.max(1, Math.round(e.maxHp * A.hp));
+      e.hp = e.maxHp;
+      e.speed *= A.speed;
+      e.cfg = scaleBossDamage(e.cfg, A.damage);
+    });
+  }
+
   /** Endless, every frame: the arena's countdown to its first wave, and the break after a cleared round. */
   updateEndless(dt) {
     const E = this.endless;
@@ -524,7 +563,10 @@ class DungeonRun {
     const up = w.players.filter((p) => !p.dead);
     if (up.length && up.every((p) => this.isReady(p))) E.breakLeft = Math.min(E.breakLeft, C.readyTime);
     E.breakLeft -= dt;
-    if (E.breakLeft <= 0) this.nextRound();
+    if (E.breakLeft <= 0) {
+      const last = E.round >= C.roundsPerStage;
+      w.transport(() => this.nextRound(), { title: `ROUND ${last ? `${E.stage + 1}-1` : `${E.stage}-${E.round + 1}`}`, style: this.portalStyle });
+    }
   }
 
   /** Endless: a round was won. A portal opens (in the middle of the arena) and the break begins. */
@@ -547,7 +589,7 @@ class DungeonRun {
       this.props.push({ kind, room: r, x: pt.x, y: pt.y, label, color, arrive: this.time + delay });
     });
     Sound.play('phantomAppear');
-    w.effects.burst(spot.x, spot.y - 10, { count: 30, colors: ['#b45aff', '#e0c0ff', '#ffffff'], speed: [40, 160], life: [0.3, 0.8], up: 40 });
+    w.effects.burst(spot.x, spot.y - 50, { count: 30, colors: PORTAL_STYLES[this.portalStyle].burst, speed: [40, 160], life: [0.3, 0.8], up: 40 });
     if (boss) w.banner(`${r.bossName} DEFEATED`, `Stage ${E.stage} complete - step into the portal when you're ready`, 3);
     else w.banner(`ROUND ${this.levelLabel} CLEARED`, 'Step into the portal when you are ready', 2.2);
   }
@@ -606,9 +648,9 @@ class DungeonRun {
     const wd = 190;
     const h = 58;
     HUD.panel(ctx, x - wd / 2, top, wd, h);
-    HUD.text(ctx, this.portal?.next || 'NEXT ROUND', x, top + 4, { size: 7, align: 'center', color: '#e0c0ff' });
+    HUD.text(ctx, this.portal?.next || 'NEXT ROUND', x, top + 4, { size: 7, align: 'center', color: PORTAL_STYLES.endless.text });
     HUD.text(ctx, `${secs}`, x, top + 14, { size: 16, align: 'center', color: urgent ? '#ff6a5a' : '#ffffff' });
-    HUD.bar(ctx, x - wd / 2 + 10, top + 36, wd - 20, 5, left / CONFIG.endless.breakTime, urgent ? '#ff5a4a' : '#b45aff', '#1c1410');
+    HUD.bar(ctx, x - wd / 2 + 10, top + 36, wd - 20, 5, left / CONFIG.endless.breakTime, urgent ? '#ff5a4a' : PORTAL_STYLES.endless.ramp[3], '#1c1410');
     const up = w.players.filter((p) => !p.dead);
     const n = up.filter((p) => this.isReady(p)).length;
     const me = this.isReady(w.localPlayer);
@@ -633,6 +675,7 @@ class DungeonRun {
     const w = this.world;
     this.time += dt;
     this.stageTime += dt;
+    if (this.portal) this.portal.born ??= this.time;   // (see portalOpen)
     for (const p of w.heroes) {
       const here = this.floor.roomAt(p.x, p.y);
       if (here) this.visit(here);
@@ -955,7 +998,7 @@ class DungeonRun {
   /**
    * Coins for a kill: tougher enemies (more base hp) drop more. Things that
    * were summoned (tombstones, necromancers, sorcerers) rarely drop any, so
-   * spawners can't be farmed. Self-destructs (bombs, skulls) drop nothing.
+   * spawners can't be farmed (nor can an endless boss's trickle of monsters). Self-destructs (bombs, skulls) drop nothing.
    */
   onEnemyKilled(e) {
     this.releaseSoul(e);
@@ -964,7 +1007,7 @@ class DungeonRun {
     const c = CONFIG.run.coins;
     if (e.exploded || e.cfg.coins === 0) return;
     let n;
-    if (e.owner) n = Math.random() < c.summonedChance ? 1 : 0;
+    if (e.owner || e.bossAdd) n = Math.random() < c.summonedChance ? 1 : 0;
     else {
       const base = (e.maxHp / this.scale.hp) / c.hpPerCoin;
       n = Math.max(1, randInt(Math.floor(base * 0.7), Math.ceil(base * 1.3)));
@@ -1038,15 +1081,16 @@ class DungeonRun {
         break;
       }
       case 'boss':
+        if (this.endless) this.updateBossAdds(r, dt);
         if (r.bossDown && !w.boss) {
           this.finish(r);
           if (this.endless) break;   // (endlessCleared opened its portal)
           const spot = this.portalSpot(r);
-          // after the run's last boss a blue portal opens to the gem vault
+          // after the run's last boss its portal opens to the gem vault
           const vault = !this.practiceBoss && !!this.floor.vaultRoom;
           const label = this.practiceBoss ? 'RETURN TO RANGE' : vault ? 'ENTER THE GEM VAULT' : this.stage < 3 ? 'ENTER PORTAL' : 'ESCAPE';
           this.portal = { kind: 'portal', x: spot.x, y: spot.y, label, vault };
-          w.banner(`${r.bossName} DEFEATED`, this.practiceBoss ? 'Enter the portal to go back to the practice range' : vault ? 'A blue portal opens to the gem vault' : this.stage < 3 ? 'Enter the portal to go deeper' : 'Enter the portal to escape', 3);
+          w.banner(`${r.bossName} DEFEATED`, this.practiceBoss ? 'Enter the portal to go back to the practice range' : vault ? 'A portal opens to the gem vault' : this.stage < 3 ? 'Enter the portal to go deeper' : 'Enter the portal to escape', 3);
         }
         break;
     }
@@ -1072,8 +1116,8 @@ class DungeonRun {
     return !!c && !(c.speed > 0) && this.floor.nearLava(pt.x, pt.y, c.radius + 12);
   }
 
-  /** Spawns an enemy somewhere in the room, away from the hero (and off the lava, if it can't move). */
-  spawnIn(r, type) {
+  /** Spawns an enemy somewhere in the room, away from the hero (and off the lava, if it can't move). setup(enemy) runs once it appears. */
+  spawnIn(r, type, setup = null) {
     const w = this.world;
     const f = this.floor;
     // somewhere in the room, away from every hero
@@ -1087,7 +1131,7 @@ class DungeonRun {
       if (!this.badSpot(type, free)) break;
     }
     if (this.badSpot(type, pt)) type = this.pickEnemy({ magmaDen: 99, blazingTurret: 99 });   // (nowhere off the lava: something that walks instead)
-    w.spawnEnemy(type, pt.x, pt.y);
+    w.spawnEnemy(type, pt.x, pt.y, setup);
   }
 
   spawnWave(r) {
@@ -1262,9 +1306,17 @@ class DungeonRun {
       b.hp = b.maxHp;
     }
     b.cfg = scaleBossDamage(b.cfg, s.damage * (s.bossDamage || 1) * (norm.damage || 1) * w.playerScale.damage * CONFIG.enemyDamage);
+    // (b.cfg is this boss's own copy by now)
+    if (this.endless) {
+      for (const [k, v] of Object.entries(CONFIG.endless.bossAdds.own[type] || {})) {
+        if (typeof v === 'object') Object.assign(b.cfg[k], v);
+        else b.cfg[k] = v;
+      }
+    }
     r.bossName = b.name;
     r.bossDown = false;
-    Music.play('boss');
+    r.addTimer = CONFIG.endless.bossAdds.first;   // (endless: see updateBossAdds)
+    Music.bossFight();
     // its entrance plays as a cutscene that ends on its title card, then the fight starts
     w.beginBossIntro(this.endless ? `${b.title} - ${this.levelLabel}` : `${b.title} - Stage ${this.stage}`);
   }
@@ -1275,17 +1327,17 @@ class DungeonRun {
       r.bossDown = true;
       const [lo, hi] = CONFIG.run.coins.boss;
       this.spawnCoins(r.cx, r.cy, randInt(lo, hi));
-      // a ring of hearts around where the portal will open, to patch up before going deeper
+      // hearts in a half ring before where the portal will open (its arch would hide them behind it), to patch up before going deeper
       const n = CONFIG.run.bossHearts;
       const spot = this.portalSpot(r);
       for (let i = 0; i < n; i++) {
-        const a = -Math.PI / 2 + (i / n) * TAU;
-        const pt = this.floor.freePoint(spot.x + Math.cos(a) * 70, spot.y + Math.sin(a) * 50, 6, 6);
+        const a = ((i + 0.5) / n) * Math.PI;
+        const pt = this.floor.freePoint(spot.x + Math.cos(a) * 80, spot.y + Math.sin(a) * 50, 6, 6);
         this.world.pickups.push(new HeartPickup(pt.x, pt.y));
       }
       this.world.effects.burst(r.cx, r.cy - 10, { count: 24, colors: ['#ff5a6a', '#ffb0b8', '#ffffff'], speed: [60, 160], life: [0.3, 0.7], up: 40 });
     }
-    Music.play('battle');
+    Music.play(this.music);
   }
 
   /** Where a beaten boss room's portal opens (in the garden: on the lawn before the bell, not under it). */
@@ -1299,15 +1351,17 @@ class DungeonRun {
     const portal = this.portal;
     if (portal.endless) return this.toggleReady(hero);   // (endless: the portal takes everyone when the break ends)
     this.portal = null;
-    if (this.practiceBoss) this.world.events.onPracticeReturn?.();   // boss practice: back to the range
-    else if (portal.vault) this.enterVault();
+    const w = this.world;
+    const style = this.portalStyle;
+    if (this.practiceBoss) w.transport(() => w.events.onPracticeReturn?.(), { title: 'PRACTICE RANGE', style, hold: true });   // boss practice: back to the range
+    else if (portal.vault) w.transport(() => this.enterVault(), { title: 'THE GEM VAULT', style });
     else if (portal.exit || this.stage >= 3) this.victory();
-    else this.nextStage();
+    else w.transport(() => this.nextStage(), { title: `${CONFIG.themes[this.themes[this.stage]].name.toUpperCase()} - STAGE ${this.stage + 1}`, style });
   }
 
   // ---------- gems ----------
 
-  /** The last boss's blue portal: the whole party (bodies too) goes through to the gem vault. */
+  /** The last boss's portal: the whole party (bodies too) goes through to the gem vault. */
   enterVault() {
     const w = this.world;
     const r = this.floor.vaultRoom;
@@ -1319,6 +1373,7 @@ class DungeonRun {
     });
     w.banner('THE GEM VAULT', 'Open the chest to claim your gems', 3);
     Sound.play('phantomAppear');
+    Music.restart(this.music);
   }
 
   /**
@@ -1337,7 +1392,7 @@ class DungeonRun {
       w.banner(n > 0 ? 'GEMS CLAIMED' : 'THE GEM VAULT', 'Step into the portal to leave the dungeon', 3);
       w.after(1.2, () => {
         const r = pr.room;
-        this.portal = { kind: 'portal', x: r.cx, y: r.cy + 2.6 * this.floor.T, label: 'LEAVE THE DUNGEON', exit: true };
+        this.portal = { kind: 'portal', x: r.cx, y: r.cy + 4.4 * this.floor.T, label: 'LEAVE THE DUNGEON', exit: true };
         Sound.play('phantomAppear');
       });
     }, ['#3a8aff', '#8ac8ff', '#ffffff']);
@@ -2420,6 +2475,10 @@ class DungeonRun {
     // holes are flat on the floor, so they always sort under the characters;
     // special rooms are whole little scenes (Scenes) with their label on top
     const items = [];
+    if (this.portal) {
+      items.push({ y: this.portal.y, draw: (ctx) => this.drawPortal(ctx) });
+      items.push({ y: this.portal.y + 80, draw: (ctx) => this.drawPortalLabel(ctx) });
+    }
     for (const pr of this.props) {
       if (pr.ground) continue;   // floor plates are drawn with the ground
       if (Scenes[pr.kind]) {
@@ -2522,7 +2581,7 @@ class DungeonRun {
       }
     }
     for (const pr of this.props) if (pr.kind === 'simonPlate') this.drawSimonPlate(ctx, pr);
-    if (this.portal) this.drawPortal(ctx);
+    if (this.portal) PortalArt.drawGround(ctx, this.portal.x, this.portal.y, this.portalStyle, this.time, this.portalOpen(this.portal));
   }
 
   /**
@@ -2699,38 +2758,37 @@ class DungeonRun {
     return Math.sin(s.timer * lerp(9, 40, k * k)) > -0.2;
   }
 
-  /** The portal out of a beaten boss room: violet, or blue to the gem vault and out of the vault. */
+  /** Which of PORTAL_STYLES this run's portals have: one look for every portal in a game mode. */
+  get portalStyle() { return this.practiceBoss ? 'practice' : this.endless ? 'endless' : 'dungeon'; }
+
+  /** How far the portal has opened, 0-1 (it rises out of the floor when it appears). */
+  portalOpen(P) {
+    return clamp((this.time - (P.born ?? this.time)) / 0.9, 0, 1);
+  }
+
+  /** The portal out of a beaten room, its arch and its label (its light on the floor is drawn with the ground). */
   drawPortal(ctx) {
     const P = this.portal;
     const { x, y } = P;
-    const blue = P.vault || P.exit;
-    const [ring, core, edge] = blue ? ['90, 170, 255', '200, 230, 255', '30, 90, 220'] : ['180, 90, 255', '230, 190, 255', '120, 40, 200'];
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 4; i++) {
-      const r = ((this.time * 30 + i * 12) % 48);
-      ctx.strokeStyle = `rgba(${ring}, ${0.8 * (1 - r / 48)})`;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.ellipse(x, y, r, r * 0.55, 0, 0, TAU);
-      ctx.stroke();
-    }
-    const g = ctx.createRadialGradient(x, y, 2, x, y, 40);
-    g.addColorStop(0, `rgba(${core}, 0.7)`);
-    g.addColorStop(1, `rgba(${edge}, 0)`);
-    ctx.fillStyle = g;
-    ctx.fillRect(x - 40, y - 40, 80, 80);
-    ctx.restore();
+    PortalArt.draw(ctx, x, y, this.portalStyle, this.time, { open: this.portalOpen(P) });
+  }
+
+  /** What the portal is for, over the arch. */
+  drawPortalLabel(ctx) {
+    const P = this.portal;
+    const { x, y } = P;
+    const color = PORTAL_STYLES[this.portalStyle].text;
     const near = this.world.localPlayer.nearProp === P;
+    const top = y - 121;
     if (P.endless) {
       // endless: step in to say you're ready (again to take it back); everyone goes through when the break ends
       const ready = this.isReady(this.world.localPlayer);
-      if (near) HUD.text(ctx, `[${Settings.prompt('interact')}] ${ready ? 'NOT READY' : 'READY'}`, x, y - 50, { size: 8, align: 'center', color: '#ffe680' });
-      else HUD.text(ctx, ready ? 'READY!' : P.next, x, y - 46, { size: 7, align: 'center', color: ready ? '#9aff6a' : '#e0c0ff' });
+      if (near) HUD.text(ctx, `[${Settings.prompt('interact')}] ${ready ? 'NOT READY' : 'READY'}`, x, top, { size: 8, align: 'center', color: '#ffe680' });
+      else HUD.text(ctx, ready ? 'READY!' : P.next, x, top, { size: 7, align: 'center', color: ready ? '#9aff6a' : color });
       return;
     }
-    if (near) HUD.text(ctx, `[${Settings.prompt('interact')}] ${P.label}`, x, y - 50, { size: 8, align: 'center', color: '#ffe680' });
-    else HUD.text(ctx, this.practiceBoss ? 'PRACTICE RANGE' : P.vault ? 'GEM VAULT' : this.stage < 3 && !P.exit ? 'NEXT STAGE' : 'EXIT', x, y - 46, { size: 7, align: 'center', color: blue ? '#bfe0ff' : '#e0c0ff' });
+    if (near) HUD.text(ctx, `[${Settings.prompt('interact')}] ${P.label}`, x, top, { size: 8, align: 'center', color: '#ffe680' });
+    else HUD.text(ctx, this.practiceBoss ? 'PRACTICE RANGE' : P.vault ? 'GEM VAULT' : this.stage < 3 && !P.exit ? 'NEXT STAGE' : 'EXIT', x, top, { size: 7, align: 'center', color });
   }
 
   /**
@@ -2779,78 +2837,9 @@ class DungeonRun {
       case 'shopkeeper':
       case 'enchanter':
       case 'pawn':
-      case 'chef': {
-        // the keeper stands behind a counter under a striped awning (Tobin, at the trade-in stall, is the travelling trader)
-        const frames = Sprites.npcs[pr.kind === 'pawn' ? 'trader' : pr.kind].idle;
-        drawSprite(ctx, frames[Math.floor((this.time + x * 0.01) * CUTE.fps.idle) % frames.length].img, x, y - 8, HERO_ANCHOR.x, HERO_ANCHOR.y, pr.kind !== 'shopkeeper', 1);
-        const enchant = pr.kind === 'enchanter';
-        const pawn = pr.kind === 'pawn';
-        box(56, 18, enchant ? '#3e5a96' : pawn ? '#4a7a44' : '#9c6c3e', enchant ? '#22325e' : pawn ? '#2a4a2a' : '#5b3922');
-        ctx.fillStyle = enchant || pawn ? '#d4ac4c' : '#7d532f';
-        ctx.fillRect(x - 28, y - 12, 56, 2);                       // counter trim
-        ctx.fillStyle = '#5b3922';
-        ctx.fillRect(x - 27, y - 66, 3, 50);
-        ctx.fillRect(x + 24, y - 66, 3, 50);
-        for (let i = 0; i < 9; i++) {
-          ctx.fillStyle = i % 2 ? '#f4ead7' : pr.color;
-          ctx.fillRect(x - 31 + i * 7, y - 72, 7, 9);
-          ctx.fillRect(x - 31 + i * 7 + 2, y - 63, 3, 2);         // scalloped edge
-        }
-        if (pr.kind === 'shopkeeper') {
-          // the potions actually in stock, lined up on the counter
-          const stock = this.potionStock.filter((s) => s.left > 0).slice(0, 4);
-          stock.forEach((s, i) => ctx.drawImage(Sprites.potions[s.id], x - 26 + i * 13, y - 30, 16, 16));
-          // herbs drying under the awning
-          for (const [dx, c] of [[-20, '#4a8a3a'], [-6, '#8a6a3a'], [9, '#6a9a4a'], [19, '#9a4a6a']]) {
-            ctx.fillStyle = '#5b3922'; ctx.fillRect(x + dx, y - 62, 1, 4);
-            ctx.fillStyle = c; ctx.fillRect(x + dx - 2, y - 58, 5, 5); ctx.fillRect(x + dx - 1, y - 53, 3, 2);
-          }
-        } else if (enchant) {
-          // three glowing rune orbs bobbing over the counter: one per enchantment on offer
-          ['#e84a4a', '#9ad0ff', '#ffd34a'].forEach((c, i) => {
-            const ox = x - 16 + i * 16;
-            const oy = y - 26 + Math.round(Math.sin(this.time * 2.4 + i * 2) * 2);
-            drawGlow(ctx, ox, oy, 14, i === 0 ? '255, 110, 110' : i === 1 ? '140, 200, 255' : '255, 220, 110', 0.35);
-            ctx.fillStyle = OUTLINE; ctx.fillRect(ox - 4, oy - 4, 8, 8);
-            ctx.fillStyle = c; ctx.fillRect(ox - 3, oy - 3, 6, 6);
-            ctx.fillStyle = '#ffffff'; ctx.fillRect(ox - 2, oy - 2, 2, 2);
-          });
-          // runes on the counter cloth
-          ctx.fillStyle = '#9ae6ff';
-          for (let i = 0; i < 4; i++) ctx.fillRect(x - 20 + i * 12, y - 8 + (i % 2), 4, 2);
-        } else if (pawn) {
-          // a brass balance scale, gently tipping, and a stack of coins beside it
-          const tip = Math.round(Math.sin(this.time * 1.6) * 2);
-          ctx.fillStyle = OUTLINE;
-          ctx.fillRect(x - 9, y - 36, 3, 18);
-          ctx.fillRect(x - 21, y - 37 + tip, 27, 3);
-          ctx.fillStyle = '#d4ac4c';
-          ctx.fillRect(x - 8, y - 35, 1, 16);
-          ctx.fillRect(x - 13, y - 20, 11, 2);                     // its foot
-          ctx.fillRect(x - 20, y - 36 + tip, 25, 1);
-          for (const [px, py] of [[x - 20, y - 32 + tip], [x + 2, y - 32 - tip]]) {
-            ctx.fillStyle = OUTLINE; ctx.fillRect(px - 1, py - 1, 9, 5);
-            ctx.fillStyle = '#d4ac4c'; ctx.fillRect(px, py, 7, 3);
-            ctx.fillStyle = '#fff2a0'; ctx.fillRect(px, py, 7, 1);
-          }
-          drawSprite(ctx, Sprites.potions['health-potion'], x - 16, y - 34 + tip, 14, 26, false, 0.5);   // a potion weighed against a coin
-          ctx.fillStyle = '#ffd34a'; ctx.fillRect(x + 3, y - 35 - tip, 5, 2);
-          for (let i = 0; i < 4; i++) {
-            ctx.fillStyle = OUTLINE; ctx.fillRect(x + 11, y - 21 - i * 3, 11, 4);
-            ctx.fillStyle = i % 2 ? '#d4ac4c' : '#ffd34a'; ctx.fillRect(x + 12, y - 20 - i * 3, 9, 2);
-          }
-        } else {
-          // a steaming pot
-          ctx.fillStyle = OUTLINE; ctx.fillRect(x - 10, y - 30, 20, 13);
-          ctx.fillStyle = '#383b48'; ctx.fillRect(x - 9, y - 29, 18, 11);
-          for (let i = 0; i < 3; i++) {
-            const s = (this.time * 0.8 + i * 0.33) % 1;
-            ctx.fillStyle = `rgba(240, 240, 240, ${0.5 * (1 - s)})`;
-            ctx.fillRect(x - 6 + i * 5 + Math.round(Math.sin(s * 6 + i) * 2), y - 32 - s * 18, 3, 3);
-          }
-        }
+      case 'chef':
+        Stalls.draw(ctx, pr.kind, x, y, this.time, pr.kind === 'shopkeeper' ? this.potionStock.filter((st) => st.left > 0).map((st) => st.id) : []);
         break;
-      }
       case 'chest':          // treasure room chests
       case 'rewardChest':
       case 'secretChest':
@@ -3282,7 +3271,7 @@ class DungeonRun {
       else if (pr.kind === 'rewardChest' || pr.kind === 'secretChest' || pr.kind === 'chest') out.push({ x: pr.x, y: pr.y - 10, r: 70, s: 0.6, rgb: '255, 210, 120' });
       else if (!pr.opened) out.push({ x: pr.x, y: pr.y - 30, r: 150, s: 0.85, rgb: '255, 200, 120' });   // shops, special rooms
     }
-    if (this.portal) out.push({ x: this.portal.x, y: this.portal.y, r: 190, s: 1, rgb: this.portal.vault || this.portal.exit ? '90, 170, 255' : '180, 90, 255' });
+    if (this.portal) out.push({ x: this.portal.x, y: this.portal.y - 40, r: 200, s: 1, rgb: PORTAL_STYLES[this.portalStyle].rgb });
     if (this.totem) out.push({ x: this.totem.x, y: this.totem.y - 24, r: 180, s: 1, rgb: '106, 216, 255' });
     for (const s of this.spikes) if (this.spikeState(s) === 1) out.push({ x: s.x + 16, y: s.y + 16, r: 30, s: 0.3 });
     // a faint glow off each barrel, so they read in the dark (the fuse's spark, the ooze, the frost)
@@ -3401,7 +3390,7 @@ class DungeonRun {
       a.state = 'idle';
       a.wave = 0;
       a.timeLeft = 0;
-      Music.play('battle');
+      Music.play(this.music);
     } else if (a === r) return;
     const poof = (x, y) => w.effects.burst(x, y - 14, { count: 18, colors: ['#ffffff', '#a8d8ff', '#ffe680'], speed: [30, 110], life: [0.3, 0.6], up: 30 });
     poof(hero.x, hero.y);
@@ -3499,7 +3488,7 @@ class DungeonRun {
     const left = right - g.cols * cw;
     ctx.fillStyle = 'rgba(10, 6, 18, 0.6)';
     ctx.fillRect(left - 4, top - 4, g.cols * cw + 8, g.rows * ch + 8);
-    ctx.strokeStyle = 'rgba(160, 122, 36, 0.6)';
+    ctx.strokeStyle = 'rgba(116, 115, 138, 0.7)';
     ctx.lineWidth = 1;
     ctx.strokeRect(left - 4.5, top - 4.5, g.cols * cw + 9, g.rows * ch + 9);
     const pos = (r) => ({ x: left + r.gx * cw + cw / 2, y: top + r.gy * ch + ch / 2 });

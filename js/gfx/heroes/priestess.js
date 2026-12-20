@@ -72,13 +72,6 @@ function drawPriestess(p, P) {
   p.px(35, 11 + b, '#6ad8ff');
   p.px(35, 10 + b, GO[3]);
 
-  // floating halo, a beat behind the body
-  const hy = 3 + hb;
-  p.rect(29, hy, 10, 1, GO[3]);
-  p.px(28, hy + 1, GO[2]);
-  p.px(39, hy + 1, GO[2]);
-  p.rect(29, hy + 2, 10, 1, GO[1]);
-
   // casting arm: wide white sleeve, gold cuff, hand
   p.poly(shift([[36, 23], [40, 22], [43, 29], [44, 35], [39, 36], [37, 30]], b), WR[3]);
   p.poly(shift([[40, 30], [44, 35], [39, 36]], b), WR[1]);
@@ -87,7 +80,12 @@ function drawPriestess(p, P) {
   p.rect(40, 35 + b, 3, 2, Sk[2]);
 }
 
-/** Soft gold light around the halo. */
+/** Her floating halo, a beat behind the body, and its soft gold light. Painted after the outline, which would fill the ring in. */
 function priestessHaloGlow(p, P) {
+  const y = 2 + P.hb;
+  p.rect(30, y, 8, 1, '#fff6c8');
+  p.rect(28, y + 1, 2, 1, '#fbe796');
+  p.rect(38, y + 1, 2, 1, '#fbe796');
+  p.rect(30, y + 2, 8, 1, '#dcb44c');
   cuteGlow(p, 33.5, 4 + P.hb, 8, 3.2, '251, 231, 150', 0.45);
 }

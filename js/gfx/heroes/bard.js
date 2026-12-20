@@ -58,8 +58,11 @@ function drawBard(p, P) {
   cuteBangs(p, P, HA);
   p.rect(27, 12 + b, 2, 9, HA[2]);               // the bob framing the face
   p.rect(26, 20 + b, 3, 2, HA[1]);
-  // a single braid over the front shoulder, tied off with a plum ribbon
-  for (let y = 15; y <= 32; y++) {
+  // a smooth lock beside her face, plaited from the chin down into a braid over the front shoulder, tied with a plum ribbon
+  p.rect(39, 14 + b, 2, 10, HA[2]);
+  p.rect(40, 15 + b, 1, 9, HA[1]);
+  p.px(39, 14 + b, HA[3]);
+  for (let y = 24; y <= 32; y++) {
     const x = 39 + (y > 24 ? 1 : 0);
     const by = y + (y > 22 ? hb : b);
     p.rect(x, by, 2, 1, y % 2 === 0 ? HA[3] : HA[2]);

@@ -25,7 +25,7 @@ class Paladin extends Player {
     this.mace = null;       // the launched mace (a Projectile), while it's out
     this.thrown = null;     // the thrown shield (a Projectile), while it's out
     this.dome = null;       // Fortify: { x, y, t (s left), life }
-    this.reel = null;       // the launched mace's ball being pulled back in: { x, y (from where), t }
+    this.reel = null;       // the launched mace's ball being pulled back in: { x, y (from where), t, bx, by (how far it's got), damage, radius, basic (its Forge tag), hit }
     this.swing = 0;         // the ball hanging from its chain: its angle off straight down, and how fast that's changing
     this.swingSpeed = 0;
     this.slam = null;       // Earthshaker under way: { t, aim, landed, front (the wave's dust) }
@@ -152,7 +152,7 @@ class Paladin extends Player {
       // the chain pays out behind it, and reels it back in when it stops
       aura: (ctx, p) => { const tip = this.weaponPoint(FLAIL_TIP); drawMaceChain(ctx, tip.x, tip.y, p.x, p.y, 3); },
       onHit: (p, w) => {
-        this.reel = { x: p.x, y: p.y, t: 0 };
+        this.reel = { x: p.x, y: p.y, t: 0, bx: p.x, by: p.y, damage: p.damage * c.returnDamage, radius: p.radius, basic: p.basic || null, hit: new Set() };
         w.effects.burst(p.x, p.y, { count: 8 + Math.round(k * 10), colors: PALADIN_FX.sparks, speed: [50, 170], life: [0.15, 0.35] });
       },
     });
@@ -161,9 +161,31 @@ class Paladin extends Player {
     Sound.play('maceLaunch', 0.05);
   }
 
+  /** The launched mace on its way home: it hits everyone it's dragged through, once each, pulling them after it. */
+  updateReel(dt, world) {
+    const r = this.reel;
+    r.t += dt;
+    const k = Math.min(1, r.t / REEL_TIME) ** 2;
+    const x = lerp(r.x, this.pivotX, k);
+    const y = lerp(r.y, this.pivotY, k);
+    const angle = angleTo(r.x, r.y, this.pivotX, this.pivotY);
+    const was = [world.basicHit, world.rangedHit];
+    world.basicHit = r.basic;
+    world.rangedHit = true;
+    for (const t of world.getTargets()) {
+      if (r.hit.has(t) || pointSegmentDistance(t.hx, t.hy, r.bx, r.by, x, y) > r.radius + t.radius) continue;
+      r.hit.add(t);
+      if (!world.damageTarget(t, r.damage, { angle, knockback: this.cfg.mace.returnKnockback })) continue;
+      world.effects.burst(t.hx, t.hy, { count: 6, colors: PALADIN_FX.sparks, speed: [60, 160], life: [0.12, 0.28], angle, spread: 1.4 });
+    }
+    [world.basicHit, world.rangedHit] = was;
+    r.bx = x;
+    r.by = y;
+  }
+
   /** The ball swings on its chain as he moves: a pendulum dragged along by its top. Looks only. */
   updateChain(dt) {
-    if (this.reel && (this.reel.t += dt) >= REEL_TIME) {
+    if (this.reel && this.reel.t >= REEL_TIME) {
       this.reel = null;
       this.swingSpeed += this.facing * 7;   // it arrives with some swing left in it
     }
@@ -456,6 +478,7 @@ class Paladin extends Player {
     this.radiantAge += dt;
     if (this.thrown && !world.playerProjectiles.includes(this.thrown)) this.thrown = null;   // caught, or cleared away with the room
     if (this.mace && !world.playerProjectiles.includes(this.mace)) this.mace = null;
+    if (this.reel) this.updateReel(dt, world);
     this.updateChain(dt);
     if (this.slam) this.updateSlam(dt, world);
     if (this.spin) this.updateSpin(dt, world);

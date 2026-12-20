@@ -336,9 +336,10 @@ const CONFIG = {
       // LMB (hold): the mace goes round him, hitting everything within `radius` (damage each turn). A turn takes turnTime s:
       // the first number as he starts, quickening to the second once it's fully wound up.
       // Letting go launches it: chargeTime s of spinning takes speed, range (px) and launch damage from their first
-      // number (a tap) to their second (the cap). It passes through `pierce` enemies
+      // number (a tap) to their second (the cap). It passes through `pierce` enemies, and on its way back hits
+      // everyone between it and him once more, for `returnDamage` x the launch's damage
       mace:    { damage: 36, turnTime: [0.46, 0.28], radius: 60, knockback: 110, chargeTime: 1.2, cooldown: 0.45,
-                 launch: [42, 120], speed: [460, 900], range: [120, 365], pierce: 2 },
+                 launch: [42, 120], speed: [460, 900], range: [120, 365], pierce: 2, returnDamage: 0.5, returnKnockback: 60 },
       // RMB: hits up to `hits` times, going from enemy to enemy (the next within `seek` px) and off up to `bounces` walls.
       // The same enemy can be hit again after `again` s. Out of enemies, hits, bounces or time (`out` s), it curves back
       // to his arm at returnSpeed x its speed, through walls, hitting everything on its way once more
@@ -1145,7 +1146,31 @@ const CONFIG = {
     },
     // bosses: the stage scale x these, then x their own normalising factor below so each is about as hard
     // as the rest (the Prince and Princess were built for stage 1 alone; the King is the toughest)
-    boss: { hp: 1.1, damage: 1 },
+    // (easier than in the dungeons: monsters keep coming during the fight, see bossAdds)
+    boss: { hp: 0.75, damage: 0.75 },
+    // the monsters that trickle in during a boss fight, one at a time: the theme's simple ones only, far weaker
+    // than in the arena (hp / damage / speed: shares of the round's). Lists of two are [the boss's first phase,
+    // its busier second one]: one comes every `every` s while fewer than `max` enemies are up, the boss's own
+    // minions included (x the party's count scaling). first: s of just the boss before the first one;
+    // rest: the least wait once there's room for another again
+    bossAdds: {
+      first: 8, every: [6, 9], max: [3, 2], rest: 2.5,
+      hp: 0.4, damage: 0.45, speed: 0.85,
+      types: {
+        graveyard: ['zombie', 'skeleton', 'skeletonWarrior'],
+        castle: ['squire', 'castleArcher'],
+        ruins: ['rockmite', 'clayBud', 'clayGuard'],
+        fortress: ['skeleflame', 'magmaBat', 'demonWarrior'],
+      },
+      // fewer of the bosses' own minions than in the dungeons (laid over the boss's config)
+      own: {
+        golem: { minionMax: 3 },
+        prince: { trumpet: { guards: 1 } },
+        queen: { gardeners: { perWave: 1, max: 2 } },
+        king: { guards: { max: 2 }, bishops: 2 },
+        dragonLord: { babies: { count: 2 } },
+      },
+    },
     bossNormalise: {
       prince: { hp: 1.35, damage: 1.15 }, princess: { hp: 1.5, damage: 1.15 },
       queen: { hp: 1.05 }, king: { hp: 0.85, damage: 0.92 },

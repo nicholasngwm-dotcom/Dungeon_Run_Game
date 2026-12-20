@@ -76,16 +76,18 @@ function drawBaker(p, P) {
   p.rect(39, 14 + hb, 2, 7, HA[1]);
 
   // the tall puffy chef's toque
-  p.rect(28, 8 + b, 13, 4, AP[2]);
-  p.rect(28, 8 + b, 13, 1, AP[3]);
-  p.rect(28, 11 + b, 13, 1, AP[1]);
-  p.circle(30, 5 + b, 4, AP[2]);
-  p.circle(35, 3 + b, 5, AP[2]);
-  p.circle(39, 5 + b, 4, AP[2]);
-  p.circle(34, 2 + b, 2, AP[3]);
-  p.px(30, 3 + b, AP[3]);
-  p.line(33, 6 + b, 33, 8 + b, AP[1]);
+  // (its top stays 2px inside the frame, so the outline fits over it even as she bobs up)
+  p.round(26, 3 + b, 8, 7, AP[2], 2);
+  p.round(36, 3 + b, 7, 7, AP[2], 2);
+  p.round(29, 2 + b, 11, 8, AP[2], 2);
+  p.rect(41, 5 + b, 2, 3, AP[1]);
+  p.round(32, 3 + b, 4, 2, AP[3], 0);
+  p.rect(27, 5 + b, 2, 2, AP[3]);
+  p.line(32, 6 + b, 32, 8 + b, AP[1]);
   p.line(37, 6 + b, 37, 8 + b, AP[1]);
+  p.rect(28, 9 + b, 13, 4, AP[2]);
+  p.rect(28, 9 + b, 13, 1, AP[3]);
+  p.rect(28, 12 + b, 13, 1, AP[1]);
 
   // rolling-pin arm: a puffed sleeve, a bare hand
   p.round(36, 25 + b, 5, 5, PK[3], 2);

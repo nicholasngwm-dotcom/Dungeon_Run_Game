@@ -1427,7 +1427,7 @@ class UpgradePickup extends Pickup {
     }
     ctx.fillStyle = OUTLINE;
     ctx.fillRect(x - img.width / 2 - 1, cy - img.height / 2 - 1, img.width + 2, img.height + 2);
-    ctx.fillStyle = '#2e1f17';
+    ctx.fillStyle = '#262533';
     ctx.fillRect(x - img.width / 2, cy - img.height / 2, img.width, img.height);
     ctx.drawImage(img, x - img.width / 2, cy - img.height / 2);
     HUD.text(ctx, u.name, x, cy - 22, { size: 6, align: 'center', color: u.color });
@@ -1474,7 +1474,7 @@ const Shop = {
     this.mode = mode;
     this.justChose = null;
     this.forgeReveal = null;
-    this.summonCards = mode === 'endless' ? 'all' : null;   // (Bram's endless cards are summoned in as the window opens)
+    this.summonCards = this.enchanting ? 'all' : null;   // (the floating cards are summoned in as the window opens)
     const lines = {
       potions: ['Fresh from the cauldron!', 'One sip and you\'ll feel brand new, dear.', 'Mind the fizzy ones.'],
       endless: ['Quickly now, the portal will not wait!', 'Fresh runes for the next round. Take what you can carry.', 'Rarer runes surface the deeper you go...'],
@@ -1486,7 +1486,21 @@ const Shop = {
     };
     this.say(choose(lines[mode]));
     this.render();
+    this.stock(document.getElementById('screen-shop'));
     Menus.show('shop');
+  },
+
+  /**
+   * The shop opens: everything on sale drops into place, one thing after another (style.css, .stocking). Only then:
+   * the next render takes the class off again, so buying something doesn't set it all falling once more.
+   */
+  stock(screen) {
+    const cards = !!screen.querySelector('.ench-card');
+    for (const el of screen.querySelectorAll('.shelf-slot, .shop-card, .sell-row')) {
+      el.style.setProperty('--n', Math.min(8, [...el.parentNode.children].indexOf(el)));   // (a long list doesn't take forever)
+    }
+    screen.classList.add('stocking');
+    Sound.play(cards ? 'cardsLand' : 'shopStock');
   },
 
   get isOpen() { return !document.getElementById('screen-shop').classList.contains('hidden'); },
@@ -1501,6 +1515,7 @@ const Shop = {
     const p = this.hero;
     // Bram's endless cards: only what's on them (coins and affordability update every frame, see tickEndless)
     if (this.mode === 'endless') return JSON.stringify([this.mode, p.endlessLevels, this.run.endlessShop?.[p.netId || 'solo'], this.run.isReady(p), this.run.portal?.next]);
+    if (this.enchanting) return JSON.stringify([this.mode, p.upgradeLevels, this.run.shopState(p), this.run.startPicks]);   // (likewise: tickPurse)
     return JSON.stringify([this.mode, p.coins, p.upgradeLevels, p.inventory, this.run.shopState(p), this.run.potionStock, this.run.startPicks, p.forged, p.forgePending, this.forgeReveal,
       p.endlessLevels, this.run.endlessShop?.[p.netId || 'solo'], this.run.endless && this.run.isReady(p)]);
   },
@@ -1511,19 +1526,20 @@ const Shop = {
     // the endless break ended (the party went through the portal): the shop closes
     if (this.run.endless && (this.mode === 'endless' || this.mode === 'potions') && !(this.run.endless.breakLeft > 0)) { App.closePanel(); return; }
     if (this.mode === 'endless') this.tickEndless();
+    else if (this.enchanting) this.tickPurse();
     if (this.signature() !== this.shown) this.render();
   },
 
   render() {
-    this.shown = this.signature();
     const p = this.hero;
     document.getElementById('shop-coins').textContent = p.coins;
     const titles = { potions: "Mira's Potions", upgrades: "Bram's Enchantments", endless: "Bram's Enchantments", pick: 'A Gift for the Journey', sell: "Tobin's Trade-ins", forge: "Borin's Forge", trade: "Wren's Wares" };
     document.getElementById('shop-title').textContent = titles[this.mode];
     document.getElementById('shop-leave').classList.toggle('hidden', this.mode === 'pick' && this.run.needsPick(p));
     const grid = document.getElementById('shop-items');
-    grid.className = `shop-items ${this.mode === 'endless' ? 'enchant' : this.mode === 'pick' || this.mode === 'forge' ? 'upgrades' : this.mode === 'trade' ? 'sell' : this.mode}`;
-    document.getElementById('screen-shop').classList.toggle('enchant-mode', this.mode === 'endless');
+    document.getElementById('screen-shop').classList.remove('stocking');
+    grid.className = `shop-items ${this.enchanting ? 'enchant' : this.mode === 'forge' ? 'upgrades' : this.mode === 'trade' ? 'sell' : this.mode}`;
+    document.getElementById('screen-shop').classList.toggle('enchant-mode', this.enchanting);
     if (this.mode === 'forge') Forge.render(this, grid, p);
     else if (this.mode === 'trade') this.renderTrade(grid, p);
     else if (this.mode === 'potions') this.renderPotions(grid, p);
@@ -1531,6 +1547,8 @@ const Shop = {
     else if (this.mode === 'pick') this.renderPick(grid, p);
     else if (this.mode === 'endless') this.renderEndless(grid, p);
     else this.renderUpgrades(grid, p);
+    // (noted only now: the first look deals the cards, which would count as a change and cut their summoning short)
+    this.shown = this.signature();
   },
 
   /**
@@ -1564,45 +1582,96 @@ const Shop = {
     return price <= 0 ? `${was}FREE` : `${was}${price}<em></em>`;   // (Free Reroll)
   },
 
-  /** Bram's store: three cards to buy from (a bought one is replaced by a new one), and a reroll. */
+  /** The modes shown as Bram's floating cards over his rune circle (the endless break's look). */
+  get enchanting() { return this.mode === 'endless' || this.mode === 'upgrades' || this.mode === 'pick'; },
+
+  /** The rune circle and the drifting motes of magic behind the floating cards. */
+  enchBackdrop() {
+    const motes = Array.from({ length: 18 }, (_, k) => `<i class="ench-mote" style="left:${4 + ((k * 53) % 92)}%;--d:${(k % 9) * 0.55}s;--s:${0.7 + (k % 4) * 0.25}"></i>`).join('');
+    return `<div class="ench-circle"><i></i><i></i></div><div class="ench-motes">${motes}</div>`;
+  },
+
+  /**
+   * One floating enchantment card of the main game, like an endless one (see renderEndless). The whole card is the
+   * button. foot: its bottom line (price, FREE...); attrs: its action; cls: summon / take / dissolve / faded...
+   */
+  enchCard(u, i, { foot = '', attrs = '', cls = '', delay = 0, sparks = false } = {}) {
+    const slot = `<div class="ench-slot" style="--i:${i};--tilt:${[-3, 0, 3][i]}deg">`;
+    if (!u) return `${slot}<div class="ench-card empty"><div class="ench-face"><p class="ench-desc">Nothing left to offer here.</p></div></div></div>`;
+    const cd = u.cooldown ? `COOLDOWN ${u.cooldown >= 60 ? `${u.cooldown / 60} MIN` : `${u.cooldown}s`}` : '';
+    return `${slot}
+      <div class="ench-card${u.hero ? ' hero-only' : ''}${cls}" ${attrs} style="--glow:${u.color};--d:${delay}s">
+        <div class="ench-face">
+          <span class="ench-rarity">${u.hero ? CONFIG.classes[u.hero].name : 'Enchantment'}</span>
+          <div class="ench-sigil"><i class="ring a"></i><i class="ring b"></i><canvas data-icon="${u.id}"></canvas></div>
+          <b class="ench-name">${u.name}</b>
+          <p class="ench-desc">${u.desc}</p>
+          <em class="ench-stack">${cd}</em>
+          <div class="ench-price">${foot}</div>
+        </div>
+        ${sparks ? this.sparks() : ''}
+      </div>
+    </div>`;
+  },
+
+  /** Every frame: the purse, and which cards and reroll can be afforded (without rebuilding the floating cards). */
+  tickPurse() {
+    const coins = this.hero.coins;
+    document.getElementById('shop-coins').textContent = coins;
+    for (const c of document.querySelectorAll('#shop-items .ench-card[data-price], #shop-extra .ench-btn[data-price]')) {
+      c.classList.toggle('cant', coins < Number(c.dataset.price));
+    }
+  },
+
+  /** Bram's store: three cards to buy from (a bought one is replaced by a new one, summoned in its place), and a reroll. */
   renderUpgrades(grid, p) {
     const st = this.run.shopState(p);
     const offers = upgradeOffers(this.run, p);
     const price = upgradePrice(p);
-    const tag = this.priceTag(price, upgradePrice(p, true));
-    const flare = this.justChose;
+    const full = upgradePrice(p, true);
+    const summon = this.summonCards;   // 'all': opened or rerolled
+    const flare = this.justChose;      // the slot just bought from
+    this.summonCards = null;
     this.justChose = null;
-    grid.innerHTML = offers.map((u, i) => {
-      if (!u) return '<div class="shop-card magic faded"><span class="shop-empty">Nothing left to offer here.</span></div>';
-      const btn = `<button class="buy" data-action="buy:${u.id}" ${p.coins < price ? 'disabled' : ''}>${tag}</button>`;
-      return this.card(u, i, btn, flare === i ? ' enchant' : '');
+    const foot = `${full > price ? `<s>${full}</s>` : ''}<span>${price}</span><i class="ench-coin"></i>`;
+    grid.innerHTML = this.enchBackdrop() + offers.map((u, i) => {
+      const fresh = summon === 'all' || flare === i;
+      return this.enchCard(u, i, {
+        foot, attrs: u ? `data-action="buy:${u.id}" data-price="${price}"` : '',
+        cls: fresh ? ' summon' : '', delay: summon === 'all' ? i * 0.12 : 0, sparks: fresh,
+      });
     }).join('');
     this.paintIcons(grid);
-    const extra = document.getElementById('shop-extra');
     const rp = rerollPrice(st.rerolls, p);
-    extra.innerHTML = offers.some(Boolean)
-      ? `<button class="btn small reroll" data-action="reroll" ${p.coins < rp ? 'disabled' : ''}>Reroll &nbsp;${this.priceTag(rp, rerollPrice(st.rerolls, p, true))}</button>`
+    const rpFull = rerollPrice(st.rerolls, p, true);
+    document.getElementById('shop-extra').innerHTML = offers.some(Boolean)
+      ? `<div class="ench-bar"><button class="ench-btn reroll" data-action="reroll" data-price="${rp}">Reroll ${rpFull > rp ? `<s>${rpFull}</s>` : ''}<b>${rp > 0 ? rp : 'FREE'}</b>${rp > 0 ? '<i class="ench-coin"></i>' : ''}</button></div>`
       : '<p class="shop-note">You own every enchantment I know!</p>';
     const owned = Object.keys(p.upgradeLevels).length;
-    document.getElementById('shop-hint').textContent = `Buy as many as you like: each one makes the next cost ${CONFIG.run.shop.upgrade.step} more. Rerolls get pricier too, but reset at the next stage's shop. Upgrades owned: ${owned}.`;
+    document.getElementById('shop-hint').textContent = `Click a card to buy it: each one makes the next cost ${CONFIG.run.shop.upgrade.step} more. Rerolls get pricier too, but reset at the next stage's shop. Upgrades owned: ${owned}.`;
+    this.tickPurse();
   },
 
-  /** A stage's free gift: pick one of three. */
+  /** A stage's free gift: pick one of three. The chosen card flares up, the others dissolve. */
   renderPick(grid, p) {
     const picked = this.run.startPicks[this.run.pickKey(p)];
+    const summon = this.summonCards === 'all' && !picked;
     const flare = this.justChose;
+    this.summonCards = null;
     this.justChose = null;
-    grid.innerHTML = pickOffers(this.run, p).map((u, i) => {
-      const chosen = picked === u.id;
-      const btn = chosen ? '<button class="buy" disabled>CHOSEN</button>'
-        : picked ? '<button class="buy" disabled>-</button>'
-          : `<button class="buy" data-action="pick:${u.id}">FREE</button>`;
-      const cls = `${chosen ? ' chosen' : ''}${picked && !chosen ? ' faded' : ''}${flare && chosen ? ' enchant' : flare ? ' dissolve' : ''}`;
-      return this.card(u, i, btn + (chosen && flare ? this.sparks() : ''), cls);
+    grid.innerHTML = this.enchBackdrop() + pickOffers(this.run, p).map((u, i) => {
+      const chosen = !!u && picked === u.id;
+      const cls = chosen ? ` chosen${flare ? ' take' : ''}` : picked ? ` faded${flare ? ' dissolve' : ''}` : summon ? ' summon' : '';
+      return this.enchCard(u, i, {
+        foot: `<span>${chosen ? 'CHOSEN' : picked ? '-' : 'FREE'}</span>`,
+        attrs: u && !picked ? `data-action="pick:${u.id}"` : '',
+        cls, delay: summon ? i * 0.12 : 0, sparks: summon || (chosen && !!flare),
+      });
     }).join('');
     this.paintIcons(grid);
     document.getElementById('shop-extra').innerHTML = picked ? '<p class="shop-note">It is yours for the whole run. Good luck down there!</p>' : '';
-    document.getElementById('shop-hint').textContent = `Choose one upgrade to take into stage ${this.run.stage}. Every stage starts with a free one; more can be bought from Bram at each stage's shop.`;
+    document.getElementById('shop-hint').textContent = `Click a card to take it into stage ${this.run.stage}. Every stage starts with a free one; more can be bought from Bram at each stage's shop.`;
+    this.tickPurse();
   },
 
   /**
@@ -1803,7 +1872,7 @@ const Shop = {
     if (!this.run || hero !== this.hero) return;
     if (ok) {
       if (what !== 'bind' && what !== 'unbind') Sound.play('buy');   // (binding costs nothing: no coin sound)
-      if (what === 'reroll' && this.mode === 'endless') { this.summonCards = 'all'; this.rerolled = true; }
+      if (what === 'reroll') { this.summonCards = 'all'; this.rerolled = true; }
       if (what === 'bind' || what === 'unbind') {
         Sound.play(what === 'bind' ? 'magic' : 'uiClick');
         this.say(what === 'bind' ? vchoose(['Bound. It will wait for you.', 'Sealed to your name. No one else touches it.', 'I will keep that one aside, friend.']) : vchoose(['Released. The runes may take it back.', 'Unbound. As you wish.']));

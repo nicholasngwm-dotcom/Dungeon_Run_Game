@@ -265,6 +265,19 @@ const PetShop = {
     return items;
   },
 
+  /** What moves on Hazel's counter: the candle burning, the bell catching the light, a treat hopping in its jar. */
+  drawCounter(ctx, x, y, t) {
+    const l = Math.round(x) - 62;
+    const top = Math.round(y) - 40;
+    drawFlame(ctx, l + 114, top + 4, t, 1);
+    drawGlints(ctx, [[l + 100, top + 7], [l + 86, top + 4], [l + 33, top + 7]], t);
+    const k = (t * 0.4) % 1;
+    if (k < 0.2) {
+      ctx.fillStyle = '#e8c890';
+      ctx.fillRect(l + 85, Math.round(top + 5 - Math.sin((k / 0.2) * Math.PI) * 9), 3, 2);
+    }
+  },
+
   drawPet(ctx, lobby, o, s) {
     const f = Sprites.pets[o.kind];
     const t = lobby.time + o.t;

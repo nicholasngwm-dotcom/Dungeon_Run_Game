@@ -68,6 +68,7 @@ class Game {
     this.kills = 0;
     this.bannerData = null;
     this.cutscene = null;     // a boss entrance in progress (beginBossIntro)
+    this.transit = null;      // a trip through a portal in progress (transport)
     this.finished = false;
     this.mouseWorld = { x: 0, y: 0 };
     this.actor = null;             // the hero whose turn it is (their attacks, their input)
@@ -99,6 +100,9 @@ class Game {
     this.camera.follow(this.player.x, this.player.y, 0, this.dungeon.width, this.dungeon.height, true);
     this.vignette = Game.buildVignette();
   }
+
+  /** The music track for where this game is (bosses start their own). */
+  get music() { return this.lobby ? 'lobby' : this.run ? this.run.music : 'battle'; }
 
   /** Heroes stand in a loose group: 4 per row. */
   static spawnOffset(i) {
@@ -677,7 +681,7 @@ class Game {
 
   /** type: a boss id ('golem', 'guardian', 'phantom'...), or omitted to roll using CONFIG.bosses. */
   startBoss(type = Game.rollBoss()) {
-    Music.play('boss');
+    Music.bossFight();
     for (const p of this.heroes) p.heal(p.maxHp * CONFIG.bossHealPercent, this);
     this.boss = Game.createBoss(type, this.dungeon.center);
     this.boss.cfg = scaleBossDamage(this.boss.cfg, CONFIG.enemyDamage * this.playerScale.damage);
@@ -728,6 +732,31 @@ class Game {
         this.cameraEase = 0.7;   // the camera glides back to the heroes
       }
     }
+  }
+
+  /**
+   * The party steps through a portal: the world stops and the portal screen comes up (PortalScreen), go()
+   * builds the next level behind it, and the screen clears. title: where to. hold: go() leads to another
+   * scene (a new Game), so the screen stays up until that takes over.
+   */
+  transport(go, { title = '', style = 'dungeon', hold = false } = {}) {
+    if (this.transit) return;
+    this.transit = { t: 0, go, title, style, hold, calm: hold, arrived: false };
+    Music.stop();
+    Sound.play('phantomAppear');
+  }
+
+  updateTransit(dt) {
+    const T = this.transit;
+    T.t += dt;
+    if (!T.arrived && T.t >= PortalScreen.SWAP) {
+      T.arrived = true;
+      T.go();
+    } else if (T.arrived && T.hold) {
+      if (T.t < PortalScreen.GIVE_UP) return;
+      this.transit = null;
+      Music.play(this.music);
+    } else if (T.t >= PortalScreen.END) this.transit = null;
   }
 
   static rollBoss() {
@@ -1023,7 +1052,7 @@ class Game {
   openBossPortal(boss, p = this.player) {
     const pt = this.dungeon.freePoint(p.x + 90, p.y, 20, 14);
     this.practice.portal = { boss, x: pt.x, y: pt.y, t: 0, used: false };
-    this.effects.burst(pt.x, pt.y - 20, { count: 30, colors: ['#b45aff', '#e0c0ff', '#ffffff'], speed: [40, 160], life: [0.3, 0.7] });
+    this.effects.burst(pt.x, pt.y - 50, { count: 30, colors: PORTAL_STYLES.practice.burst, speed: [40, 160], life: [0.3, 0.7] });
     Sound.play('phantomAppear');
     const name = { golem: 'THE CLAY GOLEM', guardian: 'THE GUARDIAN', flameworm: 'THE DECRONIC FLAMEWORM', dragonLord: 'THE BLAZING DRAGON LORD', phantom: 'THE PHANTOM KING', deathbringer: 'THE DEATHBRINGER', queen: 'THE QUEEN', king: 'THE KING', prince: 'THE PRINCE', princess: 'THE PRINCESS' }[boss] || boss.toUpperCase();
     this.banner('A PORTAL OPENS', `Step in to face ${name}`, 2.4);
@@ -1037,31 +1066,18 @@ class Game {
     if (P.t > 0.4 && this.players.some((p) => !p.dead && dist(p.x, p.y, P.x, P.y) < 26)) {
       P.used = true;
       Sound.play('phantomVanish');
-      this.events.onBossArena?.(P.boss);
+      this.transport(() => this.events.onBossArena?.(P.boss), { title: 'BOSS PRACTICE', style: 'practice', hold: true });
     }
   }
 
-  /** The boss portal: rings of violet light rippling out of a bright core, with its boss's name over it. */
+  /** The boss portal (PortalArt, like every portal), with its boss's name over it. */
   drawBossPortal(ctx) {
-    const P = this.practice && this.practice.portal;
-    if (!P) return;
+    const P = this.practice.portal;
     const { x, y } = P;
-    const grow = Math.min(1, P.t / 0.4);
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 4; i++) {
-      const r = ((P.t * 30 + i * 12) % 48) * grow;
-      ctx.strokeStyle = `rgba(180, 90, 255, ${0.8 * (1 - r / 48)})`;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.ellipse(x, y, Math.max(1, r), Math.max(1, r * 0.55), 0, 0, TAU);
-      ctx.stroke();
-    }
-    PFX.glow(ctx, x, y, 40 * grow, '200, 140, 255', 0.8, 2, 24 * grow);
-    ctx.restore();
+    PortalArt.draw(ctx, x, y, 'practice', P.t, { open: clamp(P.t / 0.9, 0, 1) });
     const name = { golem: 'CLAY GOLEM', guardian: 'THE GUARDIAN', flameworm: 'FLAMEWORM', dragonLord: 'DRAGON LORD', phantom: 'PHANTOM KING', deathbringer: 'DEATHBRINGER', queen: 'THE QUEEN', king: 'THE KING', prince: 'THE PRINCE', princess: 'THE PRINCESS' }[P.boss] || P.boss.toUpperCase();
-    HUD.text(ctx, `TO ${name}`, Math.round(x), Math.round(y - 50), { size: 7, align: 'center', color: '#e0c0ff' });
-    HUD.text(ctx, 'STEP IN', Math.round(x), Math.round(y - 40), { size: 5, align: 'center', color: '#ffe680' });
+    HUD.text(ctx, `TO ${name}`, Math.round(x), Math.round(y - 127), { size: 7, align: 'center', color: PORTAL_STYLES.practice.text });
+    HUD.text(ctx, 'STEP IN', Math.round(x), Math.round(y - 117), { size: 5, align: 'center', color: '#ffe680' });
   }
 
   clearEnemies() {
@@ -1154,6 +1170,10 @@ class Game {
    * single player, where the one hero reads the keyboard and mouse directly.
    */
   update(dt, inputs = null) {
+    if (this.transit) {
+      if (!this.finished) return this.updateTransit(dt);   // (between levels nothing else moves)
+      this.transit = null;
+    }
     this.time += dt;
     if (!inputs) this.mouseWorld = this.camera.screenToWorld(Input.mouse.x, Input.mouse.y);
 
@@ -1394,6 +1414,12 @@ class Game {
   // ---------------------------------------------------------
 
   render(ctx) {
+    if (!this.transit) return this.renderWorld(ctx);
+    if (!PortalScreen.covers(this.transit)) this.renderWorld(ctx);
+    PortalScreen.draw(ctx, this.transit);
+  }
+
+  renderWorld(ctx) {
     ctx.fillStyle = '#0d0a14';
     ctx.fillRect(0, 0, CONFIG.screen.width, CONFIG.screen.height);
 
@@ -1401,7 +1427,8 @@ class Game {
     this.camera.apply(ctx);
     this.dungeon.draw(ctx, this.camera);
     if (this.hub) this.hub.drawGround(ctx);
-    if (this.practice) this.drawBossPortal(ctx);
+    const bossPortal = this.practice?.portal;
+    if (bossPortal) PortalArt.drawGround(ctx, bossPortal.x, bossPortal.y, 'practice', bossPortal.t, clamp(bossPortal.t / 0.9, 0, 1));
     if (this.run) this.run.drawGround(ctx);
     this.effects.drawGround(ctx);
     this.drawHazards(ctx);
@@ -1435,6 +1462,7 @@ class Game {
     for (const b of this.barriers) items.push({ y: b.y, draw: (c) => b.draw(c) });
     if (this.boss) items.push(...this.boss.getDrawables());
     if (this.hub) items.push(...this.hub.getDrawables());
+    if (bossPortal) items.push({ y: bossPortal.y, draw: (c) => this.drawBossPortal(c) });
     if (this.run) items.push(...this.run.getDrawables());
     items.sort((a, b) => a.y - b.y);
     for (const it of items) it.draw(ctx);

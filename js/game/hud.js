@@ -20,25 +20,26 @@ const HUD = {
     ctx.fillText(str, x, y);
   },
 
-  /** A HUD frame in the keep's style: dark walnut with a gold trim, lit along the top, shaded along the bottom. */
+  /** A HUD frame: a thin slab of the dungeon's dark stone, lit along the top, shaded along the bottom, its corners chipped. Kept plain: it's read mid-fight. */
   panel(ctx, x, y, w, h) {
     ctx.fillStyle = OUTLINE;
-    ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
-    ctx.fillStyle = '#8a6a26';
-    ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
-    ctx.fillStyle = '#2e1f17';
+    ctx.fillRect(x - 2, y - 1, w + 4, h + 2);
+    ctx.fillRect(x - 1, y - 2, w + 2, h + 4);
+    ctx.fillStyle = '#5e5d73';
+    ctx.fillRect(x - 1, y, w + 2, h);
+    ctx.fillRect(x, y - 1, w, h + 2);
+    ctx.fillStyle = '#232230';
     ctx.fillRect(x, y, w, h);
-    // faint wood grain
-    ctx.fillStyle = 'rgba(255, 220, 170, 0.035)';
-    for (let gy = y + 5; gy < y + h - 3; gy += 6) ctx.fillRect(x + 2, gy, w - 4, 1);
-    ctx.fillStyle = '#4e3524';
+    ctx.fillStyle = '#8e8ca2';
+    ctx.fillRect(x, y - 1, w, 1);
+    ctx.fillStyle = '#3e3d4e';
     ctx.fillRect(x, y, w, 2);
-    ctx.fillStyle = '#1c120c';
+    ctx.fillStyle = '#14131c';
     ctx.fillRect(x, y + h - 1, w, 1);
-    // little gold studs in the corners
+    // chipped corners
     if (w >= 20 && h >= 14) {
-      ctx.fillStyle = '#d4ac4c';
-      for (const [cx, cy] of [[x + 1, y + 2], [x + w - 3, y + 2], [x + 1, y + h - 3], [x + w - 3, y + h - 3]]) ctx.fillRect(cx, cy, 2, 2);
+      ctx.fillStyle = '#5e5d73';
+      for (const [cx, cy] of [[x, y], [x + w - 2, y], [x, y + h - 2], [x + w - 2, y + h - 2]]) ctx.fillRect(cx, cy, 2, 2);
     }
   },
 
@@ -48,11 +49,11 @@ const HUD = {
     ctx.fillStyle = OUTLINE;
     ctx.fillRect(x - 1, top, size + 2, size);
     ctx.fillRect(x, top - 1, size, size + 2);
-    ctx.fillStyle = '#1a110c';
+    ctx.fillStyle = '#171620';
     ctx.fillRect(x, top, size, size);
-    ctx.fillStyle = '#0e0906';
+    ctx.fillStyle = '#0c0b12';
     ctx.fillRect(x, top, size, 3);
-    ctx.fillStyle = '#5a3e26';
+    ctx.fillStyle = '#4a495c';
     ctx.fillRect(x + 1, top + size - 1, size - 2, 1);
     if (glow) {
       const g = ctx.createRadialGradient(cx, top + size / 2, 1, cx, top + size / 2, size * 0.7);
@@ -237,7 +238,7 @@ const HUD = {
     }
     // the rooms' names
     const T = CONFIG.tileSize;
-    const names = { hall: 'GREAT HALL', pets: 'PET SHOP', heroes: 'HALL OF HEROES', library: 'LIBRARY', workshop: 'WORKSHOP', quarters: 'QUARTERS', yard: 'TRAINING GROUNDS', garden: 'GARDEN' };
+    const names = { portal: 'PORTAL ROOM', dining: 'DINING HALL', pets: 'PET SHOP', heroes: 'HALL OF HEROES', library: 'LIBRARY', workshop: 'WORKSHOP', quarters: 'QUARTERS', yard: 'TRAINING GROUNDS', garden: 'GARDEN' };
     for (const [id, room] of Object.entries(d.rooms || {})) {
       if (!names[id]) continue;
       const [x, y] = at(((room.x0 + room.x1 + 1) / 2) * T, (room.y0 + 0.4) * T);
@@ -1077,7 +1078,7 @@ const HUD = {
       ctx.strokeStyle = '#ff3a3a';
       ctx.lineWidth = 2;
       ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
-      ctx.fillStyle = '#2e1f17';
+      ctx.fillStyle = '#232230';
       ctx.fillRect(x + 2, y + 37, w - 4, 10);
       this.text(ctx, `NO ${short}`, x + w / 2, y + 39, { size: 5, align: 'center', color: '#ff4a4a' });
     }
@@ -1151,7 +1152,7 @@ const HUD = {
       ctx.strokeStyle = '#ff3a3a';
       ctx.lineWidth = 2;
       ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
-      ctx.fillStyle = '#2e1f17';
+      ctx.fillStyle = '#232230';
       ctx.fillRect(x + 2, y + 37, w - 4, 10);
       this.text(ctx, `NO ${p.resource.name}`, x + w / 2, y + 39, { size: 5, align: 'center', color: '#ff4a4a' });
     }

@@ -1,13 +1,13 @@
 // The lobby: the party's castle keep (see CastleKeep), walked around between runs.
-// Every room has its job: the great hall holds the dungeon gate and the feast
-// tables; the pet shop (see PetShop) has a pen for every pet and Hazel at her counter, where
+// Every room has its job: the portal room, up north, holds the dungeon gate; the dining
+// hall below it the feast tables; the pet shop (see PetShop) has a pen for every pet and Hazel at her counter, where
 // pets are bought with gems and one is picked to come along; the big hall of heroes (south,
 // through the quarters) has every hero busy in a nook of their own (see HeroNooks:
 // walk up to one to pick them); the library,
 // kept by Elowen the librarian, has the map legend board, the bestiary lectern
 // (with enchanted books flying round it), and the alchemy and enchanting tables, where heroes
 // help themselves to potions and upgrades to try out (see Tables);
-// the workshop has the tinkerer; the quarters have beds by the hearth; outside,
+// the workshop has the tinkerer; the quarters have beds, armchairs by the hearth and the jukebox (see Jukebox); outside,
 // the training grounds have the practice range. Walk up to a station and press E.
 // Furniture is solid, and benches, chairs and armchairs can be sat on (E).
 
@@ -65,26 +65,28 @@ class LobbyHub {
     this.stations.push({ kind: 'potions', x: 20.1 * T, y: 26.3 * T, r: 44, prompt: 'ALCHEMY TABLE' });
     // the enchanting table by the west shelves: the tome of every upgrade
     this.stations.push({ kind: 'tome', x: 14.9 * T, y: 19.9 * T, r: 44, prompt: 'ENCHANTING TABLE' });
-    // the gate stands in the great hall's north wall; bottom = the floor line
+    // the gate stands in the portal room's north wall; bottom = the floor line
     this.stations.push({ kind: 'gate', x: 32 * T, y: 5 * T + 18, bottom: 5 * T, r: 54, prompt: 'CHOOSE A DUNGEON' });
-    // the grandfather clock against the great hall's west wall: tells the time of day
-    this.stations.push({ kind: 'clock', x: 24.75 * T, y: 13.6 * T, r: 44, prompt: 'CHECK THE TIME' });
-    // the celestial hourglass across the hall from it: turn it to bring on night or day
-    this.stations.push({ kind: 'hourglass', x: 39.2 * T, y: 13.6 * T, r: 44, prompt: 'TURN THE HOURGLASS' });
+    // the grandfather clock against the dining hall's west wall: tells the time of day
+    this.stations.push({ kind: 'clock', x: 24.75 * T, y: 16.5 * T, r: 44, prompt: 'CHECK THE TIME' });
+    // the celestial hourglass in the portal room: turn it to bring on night or day
+    this.stations.push({ kind: 'hourglass', x: 37.2 * T, y: 8.4 * T, r: 44, prompt: 'TURN THE HOURGLASS' });
+    // the jukebox by the quarters' hearth: picks the theme song (here and in the main menu)
+    this.stations.push({ kind: 'jukebox', x: 38.4 * T, y: 25.1 * T, r: 48, prompt: 'JUKEBOX' });
 
     // set dressing per room (tile coordinates of each prop's bottom centre; true = flipped)
     this.decor = [
       // the hall of heroes: candles either side of the runner, plants in the far corners
-      ['candelabra', 28.2, 45.0], ['candelabra', 34.8, 45.0], ['plant', 14.6, HERO_HALL.bottom + 0.7], ['plant', 48.8, HERO_HALL.bottom + 0.7],
-      // great hall: two feast tables either side of the runner, set between the side doorways (rows 12-17)
-      // so nobody walks out of a doorway into a bench; benches round them,
-      // candelabras flanking the gate, plants in the corners, benches by the south door
-      ['bench', 27.4, 13.5], ['bench', 28.65, 13.5], ['bench', 35.35, 13.5], ['bench', 36.6, 13.5],
-      ['table', 27.3, 14.8], ['table', 28.75, 14.8], ['table', 35.25, 14.8], ['table', 36.7, 14.8],
+      ['candelabra', 28.2, HERO_HALL.top + 12], ['candelabra', 34.8, HERO_HALL.top + 12], ['plant', 14.6, HERO_HALL.bottom + 0.7], ['plant', 48.8, HERO_HALL.bottom + 0.7],
+      // portal room: candelabras flanking the gate, plants in the corners, benches to wait on by the south wall
+      ['candelabra', 29.6, 5.9], ['candelabra', 34.4, 5.9], ['plant', 24.6, 6.1], ['plant', 39.4, 6.1],
+      ['bench', 27.6, 11.8], ['bench', 36.4, 11.8],
+      // dining hall: a feast table either side of the runner with benches round it, clear of the side
+      // doorways (rows 17-19) so nobody walks out of one into a bench; the ale in the corner
       ['bench', 27.4, 16.4], ['bench', 28.65, 16.4], ['bench', 35.35, 16.4], ['bench', 36.6, 16.4],
-      ['candelabra', 29.6, 5.9], ['candelabra', 34.4, 5.9],
-      ['plant', 24.6, 6.1], ['plant', 39.4, 6.1], ['plant', 25.5, 19.8], ['plant', 38.5, 19.8],
-      ['bench', 27.6, 19.4], ['bench', 36.4, 19.4], ['barrel', 24.6, 15.4], ['barrel', 39.4, 15.4],
+      ['table', 27.3, 17.7], ['table', 28.75, 17.7], ['table', 35.25, 17.7], ['table', 36.7, 17.7],
+      ['bench', 27.4, 19.3], ['bench', 28.65, 19.3], ['bench', 35.35, 19.3], ['bench', 36.6, 19.3],
+      ['barrel', 39.4, 15.8], ['plant', 24.6, 20.8], ['plant', 39.4, 20.8],
       // library: shelves and a scroll rack along the walls, Elowen's front desk by the hall door,
       // a reading table with chairs, a reading armchair, a globe, books stacked about
       ['bookshelf', 12.8, 16.55], ['bookshelf', 14.15, 16.55], ['bookshelf', 18.85, 16.55], ['bookshelf', 20.2, 16.55],
@@ -104,10 +106,13 @@ class LobbyHub {
       // the garden corner beside the workshop: an apple tree, the well, flowers and a bench in the shade
       ['tree', 56.2, 9.6], ['well', 60.0, 13.6], ['bench', 56.4, 11.8], ['flowers', 54.2, 14.6], ['flowers', 59.6, 6.4],
       ['flowers', 54.6, 6.2], ['lampPost', 53.6, 15.6], ['trough', 60.2, 15.4],
-      // quarters: beds along the wall, the hearth with armchairs on a rug, a shelf by the door
-      ['bedRed', 25.3, 24.9], ['bedBlue', 26.75, 24.9], ['bedGreen', 28.2, 24.9], ['chest', 26.75, 26.6],
-      ['bookshelf', 29.7, 23.7], ['hearth', 35.5, 23.95], ['rugRound', 35.5, 26.5],
-      ['armchair', 33.7, 26.2], ['armchair', 37.3, 26.2, true], ['plant', 39.4, 28.8], ['candelabra', 24.5, 28.8],
+      // quarters: two rows of beds down the west side, a chest at the foot of each row; on the east side the hearth
+      // with armchairs on a rug (the jukebox beside it), and a table to sit and read at
+      ['bedRed', 25.3, 25.9], ['bedBlue', 26.95, 25.9], ['bedGreen', 28.6, 25.9], ['chest', 26.95, 27.5],
+      ['bedGreen', 25.3, 30.4], ['bedRed', 26.95, 30.4], ['bedBlue', 28.6, 30.4], ['chest', 26.95, 32.0],
+      ['hearth', 35.5, 24.95], ['rugRound', 35.5, 27.6], ['armchair', 33.7, 27.3], ['armchair', 37.3, 27.3, true],
+      ['chair', 34.2, 30.9], ['readingTable', 36.0, 31.0], ['chair', 37.8, 30.9, true], ['bookStack', 39.3, 29.6],
+      ['plant', 39.4, 32.8], ['plant', 34.0, 32.8], ['candelabra', 24.5, 32.8], ['candelabra', 30.0, 32.8],
     ].map(([name, tx, ty, flip]) => ({ name, x: tx * T, y: ty * T, flip: !!flip }));
     this.decor.push(...HeroNooks.decor(T), ...PetShop.decor(T));
 
@@ -131,22 +136,22 @@ class LobbyHub {
     this.bookLap = { x: 16.6, y: 21.5 };   // the middle of their lap round the library, in tiles
     // wooden signs naming the rooms: [text, x, y (board centre), sort y]
     this.signs = [
-      ["HAZEL'S PETS", 12, 3.7, 5], ['HALL OF HEROES', 28.6, 31.75, 33], ['LIBRARY', 19.55, 14.3, 16], ['WORKSHOP', 46.6, 3.75, 5], ['QUARTERS', 26.9, 21.6, 23],
+      ["HAZEL'S PETS", 12, 3.7, 5], ['HALL OF HEROES', 28.6, HERO_HALL.top - 1.25, HERO_HALL.top], ['LIBRARY', 19.55, 14.3, 16], ['WORKSHOP', 46.6, 3.75, 5], ['DINING HALL', 35.0, 12.65, 15], ['QUARTERS', 26.8, 22.6, 24],
     ].map(([text, tx, ty, sy]) => ({ text, x: tx * T, y: ty * T, sortY: sy * T }));
     this.signposts = [{ text: 'TRAINING GROUNDS', x: 44.6 * T, y: 19.0 * T }];
 
     // the keep's cats, each with its own haunts: it sits a while at each spot, then trots to the next.
     // Walk up and press E to pet one: it stops, leans into it and purrs
     this.cats = [
-      ['ginger', [[27.5, 18.4], [32, 17], [32, 24.5], [35.5, 26.4], [32, 21.5], [36.5, 18.2], [32.5, 8.5]], 6],
+      ['ginger', [[26, 20.4], [32, 20.3], [32, 9], [35, 7.8], [32, 10.6], [32, 26.2], [35.5, 28.4], [32, 25.6], [32, 20.3]], 6],
       ['black', [[14.2, 19.2], [17.4, 21.6], [15.2, 25.2], [19.4, 25.6], [17.2, 18.6]], 7],
       ['grey', [[46.2, 21.2], [52.5, 20.4], [56.4, 24.2], [48.6, 26.8], [55.2, 28.2]], 5],
-      ['white', [[35.5, 25.3], [31.8, 27.6], [31.6, 36.4], [31.5, 42.2], [27.8, 38.6], [36.4, 38.8], [31.9, 34.0], [38.4, 27.4]], 9],
+      ['white', [[35.5, 26.4], [31.8, 31.6], [31.6, 40.4], [31.5, 46.2], [27.8, 42.6], [36.4, 42.8], [31.9, 38.0], [31.9, 31.8], [38.4, 28.6]], 9],
       ['cream', [[55.2, 13.1], [58.2, 11.2], [57.6, 7.6], [54.6, 8.6]], 8],
     ].map(([coat, path, sit], i) => ({ coat, name: CAT_COATS[coat].name, sit, t: i * 7.3, pet: 0, path: path.map(([tx, ty]) => ({ x: tx * T, y: ty * T })) }));
     // fireflies drifting through the keep and the yard
     this.motes = Array.from({ length: 44 }, (_, i) => ({
-      x: (2 + ((i * 0.618) % 1) * 60) * T, y: (5.5 + ((i * 0.382) % 1) * 24) * T, s: i * 1.7,
+      x: (2 + ((i * 0.618) % 1) * 60) * T, y: (5.5 + ((i * 0.382) % 1) * 27) * T, s: i * 1.7,
     }));
   }
 
@@ -157,7 +162,7 @@ class LobbyHub {
       if (fp) d.addObstacle(o.x - fp[0] / 2, o.y - fp[1], fp[0], fp[1]);
     }
     for (const t of this.targets) d.addObstacle(t.x - 13, t.y - 8, 26, 8);
-    const base = { hero: [16, 8], tome: [30, 8], bestiary: [24, 6], legend: [44, 5], potions: [48, 10], practice: [26, 6], clock: [24, 10], hourglass: [34, 10] };
+    const base = { hero: [16, 8], tome: [30, 8], bestiary: [24, 6], legend: [44, 5], potions: [48, 10], practice: [26, 6], clock: [24, 10], hourglass: [34, 10], jukebox: [34, 10] };
     for (const k of this.keepers) d.addObstacle(k.x - 9, k.y - 2, 18, 10);
     for (const s of this.stations) {
       const fp = base[s.kind];
@@ -457,7 +462,7 @@ class LobbyHub {
       if (s.kind === 'gate') this.drawGate(ctx, s);
       if (s.kind === 'practice') this.drawPracticePad(ctx, s);
       if (s.kind === 'hero') this.drawNookRing(ctx, s);
-      if (s.kind !== 'workshop' && s.kind !== 'pets' && s.kind !== 'smith' && s.kind !== 'hero') drawShadow(ctx, s.x, s.y + 4, s.kind === 'hero' ? 18 : 26, 6);
+      if (s.kind !== 'workshop' && s.kind !== 'pets' && s.kind !== 'smith' && s.kind !== 'hero' && s.kind !== 'gate') drawShadow(ctx, s.x, s.y + 4, s.kind === 'hero' ? 18 : 26, 6);
     }
     PetShop.drawGround(ctx, this);
     // warm firelight spilling from the hearth across the quarters
@@ -523,20 +528,17 @@ class LobbyHub {
           drawProp(ctx, d.name, d.x, d.y, d.flip);
           if (d.name === 'candelabra') for (const cx of [-7, -1, 5]) drawFlame(ctx, d.x + cx + 1, d.y - 27, this.time, cx);
           if (d.name === 'hearth') this.drawHearthFire(ctx, d.x, d.y);
+          if (d.name === 'petCounter') PetShop.drawCounter(ctx, d.x, d.y, this.time);
         },
       });
     }
-    // Elowen reads at her desk, turning a page now and then, and looks up when a hero comes near
+    // Elowen reads at her desk, turning a page now and then, and looks up to wave when a hero comes near
     const L = this.librarian;
     if (L) items.push({
       y: L.y,
       draw: (ctx) => {
-        const frames = Sprites.npcs.librarian;
-        const hero = this.world.localPlayer;
-        const near = dist(hero.x, hero.y, L.x, L.y) < 90;
-        const frame = near ? heroFrame(frames, false, this.time) : frames.read[(this.time % 2.4) < 0.35 ? 1 : 0];
         drawShadow(ctx, L.x, L.y + 9, 12, 4, 0.3);
-        drawSprite(ctx, frame.img, L.x, L.y, HERO_ANCHOR.x, HERO_ANCHOR.y, true);
+        NpcAnim.draw(ctx, 'librarian', L.x, L.y, this.time, { flip: true });
       },
     });
     for (const k of this.keepers) {
@@ -544,7 +546,7 @@ class LobbyHub {
         y: k.y,
         draw: (ctx) => {
           drawShadow(ctx, k.x, k.y + 9, 12, 4, 0.3);
-          drawSprite(ctx, heroFrame(Sprites.npcs[k.sprite], false, this.time + k.x * 0.01).img, k.x, k.y, HERO_ANCHOR.x, HERO_ANCHOR.y, k.flip);
+          NpcAnim.draw(ctx, k.sprite, k.x, k.y, this.time, { flip: k.flip });
         },
       });
     }
@@ -625,6 +627,7 @@ class LobbyHub {
     else if (s.kind === 'tome') this.drawEnchantingTable(ctx, s);
     else if (s.kind === 'clock') this.drawClock(ctx, s);
     else if (s.kind === 'hourglass') this.drawHourglass(ctx, s);
+    else if (s.kind === 'jukebox') Jukebox.draw(ctx, Math.round(s.x), Math.round(s.y), this.time);
   }
 
   /**
@@ -786,7 +789,7 @@ class LobbyHub {
     }
     const s = this.near;
     if (!s) return;
-    const h = { hero: 78, tome: 74, workshop: 80, practice: 70, gate: -6, legend: 74, bestiary: 54, potions: 58, clock: 86, hourglass: 72, smith: 66 }[s.kind] ?? s.promptUp;
+    const h = { hero: 78, tome: 74, workshop: 80, practice: 70, gate: -6, legend: 74, bestiary: 54, potions: 58, clock: 86, hourglass: 72, jukebox: 72, smith: 66 }[s.kind] ?? s.promptUp;
     HUD.text(ctx, `[${Settings.prompt('interact')}] ${s.prompt}`, s.x, s.y - h + bob, { size: 8, align: 'center', color: '#ffe680' });
   }
 
@@ -1225,6 +1228,7 @@ class LobbyHub {
       else if (s.kind === 'bestiary' || s.kind === 'potions') out.push({ x: s.x, y: s.y - 34, r: 70, s: 0.7, rgb: '200, 160, 255' });
       else if (s.kind === 'tome') out.push({ x: s.x, y: s.y - 40, r: 90, s: 0.85, rgb: '190, 140, 255' });
       else if (s.kind === 'hourglass') out.push({ x: s.x, y: s.y - 34, r: 90, s: 0.8, rgb: '170, 180, 255' });
+      else if (s.kind === 'jukebox') out.push({ x: s.x, y: s.y - 28, r: 90, s: 0.8, rgb: '255, 150, 90' });
     }
     out.push({ x: this.librarian.x, y: this.librarian.y - 10, r: 70, s: 0.7, rgb: '255, 200, 120' });
     out.push(...HeroNooks.lights(CONFIG.tileSize, t), ...PetShop.lights(CONFIG.tileSize, t));
@@ -1254,53 +1258,8 @@ class LobbyHub {
     ctx.fillRect(x + 12, y - 33, 3, 6);
   }
 
-  /** Arched doorway cut into the back wall with a swirling portal. */
+  /** The dungeon gate in the back wall (GreatGate, the biggest of the game's portals). */
   drawGate(ctx, s) {
-    const T = CONFIG.tileSize;
-    const x = Math.round(s.x);
-    const bottom = s.bottom;
-    const top = bottom - 2 * T - 10;
-    const w = 72;
-    ctx.fillStyle = OUTLINE;
-    ctx.fillRect(x - w / 2 - 6, top + 10, w + 12, bottom - top - 10);
-    ctx.beginPath();
-    ctx.ellipse(x, top + 18, w / 2 + 6, 22, 0, Math.PI, TAU);
-    ctx.fill();
-    // stone frame
-    ctx.fillStyle = '#77699a';
-    ctx.fillRect(x - w / 2 - 4, top + 14, 4, bottom - top - 14);
-    ctx.fillRect(x + w / 2, top + 14, 4, bottom - top - 14);
-    // portal
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(x - w / 2, top + 16, w, bottom - top - 16);
-    ctx.ellipse(x, top + 18, w / 2, 20, 0, Math.PI, TAU);
-    ctx.clip();
-    ctx.fillStyle = '#1a0a2a';
-    ctx.fillRect(x - w / 2, top - 4, w, bottom - top + 4);
-    ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 4; i++) {
-      const r = ((this.time * 18 + i * 14) % 56);
-      ctx.strokeStyle = `rgba(180, 90, 255, ${0.6 * (1 - r / 56)})`;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.ellipse(x, bottom - 22, r, r * 0.8, 0, 0, TAU);
-      ctx.stroke();
-    }
-    const g = ctx.createRadialGradient(x, bottom - 22, 2, x, bottom - 22, 40);
-    g.addColorStop(0, 'rgba(220, 170, 255, 0.55)');
-    g.addColorStop(1, 'rgba(120, 40, 200, 0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(x - w / 2, top - 4, w, bottom - top + 4);
-    ctx.restore();
-    // light spilling onto the floor
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    const fg = ctx.createRadialGradient(x, bottom + 10, 2, x, bottom + 10, 60);
-    fg.addColorStop(0, 'rgba(180, 90, 255, 0.25)');
-    fg.addColorStop(1, 'rgba(180, 90, 255, 0)');
-    ctx.fillStyle = fg;
-    ctx.fillRect(x - 60, bottom - 20, 120, 80);
-    ctx.restore();
+    GreatGate.draw(ctx, Math.round(s.x), s.bottom, 'dungeon', this.time);
   }
 }

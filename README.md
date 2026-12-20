@@ -29,9 +29,12 @@ Class ids in the URL are `warrior` (Knight), `ranger` (Archer), `mage`, `rogue`,
 
 ## Lobby
 
-**Start Game** takes you to the lobby, an open room you walk around in. Walk up to
+**Start Game**, then **Single Player**, takes you to the lobby, an open room you walk around in. Walk up to
 a station and press E:
 
+- **Dungeon gate** (the portal room, top middle): choose a dungeon. Below it are the dining hall, the quarters and the hall of heroes.
+- **Jukebox** (the quarters, by the hearth): picks the song that plays in the lobby and the main menu. The main menu has
+  its own player under the links. The choice is saved, and in multiplayer each player hears their own.
 - **Hero statues** (left): pick your hero. Subclass slots are shown but not in yet.
 - **Workshop** (right): under construction.
 - **Hazel's pet shop** (top left): every pet has its own pen (cat parlour, dog run, aviary, pigsty, fish pond,
@@ -183,7 +186,7 @@ and enemies go for it; knocked down, hold E (interact) to revive it.
 
 ## Multiplayer
 
-Pick **Multiplayer** on the main menu, enter a name, then **Host a lobby** (you get a
+Pick **Start Game**, then **Multiplayer** on the main menu, enter a name, then **Host a lobby** (you get a
 5-letter room code to share) or type a friend's code and **Join lobby**. Up to 8
 players, with at most 2 of the same hero. Everyone shares the lobby: pick heroes at
 the statues, browse the bestiary and legend. When the host uses the gate, a ready
@@ -238,6 +241,13 @@ distance from your hero: moving the mouse turns it round them, so it can't get l
 
 Music: the main menu, lobby (a slower lo-fi loop), battle and boss each have
 their own track.
+Recorded songs play when their files are there (`MUSIC_SONGS` in `js/core/audio.js`):
+`assets/music/medieval-chill.mp3` in the menu and lobby (unless the jukebox is set to another: `JUKEBOX_SONGS`), `assets/music/the-flute-of-the-crypt.mp3` in
+the graveyard, `assets/music/the-stone-kings-court.mp3` in the castle,
+`assets/music/animated-stone-guardians.mp3` in the ruins and
+`assets/music/flute-of-the-volcanus-keep.mp3` in the fortress.
+Each boss fight plays `assets/music/boss-1.mp3` or `assets/music/boss-2.mp3` at random (`BOSS_SONGS`).
+Without a file, the synthesized track plays.
 
 ## Controls
 
@@ -314,7 +324,8 @@ js/
   main.js               entry point, screen flow, main loop
   core/                 utils, settings (saved), input (key bindings), touch (phone controls), audio (SFX + music), camera
   gfx/                  procedural pixel art: heroes, enemies, boss, items, tiles,
-                        obstacleSprites.js (room walls and the rubble left when obstacles are blown up)
+                        obstacleSprites.js (room walls and the rubble left when obstacles are blown up),
+                        portalSprites.js (every portal in the game, one colour per game mode)
     heroes/             one file per hero + cute.js (the shared chibi style and 8-frame poses)
     enemies/            zombies, skeletons, spirits and casters in the same style (npcSprites.js too)
   world/dungeon.js      arena map, wall collision, torches

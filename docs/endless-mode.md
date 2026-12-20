@@ -8,7 +8,8 @@ Status: **Phase 1 (the baseline mode) and Phase 2 (the shop break) are built.** 
    Enemies come in **4-7 waves**. The round ends when every enemy is dead. **There is no round timer.**
 2. **Shop break**: once the round is cleared, a **portal appears in the centre of the room** and the
    shop opens. The break lasts **80 s**, or **5 s** once every player has pressed **Ready**.
-3. **Next room**: the portal takes the party to a new room for the next round.
+3. **Next room**: the portal takes the party to a new room for the next round, through the portal loading
+   screen (2.4 s, `js/game/portalScreen.js`). The stage's song starts from the beginning each round.
 4. Repeat until the party falls. The goal is to reach the highest level you can.
 
 ## Levels and stages
@@ -28,6 +29,14 @@ Status: **Phase 1 (the baseline mode) and Phase 2 (the shop break) are built.** 
   - Castle: Prince, Princess, Queen, King
   - Ruins: Clay Golem, Guardian
   - Fortress: Flameworm, Dragon Lord
+- The party arrives **straight in the boss's room**; after the 2.5 s countdown the boss makes its entrance.
+- **Weak monsters trickle in during the fight**, one at a time, from a short list of the theme's simple
+  enemies (40% HP, 45% damage, 85% speed). The first comes after 8 s, then one every 6 s with at most 3
+  enemies up; in the boss's second phase, every 9 s with at most 2. The boss's own minions count towards
+  that limit, so it never piles up. They vanish when the boss dies and rarely drop coins (no farming).
+  Bosses also call fewer minions of their own here (`bossAdds.own`).
+- To make room for them, bosses are **easier than in the dungeons** (x0.75 HP and damage on the round's
+  scale). All of it is in `CONFIG.endless.boss` and `CONFIG.endless.bossAdds`.
 - Their stats are **normalised so each is about equally hard**. Some bosses are designed easier than
   others (for example the Prince vs the King), so each boss gets its own endless hp and damage
   multipliers on top of the stage scaling.
@@ -260,7 +269,7 @@ What was built:
   `{ stage, round, theme, roundsCleared, bossesBeaten, countdown, breakLeft, ready }`.
 - `FloorMap` option `endless: 'arena' | 'boss'` (`js/world/floor.js`). The arena is one 33x21 combat
   room with a mirrored obstacle pattern, spikes (or lava in the Fortress) and barrels. The boss round
-  uses the boss-practice layout: an entrance room, then the boss's room.
+  is just the boss's room.
 - A 2.5 s countdown, then 4-7 waves. When the round is clear, a portal appears in the middle. Step into
   it (E) to ready up; once everyone standing is ready the break (80 s) drops to 5 s, and when the break
   ends everyone goes through.

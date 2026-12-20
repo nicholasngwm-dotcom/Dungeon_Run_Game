@@ -195,7 +195,7 @@ const Cheats = {
     if (w.wiped) {
       w.wiped = false;
       w.finished = false;
-      Music.play(w.lobby ? 'lobby' : 'battle');
+      Music.play(w.music);
       w.events.onRevived?.();
     }
     return up ? `Revived ${up} hero${up > 1 ? 'es' : ''}` : 'Everyone healed to full';

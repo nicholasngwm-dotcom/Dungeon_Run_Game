@@ -1,4 +1,4 @@
-// Gems and the gem vault (the room the last boss's blue portal leads to): the vault's floor of
+// Gems and the gem vault (the room the last boss's portal leads to): the vault's floor of
 // polished midnight-blue stone with gold inlay and glinting gem chips, faceted gems (the HUD's
 // counter, the chest's fountain), crystal clusters growing round the walls, and the 20x20 icons
 // for the heroes' gem enhancements. Painted with the PixelArt toolkit: dark outline, lit from

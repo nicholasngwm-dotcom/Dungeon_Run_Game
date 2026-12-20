@@ -16,14 +16,25 @@ const MENU_TOWER = {
 const MENU_FIRE = ['#a8300e', '#ff8a1e', '#ffe07a'];
 const MENU_LINKS = {
   continueRun: ['skull', true, ['#1c5a8a', '#4ac0f0', '#d6faff']],   // (the vortex's light: you've been in already)
-  play: ['sword', true, MENU_FIRE],
-  multiplayer: ['party', false, MENU_FIRE],
+  startGame: ['sword', true, MENU_FIRE],
+  play: ['solo', true, MENU_FIRE],
+  multiplayer: ['party', true, MENU_FIRE],
+  menuBack: ['door', false, MENU_FIRE],
   settings: ['gear', false, MENU_FIRE],
   controls: ['pad', false, MENU_FIRE],
+  // paused, and the end of a run
+  resume: ['sword', false, MENU_FIRE],
+  retry: ['sword', false, MENU_FIRE],
+  resync: ['party', false, ['#1c5a8a', '#4ac0f0', '#d6faff']],
+  lobby: ['keep', false, MENU_FIRE],
+  quit: ['door', false, ['#6a1018', '#e03a34', '#ffc8b0']],
 };
 const MENU_ICONS = {
+  keep: ['X.XX.XX.X..', 'XXXXXXXXX..', '.XXXXXXX...', '.XXoXoXX...', '.XXXXXXX...', '.XXXXXXX...', '.XXoooXX...', '.XXoooXX...', '.XXoooXX...'],
+  door: ['oooooo.....', 'o....o..X..', 'o....o..XX.', 'o..XXXXXXXX', 'o..XXXXXXXX', 'o....o..XX.', 'o....o..X..', 'oooooo.....'],
   skull: ['..XXXXXXX..', '.XXXXXXXXX.', 'XXXXXXXXXXX', 'XX...X...XX', 'XX...X...XX', 'XXX.XXX.XXX', '.XXXX.XXXX.', '..XXXXXXX..', '..X.X.X.X..', '..o.o.o.o..'],
   sword: ['..........XXX', '.........XXXX', '........XXXo.', '.......XXXo..', '......XXXo...', '.....XXXo....', 'o...XXXo.....', 'oo.XXXo......', '.oooXo.......', '..ooo........', '.XXooo.......', 'XXX..oo......', 'XX...........'],
+  solo: ['...XXX...', '..XXXXX..', '..XXXXX..', '...XXX...', '.........', '..XXXXX..', '.XXXXXXX.', 'XXXXXXXXX', 'XXXXXXXXX'],
   party: ['...XX..oo..', '..XXXXoooo.', '..XXXXoooo.', '...XX..oo..', '.XXXXXXooo.', 'XXXXXXXXooo', 'XXXXXXXXooo', 'XXXXXXXXooo'],
   gear: ['....XXX....', '.XX.XXX.XX.', '.XXXXXXXXX.', '..XXX.XXX..', 'XXXX...XXXX', 'XXX.....XXX', 'XXXX...XXXX', '..XXX.XXX..', '.XXXXXXXXX.', '.XX.XXX.XX.', '....XXX....'],
   pad: ['.XXX...XXX.', 'XXXXXXXXXXX', 'XX.XXXXX.XX', 'X...XXX.X.X', 'XX.XXXXX.XX', 'XXXXXXXXXXX', 'XXX.....XXX', 'XX.......XX'],
@@ -392,14 +403,87 @@ const MenuArt = {
     return p.canvas;
   },
 
-  /** Cuts a slab for each of the menu's links (cold and lit, as CSS variables) and the flame that burns beside the one pointed at. */
+  /**
+   * A stone frame for border-image: 9 px corners (chipped, with cracks), edges that repeat, and a plain middle.
+   * R = [shadow, dark edge, face, light edge, lip]. fire ([ember, flame, spark]): heated, its cracks alight.
+   */
+  frame(seed, R, { fire = null, moss = false } = {}) {
+    const n = 42;
+    return PixelArt.make(n, n, (p) => {
+      const a = 1;
+      const b = n - 2;
+      const line = [R[4], R[3]];
+      for (let y = a; y <= b; y++) {
+        for (let x = a; x <= b; x++) {
+          const far = Math.min(x - a, b - x) + Math.min(y - a, b - y);   // steps in from the nearest corner
+          if (far < 2) continue;
+          const d = Math.min(x - a, y - a);
+          const e = Math.min(b - x, b - y);
+          p.px(x, y, e === 0 ? R[0] : e === 1 ? R[1] : d < 2 ? line[d] : far === 2 ? R[3] : R[2]);
+        }
+      }
+      // joints between the stones along the edges
+      for (const at of [14, 27]) {
+        p.rect(at, a, 1, 2, R[1]); p.rect(a, at - 2, 2, 1, R[1]);
+        p.rect(at + 3, b - 1, 1, 2, R[0]); p.rect(b - 1, at + 2, 2, 1, R[0]);
+      }
+      // cracks running in from two of the corners
+      for (const [x0, y0, dx, dy] of [[a + 2, a + 1, 1, 1], [b - 2, b - 1, -1, -1]]) {
+        let x = x0;
+        let y = y0;
+        for (let i = 0; i < 6; i++) {
+          p.px(x, y, fire ? fire[i < 2 ? 2 : i < 4 ? 1 : 0] : R[0]);
+          if (this.hash(i, seed) > 0.45) x += dx; else y += dy;
+        }
+      }
+      if (moss) {
+        for (const [x, len] of [[4, 2], [5, 3], [6, 1], [20, 1], [21, 2], [33, 2], [34, 3], [35, 2], [36, 1]]) p.rect(x, a, 1, len, ['#2c4a2e', '#4a7040', '#74984e'][x % 3]);
+      }
+      if (fire) { p.rect(a + 4, a, n - 10, 1, fire[1]); p.rect(a + 4, b, n - 10, 1, fire[0]); }
+    });
+  },
+
+  /** A branching crack in from the top left corner, white, twice its size: a mask for a card's own colour to shine through. */
+  cracks(flip) {
+    const n = 26;
+    const c = Object.assign(document.createElement('canvas'), { width: n * 2, height: n * 2 });
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff';
+    const px = (x, y) => g.fillRect((flip ? n - 1 - x : x) * 2, (flip ? n - 1 - y : y) * 2, 2, 2);
+    for (const [seed, across, len] of [[3, true, 22], [8, false, 18]]) {
+      let x = 2;
+      let y = 2;
+      for (let i = 0; i < len; i++) {
+        px(x, y);
+        const turn = this.hash(i, seed + (flip ? 40 : 0)) > 0.8;
+        if (across !== turn) x++; else y++;
+      }
+    }
+    return c;
+  },
+
+  /** Paints the stone every panel, card and button without a look of its own is cut from (CSS variables; see style.css). */
+  dressStone() {
+    const root = document.documentElement.style;
+    const set = (name, img) => root.setProperty(name, `url(${img.toDataURL()})`);
+    const stone = ['#1e1d28', '#2f2e3c', '#474659', '#5e5d73', '#8e8ca2'];
+    const tint = (color, k) => stone.map((c) => this.mix(c, color, k));
+    set('--stone-panel', this.frame(5, ['#191822', '#22212d', '#262533', '#4a495c', '#74738a'], { moss: true }));
+    for (const [name, rgb, k, fire] of [['', '#ff6a1e', 0, MENU_FIRE], ['-green', '#3aa04a', 0.4, ['#1a6a2a', '#6cff7a', '#eaffe0']], ['-red', '#b02a2a', 0.45, ['#8a1a1a', '#ff5a4a', '#ffe0d0']]]) {
+      set(`--stone-btn${name}`, this.frame(11, tint(rgb, k)));
+      set(`--stone-btn${name}-lit`, this.frame(11, tint(this.mix('#16151f', rgb, 0.55), 0.6), { fire }));
+    }
+    set('--cracks-a', this.cracks(false));
+    set('--cracks-b', this.cracks(true));
+    set('--flame', this.flameStrip(14, 24, 8));
+  },
+
+  /** Cuts a slab for each of the menu's links (cold and lit, as CSS variables), on the title screen and in the run menus. */
   dressLinks() {
     const url = (img) => `url(${img.toDataURL()})`;
-    const panel = document.querySelector('#screen-menu .menu-panel');
-    panel.style.setProperty('--flame', url(this.flameStrip(14, 24, 8)));
-    panel.querySelectorAll('.menu-link').forEach((link, i) => {
+    document.querySelectorAll('.menu-link').forEach((link, i) => {
       const [icon, big, fire] = MENU_LINKS[link.dataset.action];
-      const size = big ? [134, 27] : [120, 21];
+      const size = big ? [134, 27] : [link.closest('.run-links') ? 145 : 120, 21];
       link.style.setProperty('--cold', url(this.slab(...size, icon, i * 13 + 3, fire, false)));
       link.style.setProperty('--lit', url(this.slab(...size, icon, i * 13 + 3, fire, true)));
     });

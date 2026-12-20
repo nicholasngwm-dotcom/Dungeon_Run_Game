@@ -68,6 +68,9 @@ const Settings = {
     sensV: 2,            // saves still on the old 1.0x default are moved down to 0.6x once (see load)
     music: true,
     musicVolume: 0.7,
+    themeRepeat: true,   // the jukebox: the song repeats; off, the next one plays after it
+    themeShuffle: false, // ...and Next picks any song
+    themeSong: 'chill',  // the song in the main menu and lobby, picked on the jukebox - see JUKEBOX_SONGS
     sfxVolume: 0.8,
     minimapSize: 1.4,    // dungeon minimap scale
     crosshair: 'both',   // cross | dot | circle | both (a circle with a crosshair) - see CROSSHAIR_TYPES
