@@ -1281,9 +1281,12 @@ class LightTotem extends Enemy {
 }
 
 /**
- * Ancient light (stage 3): a being of magic and light, invincible while its totem stands. It charges
- * a beam (a widening line) for chargeTime, blasts it for beamTime while turning slowly after you, then rests.
+ * Ancient light (stage 3): a being of magic and light, invincible while its totem stands (hitting it sends a
+ * pulse down the tether to the totem). It hunts you, keeping away from the totem, and all it does is charge a beam
+ * (a widening line) for chargeTime and blast it for beamTime, turning slowly after you.
  */
+const LIGHT_PULSE = 0.6;   // seconds a pulse down the tether lasts
+
 class AncientLight extends Enemy {
   constructor(x, y) {
     super('ancientLight', x, y);
@@ -1291,6 +1294,7 @@ class AncientLight extends Enemy {
     this.hitOffY = 30;
     this.barOffset = 64;
     this.aim = 0;
+    this.pulseAt = -9;               // when the last pulse started down its tether (animTime)
     this.totem = undefined;          // set by adopt (its companion), or raised the first time it acts
     this.setState('rest');
     this.gibColors = RUIN_MAGIC_FX;
@@ -1304,13 +1308,28 @@ class AncientLight extends Enemy {
   takeDamage(amount, world) {
     if (this.totem && !this.totem.dead) {
       this.flashTime = 0.04;
-      if (!(this.immuneText > world.time)) {
-        this.immuneText = world.time + 0.8;
-        world.effects.text(this.hx, this.hy - 34, 'BREAK ITS TOTEM', { color: '#b8fff0', size: 7 });
-      }
+      if (this.linkPulse === 0) this.pulseAt = this.animTime;   // the blow runs down the tether: that's what keeps it alive
       return false;
     }
     return super.takeDamage(amount, world);
+  }
+
+  /** The pulse down the tether from its last hit: 1 as it starts, 0 once it's over. */
+  get linkPulse() { return clamp(1 - (this.animTime - this.pulseAt) / LIGHT_PULSE, 0, 1); }
+
+  /**
+   * Hunts p at `speed`: up to standOff px from them, working its way round to their far side from the totem,
+   * so that it's drawn out and away from what keeps it alive.
+   */
+  hunt(world, p, speed, dt) {
+    let a = angleTo(p.x, p.y, this.x, this.y);
+    if (this.totem && !this.totem.dead && dist(p.x, p.y, this.totem.x, this.totem.y) > 20) {
+      a += clamp(angleDiff(a, angleTo(this.totem.x, this.totem.y, p.x, p.y)), -0.6, 0.6);
+    }
+    const r = this.cfg.standOff;
+    const to = world.dungeon.freePoint(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, 12, 8);
+    if (dist(this.x, this.y, to.x, to.y) > 8) this.moveToward(world, to.x, to.y, speed, dt);
+    this.faceToward(p.x);
   }
 
   think(dt, world) {
@@ -1327,18 +1346,19 @@ class AncientLight extends Enemy {
     if (p.dead) return;
     switch (this.state) {
       case 'rest':
-        kite(this, world, p, dt);
+        this.hunt(world, p, this.speed, dt);
         this.aim = angleTo(this.x, this.hy, p.hx, p.hy);
-        if (this.stateTime >= c.rest && this.distanceTo(p) < c.preferredMax + 200) { this.setState('charge'); Sound.play('burstCharge', 0.15); }
+        if (this.stateTime >= c.rest && this.distanceTo(p) < c.chargeRange) { this.setState('charge'); Sound.play('burstCharge', 0.15); }
         break;
       case 'charge':
+        this.hunt(world, p, this.speed * c.chargeMove, dt);
         this.aim = angleTo(this.x, this.hy, p.hx, p.hy);
-        this.faceToward(p.x);
         this.aimEnd = world.dungeon.raycast(this.x, this.hy, this.aim, 900);
         if (this.stateTime >= c.chargeTime) { this.setState('beam'); this.tick = 0; Sound.play('laser'); }
         break;
       case 'beam': {
-        // turns slowly after you while it blasts
+        // drifts and turns slowly after you while it blasts
+        this.hunt(world, p, this.speed * c.beamMove, dt);
         const want = angleTo(this.x, this.hy, p.hx, p.hy);
         this.aim += clamp(angleDiff(this.aim, want), -c.beamTurn * dt, c.beamTurn * dt);
         this.aimEnd = world.dungeon.raycast(this.x, this.hy, this.aim, 900);
@@ -1385,6 +1405,20 @@ class AncientLight extends Enemy {
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = 0.35 + Math.sin(t * 6) * 0.1;
       PFX.line(ctx, this.totem.x, this.totem.y - 58 * s, cx, cy, '#5cf0d8', 2, [4, 3], -t * 40);
+      const pulse = this.linkPulse;
+      if (pulse > 0) {
+        // struck: the whole tether flares, and a knot of light races down it to the totem
+        const tx = this.totem.x;
+        const ty = this.totem.y - 58 * s;
+        ctx.globalAlpha = pulse;
+        PFX.line(ctx, cx, cy, tx, ty, '#22b8a6', 6);
+        PFX.line(ctx, cx, cy, tx, ty, '#b8fff0', 2);
+        const k = Math.min(1, (1 - pulse) * 1.5);
+        ctx.globalAlpha = Math.min(1, pulse * 3);
+        PFX.glow(ctx, lerp(cx, tx, k), lerp(cy, ty, k), 16, RUIN_MAGIC, 1);
+        PFX.star(ctx, lerp(cx, tx, k), lerp(cy, ty, k), 3, '#b8fff0', '#ffffff', 2);
+        if (k >= 1) PFX.ring(ctx, tx, ty, 34 - pulse * 60, 34 - pulse * 60, '#b8fff0', 2, { thick: 2 });
+      }
       ctx.globalAlpha = this.spawnAlpha;
     }
     // a body of light: a robe tapering to nothing, arms of light, brighter at the heart

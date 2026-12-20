@@ -5,7 +5,10 @@
 // mage studies a spellbook floating in front of her, the priestess kneels in
 // prayer at a little shrine, the rogue juggles a dagger beside his loot, the bard
 // plays the lute on a stool, the baker bakes and carries pastries to her table,
-// and the rocketeer welds a new rocket at his bench (and it sometimes sputters).
+// the rocketeer welds a new rocket at his bench (and it sometimes sputters), and the
+// card master runs his card table between two armchairs, shuffling and showing off.
+// Four to a row: a new hero takes the next free spot(column, row), filling the bottom row
+// left to right, and the hall grows by itself (see HERO_HALL in world/castle.js).
 // Heroes someone is playing are out of their nook (they're walking the keep).
 // All of it is visual only (driven by time), never part of the shared simulation.
 
@@ -13,50 +16,64 @@
 // props of their nook as [prop, dx, dy, flip] in tiles from the hero, the colours of
 // the rug under the nook [edge, body, trim, pattern] (baked into the floor, see
 // CastleKeep.drawRugs) and, along the north wall, the tapestry hung above it [dark, body, trim].
+const heroSpot = (col, row) => [HERO_HALL.cols[col], HERO_HALL.y0 + row * HERO_HALL.step];
+
 const HERO_NOOKS = {
   warrior: {
-    at: [7.5, 35.6],
+    at: heroSpot(0, 0),
     props: [['weaponRack', -1.15, -0.75], ['grindstone', 0.82, 0.1], ['bannerRed', -2.6, -0.6], ['pell', 2.3, -0.6], ['chest', -2.2, 0.75], ['barrel', 2.6, 0.75]],
     rug: ['#3e0f16', '#7c1f2a', '#dcb44c', '#a63036'], tapestry: ['#5a1a22', '#87262a', '#d4ac4c'],
   },
   mage: {
-    at: [14.5, 35.6],
+    at: heroSpot(1, 0),
     props: [['bookshelf', -1.2, -0.85], ['candelabra', 1.6, -0.5], ['bookStack', -2.3, 0.45], ['scrollRack', -2.5, -0.85], ['cauldron', 2.5, 0.65], ['globe', 2.6, -0.6]],
     rug: ['#1e1430', '#4a2a6a', '#d4ac4c', '#6a3a8a'], tapestry: ['#2a1640', '#4a2a6a', '#c88aff'],
   },
   priestess: {
-    at: [28.5, 35.6],
+    at: heroSpot(2, 0),
     props: [['pedestal', 0.95, 0.15], ['flowers', 0.2, 0.55], ['flowers', 1.75, 0.55, true], ['candelabra', 2.3, -0.4], ['bannerBlue', -1.4, -0.6],
       ['bench', 0.9, 1.45], ['plant', -2.4, -0.4], ['bookStack', -1.1, 0.75]],
     rug: ['#2a3450', '#3e5a96', '#efe6d2', '#5a7ab6'], tapestry: ['#c8c0cc', '#efe6d2', '#d4ac4c'],
   },
   ranger: {
-    at: [34.2, 35.6],
+    at: [44.2, HERO_HALL.y0],   // (a little left of the column: room for the butt she shoots at)
     props: [['targetClean', 4.5, 0.05], ['barrel', -0.95, -0.6], ['hayBale', 4.5, -1.0], ['weaponRack', -2.2, -0.8], ['target', 3.2, -0.95], ['sacks', -1.9, 0.8], ['plant', 2.0, -0.75]],
     rug: ['#1a2e1e', '#2e4a30', '#d4ac4c', '#4e6e44'], tapestry: ['#1a3020', '#2e5a36', '#d4ac4c'], rugTo: 5.2,
   },
   rogue: {
-    at: [7.5, 42.6],
+    at: heroSpot(0, 1),
     props: [['chest', -1.2, -0.1], ['goldPile', 1.0, 0.25], ['crate', -2.4, -0.4], ['barrel', 1.9, -0.6],
       ['sacks', -2.2, 1.3], ['goldPile', -0.6, 1.9], ['chest', 1.6, 1.9, true], ['candelabra', 2.8, 1.2], ['crate', -3.0, 2.2]],
     rug: ['#14141c', '#2c2c3a', '#c43a44', '#3e3e52'],
   },
   bard: {
-    at: [14.5, 42.6],
+    at: heroSpot(1, 1),
     props: [['plant', 1.7, -0.4], ['plant', -1.6, -0.4], ['bench', 0, 2.2], ['flowers', -1.1, 0.8], ['flowers', 1.1, 0.8, true],
       ['barrel', 2.6, 1.2], ['stool', 2.0, 2.0], ['candelabra', -2.4, 1.2]],
     rug: ['#3a1a10', '#8a3a2a', '#ffd34a', '#b0583a'],
   },
   baker: {
-    at: [28.5, 42.6],
+    at: heroSpot(2, 1),
     props: [['table', -1.95, 0.15], ['sacks', 2.4, -0.55], ['table', 0.6, 2.2], ['stewPot', -1.2, 2.1], ['barrel', 3.0, 1.3], ['sacks', -3.0, 1.4]],
     rug: ['#5a2a3a', '#c87a90', '#ffffff', '#e8a8b8'],
   },
   rocketeer: {
-    at: [35.5, 42.6],
+    at: heroSpot(3, 1),
     props: [['workbench', 1.1, 0.15], ['crate', -2.0, -0.5], ['crate', -2.8, -0.3], ['bannerGreen', 2.7, -0.75],
       ['barrel', 2.6, 1.5], ['crate', 1.2, 2.0], ['anvil', -1.3, 1.5], ['sacks', -2.6, 1.9]],
     rug: ['#2a2a1a', '#4a4a2a', '#ff9a3a', '#6a6a3a'],
+  },
+  cardmaster: {
+    at: heroSpot(0, 2),
+    props: [['table', 0, 0.95], ['armchair', -1.8, 0.7], ['armchair', 1.8, 0.7, true], ['candelabra', -2.9, -0.4], ['candelabra', 2.9, -0.4]],
+    reach: 50, nameY: 40,   // (picked from across the table; his name goes below it)
+    rug: ['#100c12', '#2a2028', '#b08a3e', '#8a1826'],
+  },
+  paladin: {
+    at: heroSpot(1, 2),
+    props: [['pell', 1.5, 0.15], ['bannerBlue', -2.6, -0.5], ['bannerBlue', 2.7, -0.5], ['candelabra', -1.7, -0.5],
+      ['bench', -1.5, 1.6], ['chest', 1.9, 1.7, true], ['weaponRack', 0.2, 2.2]],
+    rug: ['#1d2534', '#303e57', '#ab9555', '#485c7c'],
   },
 };
 
@@ -232,24 +249,20 @@ const HeroNooks = {
     ];
     if (away) return pieces;
     pieces.push(this.piece(y, (ctx) => {
-      this.hero('ranger', x, y, t);
-      this.held('bow', x + 11, y - 9, 0);
-      // drawing the string back, then loosing
-      const pull = c < 1.3 ? Math.min(1, c / 0.8) : 0;
-      if (c < 1.3) {
-        const sx = x + 11 - Math.round(pull * 6);
-        ctx.strokeStyle = '#efe6d2';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(x + 10.5, y - 29.5); ctx.lineTo(sx + 0.5, y - 8.5); ctx.lineTo(x + 10.5, y + 11.5);
-        ctx.stroke();
-        this.arrow(ctx, sx + 14, y - 9, 0, 14);
-      }
+      // loosing (at 1.3 s), then back to her quiver, nocking the next and drawing it, as in a fight
+      const k = Math.min(1, ((c - 1.3 + period) % period) / 1.7);
+      const f = Math.floor((t + x * 0.013) * CUTE.fps.idle) % CUTE_POSES.idle.length;
+      drawShadow(ctx, x, y + 9, 13, 5);
+      drawSprite(ctx, Sprites.heroes.ranger.armless.idle[f].img, x, y, HERO_ANCHOR.x, HERO_ANCHOR.y, false);
+      ctx.save();
+      ctx.translate(Math.round(x), Math.round(y));
+      drawArcherShot(ctx, archerShotPose({ dir: 0, ready: 1, k, pull: clamp((k - 0.6) / 0.3, 0, 1) }), CUTE_POSES.idle[f].b);
+      ctx.restore();
       // in flight
       if (c >= 1.3 && c < 1.55) {
         const k = (c - 1.3) / 0.25;
         const h = hits[shot % 5 % 4];
-        this.arrow(ctx, lerp(x + 24, tx + h[0], k), lerp(y - 9, ty + h[1], k) - Math.sin(k * Math.PI) * 4, 0.05, 14);
+        this.arrow(ctx, lerp(x + 24, tx + h[0], k), lerp(y - 20, ty + h[1], k) - Math.sin(k * Math.PI) * 4, 0.05, 14);
       }
       // the thud: a puff of straw
       if (c >= 1.55 && c < 1.8) {
@@ -469,6 +482,85 @@ const HeroNooks = {
       }
     }));
     return pieces;
+  },
+
+  /**
+   * The card master behind his table: he springs the cards from hand to hand, then sends the four
+   * suits floating up over the table, turning, and gathers them in again.
+   */
+  cardmaster(x, y, t, away) {
+    const T = CONFIG.tileSize;
+    const ty = Math.round(y + 0.95 * T);
+    const top = ty - 23;   // the table top
+    const c = t % 9;
+    const show = !away && c > 4 && c < 8.2;
+    const pieces = [
+      // the table's dressing: the deck, and a hand dealt to each armchair
+      this.piece(ty + 1, (ctx) => {
+        const back = Sprites.cards.back;
+        for (let i = 0; i < 3; i++) ctx.drawImage(back, x - 5, top - 9 - i, 10, 13);
+        CARD_SUIT_IDS.forEach((suit, i) => {
+          const img = Sprites.projectiles.cards[suit];
+          const side = i < 2 ? -1 : 1;
+          if (!show) ctx.drawImage(img, Math.round(x + side * (12 + (i % 2) * 7) - 4), top - 6 + (i % 2), 8, 11);
+        });
+      }),
+    ];
+    if (away) return pieces;
+    pieces.push(this.piece(y, (ctx) => {
+      this.hero('cardmaster', x, y, t);
+      if (c >= 4) return;
+      // the cards leaping in a wide arc from one hand to the other, over his hat
+      const back = Sprites.projectiles.cards;
+      for (let i = 0; i < 6; i++) {
+        const k = (t * 1.6 + i / 6) % 1;
+        const img = back[CARD_SUIT_IDS[i % 4]];
+        drawRotated(ctx, img, x - 25 + k * 50, y - 8 - Math.sin(k * Math.PI) * 54, img.width / 2, img.height / 2, k * 6);
+      }
+    }));
+    if (show) {
+      pieces.push(this.piece(ty + 2, (ctx) => {
+        const k = Math.min(1, (c - 4) / 0.5, (8.2 - c) / 0.5);
+        CARD_SUIT_IDS.forEach((suit, i) => {
+          const a = t * 1.5 + (i * TAU) / 4;
+          const img = Sprites.cards[suit];
+          const cx = x + Math.cos(a) * 34 * k;
+          const cy = top - 18 * k + Math.sin(a) * 9 * k;
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          PFX.glow(ctx, cx, cy, 16, CARD_SUITS[suit].rgb, 0.5 * k);
+          ctx.restore();
+          drawSprite(ctx, img, cx, cy, img.width / 2, img.height / 2, false);
+        });
+      }));
+    }
+    return pieces;
+  },
+
+  /** The paladin drills at his post: the mace hauled up and brought down on it, then he rests, the light gathering round him. */
+  paladin(x, y, t, away) {
+    if (away) return [];
+    const px = x + 1.5 * CONFIG.tileSize;
+    const c = t % 5;
+    const drilling = c < 3.6;
+    const k = drilling ? (c % 0.9) / 0.9 : 0;
+    const struck = drilling && k >= 0.62 && k < 0.8;
+    return [
+      this.piece(y, (ctx) => {
+        this.hero('paladin', x, y, t);
+        // up over his shoulder, down hard, a moment on the wood
+        const a = !drilling ? -1.1 : k < 0.5 ? lerp(-1.1, -2.2, k / 0.5) : k < 0.62 ? lerp(-2.2, 0.1, (k - 0.5) / 0.12) : lerp(0.1, -1.1, (k - 0.62) / 0.38);
+        // the ball hangs from its chain, and is flung out straight as he strikes
+        const taut = drilling ? clamp(Math.min((k - 0.3) / 0.15, (0.85 - k) / 0.15), 0, 1) : 0;
+        const tip = [x + 10 + Math.cos(a) * FLAIL_TIP, y - 13 + Math.sin(a) * FLAIL_TIP];
+        const sway = Math.sin(t * 5) * 2;
+        drawFlail(ctx, x + 10, y - 13, a, tip[0] + lerp(sway, Math.cos(a) * 15, taut), tip[1] + lerp(22, Math.sin(a) * 15, taut));
+        if (drilling) return;
+        const s = clamp(Math.min((c - 3.6) / 0.3, (5 - c) / 0.3), 0, 1);
+        if (s > 0) drawBarrier(ctx, 'paladin', x, y, t, s, lerp(0.6, 1, s));
+      }),
+      this.piece(y + 12, (ctx) => { if (struck) this.sparks(ctx, px - 8, y - 14, t, 8, Math.PI, 1.2, 18); }),
+    ];
   },
 
   /**

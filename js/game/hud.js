@@ -114,6 +114,15 @@ const HUD = {
       this.text(ctx, say('RIGHT CLICK: AEGIS ON SELF'), this.W / 2 + 6, this.H - 100, { size: 8, color: '#ffe680' });
       this.text(ctx, `${f}: CANCEL`, this.W / 2, this.H - 84, { size: 6, align: 'center', color: '#d8c8a0' });
     }
+    if (p.choosingFlush) {
+      this.text(ctx, say('LEFT CLICK: ROYAL FLUSH ON SELF'), this.W / 2 - 6, this.H - 100, { size: 8, align: 'right', color: '#ffd34a' });
+      this.text(ctx, say('RIGHT CLICK: ON ALLY'), this.W / 2 + 6, this.H - 100, { size: 8, color: '#ffd34a' });
+      this.text(ctx, `${Touch.enabled ? 'ULT' : Settings.label('ult')}: CANCEL`, this.W / 2, this.H - 84, { size: 6, align: 'center', color: '#d8c8a0' });
+    }
+    if (p.choosingDecks) {
+      this.text(ctx, say(`POINT AT A DECK, LEFT CLICK: TAKE IT (${p.choosingDecks.picked.length}/2)`), this.W / 2, this.H - 100, { size: 8, align: 'center', color: '#ffd34a' });
+      this.text(ctx, Touch.enabled ? 'F: CANCEL' : `${f} OR RIGHT CLICK: CANCEL`, this.W / 2, this.H - 84, { size: 6, align: 'center', color: '#d8c8a0' });
+    }
     if (p.choosingArrow) {
       this.text(ctx, say('LEFT CLICK: FIRE ARROW'), this.W / 2 - 6, this.H - 100, { size: 8, align: 'right', color: '#ff8a1e' });
       this.text(ctx, say('RIGHT CLICK: ICE ARROW'), this.W / 2 + 6, this.H - 100, { size: 8, color: '#9ad0ff' });
@@ -228,7 +237,7 @@ const HUD = {
     }
     // the rooms' names
     const T = CONFIG.tileSize;
-    const names = { hall: 'GREAT HALL', armory: 'PET ROOM', heroes: 'HALL OF HEROES', library: 'LIBRARY', workshop: 'WORKSHOP', quarters: 'QUARTERS', yard: 'TRAINING GROUNDS', garden: 'GARDEN' };
+    const names = { hall: 'GREAT HALL', pets: 'PET SHOP', heroes: 'HALL OF HEROES', library: 'LIBRARY', workshop: 'WORKSHOP', quarters: 'QUARTERS', yard: 'TRAINING GROUNDS', garden: 'GARDEN' };
     for (const [id, room] of Object.entries(d.rooms || {})) {
       if (!names[id]) continue;
       const [x, y] = at(((room.x0 + room.x1 + 1) / 2) * T, (room.y0 + 0.4) * T);
@@ -292,7 +301,7 @@ const HUD = {
         this.text(ctx, `${helper.name.toUpperCase()} IS REVIVING YOU`, this.W / 2, 120, { size: 7, align: 'center', color: '#8cff9a' });
         this.bar(ctx, this.W / 2 - 80, 136, 160, 6, me.reviveProgress / CONFIG.multiplayer.revive.time, '#8cff9a', '#1a2a1e');
       } else {
-        const how = `A teammate can revive you: hold ${Settings.prompt('interact')} by your body for ${CONFIG.multiplayer.revive.time}s`;
+        const how = `A teammate can revive you: hold ${Settings.prompt('interact')} by your grave for ${CONFIG.multiplayer.revive.time}s`;
         this.text(ctx, game.run ? `${how} (or you get up at the next stage)` : how, this.W / 2, 120, { size: 7, align: 'center', color: '#d8c8a0' });
       }
     }
@@ -349,7 +358,7 @@ const HUD = {
    */
   handleForgeMouse(p) {
     const m = Input._mouse;
-    if (!p || p.dead || Touch.enabled || !p.lastWorld?.run) { this.forgeDrag = null; return; }
+    if (!p || p.dead || Touch.enabled || !Forge.usedIn(p.lastWorld)) { this.forgeDrag = null; return; }
     if (this.forgeDrag) {
       m.left = m.leftPressed = false;
       if (m.leftReleased) {
@@ -457,7 +466,15 @@ const HUD = {
       ctx.fillStyle = '#e0c8ff';
       ctx.fillRect(61, 15, Math.round(168 * clamp(soul / p.maxHp, 0, 1)), 1);
     }
-    this.text(ctx, soul > 0 ? `${Math.ceil(p.hp)}/${p.maxHp} +${Math.ceil(soul)}` : `${Math.ceil(p.hp)}/${p.maxHp}`, 145, 17, { size: 8, align: 'center' });
+    // the Paladin's overhealth: a gold band along the bottom
+    const over = p.overHp?.hp || 0;
+    if (over > 0) {
+      ctx.fillStyle = '#ffd34a';
+      ctx.fillRect(61, 23, Math.round(168 * clamp(over / p.maxHp, 0, 1)), 4);
+      ctx.fillStyle = '#fff2a0';
+      ctx.fillRect(61, 23, Math.round(168 * clamp(over / p.maxHp, 0, 1)), 1);
+    }
+    this.text(ctx, soul + over > 0 ? `${Math.ceil(p.hp)}/${p.maxHp} +${Math.ceil(soul + over)}` : `${Math.ceil(p.hp)}/${p.maxHp}`, 145, 17, { size: 8, align: 'center' });
     let y = 36;
     if (p.resource) {
       const r = p.resource;
@@ -485,10 +502,13 @@ const HUD = {
       // the Priestess: a light orb above the box for each one the ability costs
       const orbs = s.slot ? p.orbCost?.(s.slot) : 0;
       if (orbs) this.costOrbs(ctx, s.x + s.w / 2, s.y - 13, orbs, p.resource.value);
+      const cards = s.slot ? p.cardCost?.(s.slot) : 0;   // (the Card Master: magic cards)
+      if (cards) this.costOrbs(ctx, s.x + s.w / 2, s.y - 13, cards, p.resource.value, true);
       if (s.slot === 'q') { this.ultSlot(ctx, s.x, s.y, p); this.blessBadge(ctx, p, s); continue; }
-      const icon = s.icon || (s.slot === 'dodge' ? Sprites.icons.dodge : icons[s.slot]);
-      const cd = s.cd ?? p.cooldowns[s.slot];
-      const max = s.max ?? p.maxCooldowns[s.slot];
+      const icon = s.icon || p.slotIcon?.(s.slot) || (s.slot === 'dodge' ? Sprites.icons.dodge : icons[s.slot]);
+      const timer = s.slot && p.slotTimer?.(s.slot);   // (the Card Master's decks: the calm he still needs)
+      const cd = timer ? timer.cd : s.cd ?? p.cooldowns[s.slot];
+      const max = timer ? timer.max : s.max ?? p.maxCooldowns[s.slot];
       // a slot glows while its ability is held (the knight's raised shield), or when an extra is armed
       const armed = s.slot && p.slotHeld(s.slot) ? 'held' : !!s.armed;
       const short = s.slot && !p.canAfford(s.slot) ? p.resource.name : null;
@@ -496,8 +516,8 @@ const HUD = {
       this.abilitySlot(ctx, s.x, s.y, s.key, s.name, cd, max, icon, charges, armed, s.slot || s.name, short);
       this.blessBadge(ctx, p, s);
     }
-    // in a dungeon run: the weapon's attachment slot over the basic attack's button (the touch controls draw their own)
-    if (!Touch.enabled && p.lastWorld?.run) this.drawForgeSlot(ctx, p, this.forgeSlotRect(p), this.forgeDrag ? Input._mouse : null);
+    // in a dungeon run or the practice range: the weapon's attachment slot over the basic attack's button (the touch controls draw their own)
+    if (!Touch.enabled && Forge.usedIn(p.lastWorld)) this.drawForgeSlot(ctx, p, this.forgeSlotRect(p), this.forgeDrag ? Input._mouse : null);
     this.drawInventory(ctx, p);
   },
 
@@ -521,7 +541,7 @@ const HUD = {
     // class extras (the knight's shield bash) go right after the slot they belong to
     for (const extra of p.extraSlots) slots.splice(slots.findIndex((s) => s.slot === extra.after) + 1, 0, extra);
     const x0 = this.W - 14 - 70 - 6 - slots.length * 70;
-    slots.forEach((s, i) => Object.assign(s, { x: x0 + i * 70, y: this.H - 66, w: 62, h: 50, guide: s.slot || s.guide }));
+    slots.forEach((s, i) => Object.assign(s, { x: x0 + i * 70, y: this.H - 66, w: 62, h: 50, guide: p.slotGuide?.(s.slot) || s.slot || s.guide }));
     slots.push({ key: Settings.label('ult'), name: p.icons.q, slot: 'q', guide: 'q', x: this.W - 14 - 70, y: this.H - 66, w: 70, h: 50 });
     return slots;
   },
@@ -540,6 +560,9 @@ const HUD = {
     if (s.guide === 'dodge') {
       title = `Dodge (${s.key})`;
       sub = 'Quick dash, untouchable for a moment.';
+    } else if (s.tip) {
+      title = `${s.tip[0]} (${s.key})`;
+      sub = s.tip[1];
     } else {
       this.guideCache = this.guideCache?.id === p.classId ? this.guideCache : { id: p.classId, guide: heroGuide(p.classId) };
       const a = this.guideCache.guide.abilities.find((o) => o.icon === s.guide);
@@ -992,12 +1015,15 @@ const HUD = {
   /** Short list of active buffs/debuffs. */
   statusText(p) {
     const s = [];
+    if (p.spawnShield > 0) s.push(`PROTECTED ${Math.ceil(p.spawnShield)}s`);
     if (p.slowTime > 0) s.push('SLOWED');
     if (p.poisonTime > 0) s.push('POISONED');
     if (p.stunTime > 0) s.push('STUNNED');
     if (p.chillTime > 0) s.push('CHILLED');
     if (p.barrier && p.barrier.raised) s.push(`SHIELD ${Math.ceil(p.barrier.hp)}`);
     if (p.aegis) s.push(`AEGIS ${Math.ceil(p.aegis.hp)}`);
+    if (p.spin?.t > 0.12) s.push(p.windUp >= 1 ? 'MACE MAX' : `MACE ${Math.floor(p.windUp * 100)}%`);
+    if (fortifyScale(p.lastWorld, p.x, p.y) < 1) s.push('FORTIFIED');
     if (p.bomb) s.push(`CHARGE ${Math.floor(p.bombPower * 100)}% (LMB)`);
     if (p.parryTime > 0) s.push('PARRY');
     if (p.haste > 0) s.push('HASTE');
@@ -1007,7 +1033,7 @@ const HUD = {
     if (p.stormReady) s.push('STORM READY');
     if (p.cleave) s.push(`POWER ${Math.floor(p.cleavePower * 100)}% (LMB)`);
     if (p.jumpCharge) s.push(`JUMP ${Math.floor(p.jumpPower * 100)}%`);
-    if (p.spin) s.push(`SPIN (${Settings.label('e')}: STOP)`);
+    if (p.charge) s.push(`CHARGE (${Settings.label('f')}: STOP)`);
     if (p.regenerating) s.push('REGEN');
     return s.join(' ');
   },
@@ -1072,11 +1098,22 @@ const HUD = {
    * A row of n little light orbs centred on x (top at y): an ability's cost. The ones the hero
    * has are lit, the rest dark, so it reads at a glance whether it can be paid for.
    */
-  costOrbs(ctx, x, y, n, have) {
+  costOrbs(ctx, x, y, n, have, cards = false) {
     const x0 = Math.round(x - (n * 12 - 2) / 2);
     for (let i = 0; i < n; i++) {
       const ox = x0 + i * 12;
-      const lit = i < have;
+      const lit = i < Math.floor(have + 1e-6);
+      if (cards) {
+        // the Card Master's: little playing cards instead of orbs
+        ctx.fillStyle = OUTLINE;
+        ctx.fillRect(ox + 1, y - 1, 8, 12);
+        ctx.fillStyle = lit ? '#fffaf0' : '#3a2e40';
+        ctx.fillRect(ox + 2, y, 6, 10);
+        ctx.fillStyle = lit ? '#d8303e' : '#54465c';
+        ctx.fillRect(ox + 4, y + 3, 2, 4);
+        ctx.fillRect(ox + 3, y + 4, 4, 2);
+        continue;
+      }
       ctx.fillStyle = OUTLINE;
       ctx.fillRect(ox + 2, y, 6, 10);
       ctx.fillRect(ox, y + 2, 10, 6);

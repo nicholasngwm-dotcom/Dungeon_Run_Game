@@ -29,7 +29,9 @@ const TOUCH_AIM_LOCK = 0.3;      // s a let-go skill's aim holds (and on until t
 //   pick   abilities that on a PC wait for a click to place them (lightning, the volley, the barrage...):
 //          letting go of the dragged button makes that click there ('left' / 'right' mouse button)
 //   drop   dragged onto someone (the Priestess's Aegis: drop it on a teammate; a tap shields herself)
+//   dropClick  the mouse button that means the teammate it's dropped on ('left' unless given; the other is the hero)
 //   thrower the aim stick throws on letting go, reaching the attack's whole range (reach: each button's range)
+//   holds  the attack is held for as long as the aim stick is, even dragged with Auto fire off
 //   ice    an extra ICE button beside F (the Archer: F shoots fire, ICE shoots ice; one shared cooldown)
 const TOUCH_HERO = {
   // a thrower (Brawl Stars style): the aim stick's drag reaches her ray's whole range, shows the arc and where it
@@ -41,6 +43,11 @@ const TOUCH_HERO = {
   ranger: { taps: ['e', 'secondary'], pick: { ult: 'left', f: 'left', ice: 'right' }, ice: true },
   mage: { pick: { e: 'left', ult: 'left' } },
   rocketeer: { pick: { e: 'left' } },
+  // the Card Master flips tricks on a tap; DECKS opens on a tap, then the aim stick points at each deck and takes it
+  // on letting go; his Royal Flush is dropped on a teammate like the Aegis (a tap: himself)
+  cardmaster: { taps: ['e', 'f'], drop: 'ult', dropClick: 'right' },
+  // the Paladin's dome and shout are round himself; his mace winds up for as long as the aim stick is held, dragged or not
+  paladin: { taps: ['e', 'f'], holds: true },
 };
 const TOUCH_DEAD = 10;           // px a thumb moves before it counts as a drag
 const TOUCH_MOVE_DEAD = 5;        // px the movement stick moves before the hero walks
@@ -159,6 +166,11 @@ const Touch = {
       const a = (280 * Math.PI) / 180;
       buttons.push(place('ice', ax + Math.cos(a) * 168 * k, ay + Math.sin(a) * 168 * k, 22 * k));
     }
+    // an extra ability from an upgrade (the Card Master's Staff Slam): in the same spot
+    if (this.app?.game?.localPlayer?.extraSlots.some((s) => s.guide === 'slam')) {
+      const a = (280 * Math.PI) / 180;
+      buttons.push(place('v', ax + Math.cos(a) * 168 * k, ay + Math.sin(a) * 168 * k, 22 * k));
+    }
     buttons.push(place('heal', 294, H - 32, 17));
     // a hero with a horse (the mount trader's): a button to get on and off it, beside HEAL
     if (this.app?.game?.localPlayer?.horse || this.editing) buttons.push(place('mount', 254, H - 32, 17));
@@ -208,7 +220,7 @@ const Touch = {
     if (inRect(L.pause)) { app.pause(); return; }
     if (game.run && inRect(L.score)) { this.scoreboard = !this.scoreboard; return; }
     // the attachment slot: drag the attachment out of it to drop it, tap it to see what it is
-    if (game.run && HUD.inForgeSlot(game.localPlayer, pos.x, pos.y)) {
+    if (Forge.usedIn(game) && HUD.inForgeSlot(game.localPlayer, pos.x, pos.y)) {
       t.role = 'forge';
       this.pointers.set(id, t);
       return;
@@ -222,7 +234,7 @@ const Touch = {
       t.role = b.id;
       if (b.id === 'dodge') t.deferred = true;   // dodges on letting go: dragged, that way; tapped, the way the hero walks
       if (b.id === 'heal') { Input.touchPressed.add('quickHeal'); return; }
-      if (b.id === 'mount') { Input.touchPressed.add('mount'); this.flashTap = { id: b.id, t: performance.now() }; return; }
+      if (b.id === 'mount' || b.id === 'v') { Input.touchPressed.add('mount'); this.flashTap = { id: b.id, t: performance.now() }; return; }
       const p = game.localPlayer;
       // a tap button: cast now, nothing to aim
       if ((this.heroRules(p).taps || []).includes(b.id)) {
@@ -279,10 +291,9 @@ const Touch = {
       } else if (t.role === rules.drop) {
         // the Aegis: dropped on someone shields them (the click lands where the thumb let go); tapped, herself
         if (t.deferred) Input.touchPressed.add(t.role);
-        if (d) {
-          this.released = this.dropAim(t);
-          this.pendingPick = { button: 'left', t: TOUCH_AIM_LOCK };
-        } else this.pendingPick = { button: 'right', t: TOUCH_AIM_LOCK };
+        const onAlly = rules.dropClick || 'left';
+        if (d) this.released = this.dropAim(t);
+        this.pendingPick = { button: d ? onAlly : onAlly === 'left' ? 'right' : 'left', t: TOUCH_AIM_LOCK };
       } else {
         // (the Archer's ICE button is F too: it opens the arrow choice, then picks ice)
         if (t.deferred && t.role === 'ice') Input.touchPressed.add('f');
@@ -419,7 +430,7 @@ const Touch = {
       m.left = m.right = false;
       return;
     }
-    this.picking = !!(me.targeting || me.placing || me.choosingAegis || me.choosingArrow);
+    this.picking = !!(me.targeting || me.placing || me.choosingAegis || me.choosingArrow || me.choosingFlush || me.choosingDecks);
     const L = this.layout();
     let move = null;
     let aim = null;
@@ -518,6 +529,7 @@ const Touch = {
       // the click didn't take (the lightning found no one there): back out of the waiting mode with
       // its own cancel (right click), so the hero isn't left stuck in it
       if (this.picking && (me.targeting || me.placing)) m.rightPressed = true;
+      else if (me.choosingFlush) Input.touchPressed.add('ult');   // (the Royal Flush dropped on nobody: its own key cancels it)
       this.pickCheck = null;
     }
     if (pp) {
@@ -536,7 +548,7 @@ const Touch = {
     // dragged, or (held still a moment, so starting a drag never throws first) at the nearest enemy.
     const thrower = this.heroRules(me).thrower;
     this.throwAiming = !!(aim && aimDrag && thrower && !this.picking);
-    let fire = !!aim && !this.picking && (!aimDrag || Settings.data.autoFire);
+    let fire = !!aim && !this.picking && (!aimDrag || Settings.data.autoFire || this.heroRules(me).holds);
     if (thrower && fire) fire = Settings.data.autoFire && (!!aimDrag || aim.frames > 15);
     if (this.shot) {
       fire = true;
@@ -668,7 +680,7 @@ const Touch = {
     ctx.globalAlpha /= mv ? 1 : 0.45;
 
     // the weapon's attachment slot (dragged: it follows the thumb)
-    if (game.run) {
+    if (Forge.usedIn(game)) {
       const fd = held('forge');
       HUD.drawForgeSlot(ctx, p, this.forgeSlotRect(), fd && Math.hypot(fd.x - fd.sx, fd.y - fd.sy) > 6 ? fd : null);
     }
@@ -824,7 +836,7 @@ const Touch = {
     ctx.fillRect(0, 0, W, H);
     const icons = Sprites.icons[App.game?.localPlayer?.classId || App.classId];
     const glyphs = { aim: icons.primary, dodge: Sprites.icons.dodge, secondary: icons.secondary, ice: icons.ice, e: icons.e, f: icons.fire || icons.f, ult: icons.q };
-    const names = { aim: 'ATTACK', stick: 'JOYSTICK', dodge: 'DODGE', secondary: 'SECONDARY', ice: 'ICE ARROW', e: 'E', f: 'F', ult: 'ULTIMATE', interact: 'USE', heal: 'HEAL', mount: 'HORSE', forge: 'ATTACHMENT', cancel: 'CANCEL', pause: 'PAUSE', score: 'SCORES', bag: 'BAG' };
+    const names = { aim: 'ATTACK', stick: 'JOYSTICK', dodge: 'DODGE', secondary: 'SECONDARY', ice: 'ICE ARROW', e: 'E', f: 'F', ult: 'ULTIMATE', v: 'EXTRA', interact: 'USE', heal: 'HEAL', mount: 'HORSE', forge: 'ATTACHMENT', cancel: 'CANCEL', pause: 'PAUSE', score: 'SCORES', bag: 'BAG' };
     for (const it of this.editorItems()) {
       const sel = it.id === this.editSel;
       if (it.rect) {
@@ -983,16 +995,19 @@ const Touch = {
     }
     // (the Archer's ICE button is F's: it shares its cooldown)
     const slot = b.id === 'ice' ? 'f' : b.id;
-    const cd = p.cooldowns[slot];
+    const extra = b.id === 'v' ? p.extraSlots[0] : null;
+    if (b.id === 'v' && !extra) return;
+    const timer = extra || p.slotTimer?.(slot);   // (the Card Master's decks: the calm he still needs)
+    const cd = timer ? timer.cd : p.cooldowns[slot];
     const short = b.id !== 'dodge' && !p.canAfford(slot);
     const ready = cd <= 0 && !short;
     if (ready && !thumb) this.glow(ctx, at.x, at.y, r);
     const split = this.heroRules(p).ice;   // the Archer: F is the fire arrow, beside its own ICE button
     const icon = b.id === 'dodge' ? Sprites.icons.dodge
       : b.id === 'ice' ? icons.ice
-        : b.id === 'f' && split ? icons.fire : icons[b.id];
+        : b.id === 'f' && split ? icons.fire : extra?.icon || p.slotIcon?.(b.id) || icons[b.id];
     this.icon(ctx, icon, at.x, at.y, r * 1.5, cd > 0 ? 0.45 : 1);
-    this.cooldown(ctx, at.x, at.y, r, cd, p.maxCooldowns[slot]);
+    this.cooldown(ctx, at.x, at.y, r, cd, timer ? timer.max : p.maxCooldowns[slot]);
     if (short) {
       // not enough mana / energy / light: a red wash, and what's missing underneath
       this.circle(ctx, at.x, at.y, r - 2, 'rgba(120, 10, 16, 0.55)');

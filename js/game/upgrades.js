@@ -273,6 +273,30 @@ const SHOP_UPGRADES = [
     desc: 'Cakes splat over a bigger area. Every 5th cake coats enemies in icing, slowing them.',
     hud: (p) => ({ count: Upgrades.state(p).cakes % 5, active: Upgrades.state(p).cakes % 5 === 4 }),
   },
+  {
+    // chance: of each basic attack hit bringing a magic card back; then it rests for `cooldown`s
+    id: 'magicReplenishment', name: 'Magic Replenishment', color: '#e0404a', hero: 'cardmaster', chance: 0.25, cooldown: 10,
+    desc: 'Basic attack hits have a 25% chance to restore a magic card. 10 second cooldown once one comes back.',
+    hud: (p) => ({ cd: Upgrades.cd(p, 'magicReplenishment'), max: 10, active: Upgrades.cd(p, 'magicReplenishment') <= 0 && p.resource.value < p.resource.max }),
+  },
+  {
+    // the V ability (CardMaster.staffSlam): a shockwave of `radius` that hurts and throws back enemies and heals allies
+    id: 'staffSlam', name: 'Staff Slam', color: '#e0404a', hero: 'cardmaster', cooldown: 8, radius: 110, damage: 70, knockback: 380, heal: 35,
+    desc: 'New ability on V: slam your staff at your feet. The shockwave deals 70 damage, knocks enemies back and heals you and nearby allies 35 HP. 8 second cooldown.',
+    hud: (p) => ({ cd: Math.max(0, p.slamCooldown || 0), max: 8, active: !(p.slamCooldown > 0) }),
+  },
+  {
+    // speed: how much faster the shield flies; hits: how many more it makes; stun: seconds longer
+    id: 'powerThrow', name: 'Power Throw', color: '#ffd66e', hero: 'paladin', speed: 1.6, hits: 3, stun: 0.5,
+    desc: 'Shield Throw flies 60% faster, hits 3 more enemies and stuns for 0.5 seconds longer.',
+    hud: (p) => ({ active: !!p.thrown && !p.thrown.dead }),
+  },
+  {
+    // heal: hp a second for everyone inside
+    id: 'followMe', name: 'Follow Me!', color: '#9ab8ff', hero: 'paladin', heal: 8,
+    desc: 'Fortify moves with you, and heals you and allies inside 8 HP per second.',
+    hud: (p) => ({ active: !!p.dome }),
+  },
   // ---------- dark: only the dark trader deals in these (never in Bram's store or the free picks) ----------
   {
     // every: basic attacks per minion; max: how many stand at once (a new one replaces the oldest); life: seconds each lasts
@@ -390,6 +414,53 @@ const Upgrades = {
     return p.upg || (p.upg = { still: 0, stacks: 0, idle: 0, cd: {}, flash: {}, rays: 0, cakes: 0, darkHits: 0, dodges: 2, dodgeT: 0, trail: [], storms: [], said: {} });
   },
 
+  /**
+   * The enchantment binding to a hero: a spinning rune circle on the floor,
+   * a pillar of light in the upgrade's colour and sparks rising around them.
+   */
+  bindFx(w, hero, u) {
+    const rgb = hexToRgb(u.color).join(', ');
+    w.effects.add(1.6, (ctx, t) => {
+      const x = hero.x;
+      const y = hero.y;
+      const grow = Math.min(1, t * 4);
+      const fade = t < 0.75 ? 1 : (1 - t) * 4;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = fade;
+      ctx.translate(x, y);
+      ctx.scale(1, 0.5);
+      ctx.rotate(t * 3);
+      ctx.strokeStyle = `rgba(${rgb}, 0.9)`;
+      ctx.lineWidth = 2;
+      for (const r of [44 * grow, 32 * grow]) { ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.stroke(); }
+      // runes round the ring
+      ctx.fillStyle = `rgba(${rgb}, 1)`;
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * TAU;
+        ctx.fillRect(Math.cos(a) * 38 * grow - 2, Math.sin(a) * 38 * grow - 3, 4, 6);
+      }
+      ctx.restore();
+    }, true);
+    w.effects.add(1.2, (ctx, t) => {
+      const x = hero.x;
+      const y = hero.y;
+      const wdt = 26 * (1 - t);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createLinearGradient(0, y - 180, 0, y);
+      g.addColorStop(0, `rgba(${rgb}, 0)`);
+      g.addColorStop(1, `rgba(${rgb}, ${0.55 * (1 - t)})`);
+      ctx.fillStyle = g;
+      ctx.fillRect(x - wdt / 2, y - 180, wdt, 180);
+      ctx.fillStyle = `rgba(255, 255, 255, ${0.5 * (1 - t)})`;
+      ctx.fillRect(x - wdt / 6, y - 180, wdt / 3, 180);
+      ctx.restore();
+    });
+    w.effects.burst(hero.hx, hero.hy, { count: 40, colors: [u.color, '#ffffff', '#fff6c8'], speed: [30, 120], life: [0.6, 1.2], up: 90, size: [1, 3] });
+    w.effects.text(hero.hx, hero.hy - 50, u.name.toUpperCase(), { color: u.color, size: 10, life: 1.8, rise: 30 });
+  },
+
   // ---------- the dark trader's upgrades ----------
 
   /** How many of this hero's dark minions are up. */
@@ -408,6 +479,7 @@ const Upgrades = {
 
   /** A basic attack landed on `target`: a minion armed by the last attack rises beside it. */
   basicHit(p, target, world) {
+    if (!target.prop && this.has(p, 'magicReplenishment')) p.replenish?.(world);
     const s = p.upg;
     if (!s?.minionAt || target.prop) return;
     s.minionAt = 0;
@@ -510,23 +582,13 @@ const Upgrades = {
   /** Resurrect (Priestess): owned, and not yet used this stage. */
   canResurrect(p) { return this.has(p, 'resurrect') && !this.state(p).resurrected; },
 
-  /** Resurrect: the downed ally is back on their feet at once, in a burst of holy light. */
+  /** Resurrect: the downed ally is back on their feet at once, in a burst of holy light (the beam itself comes with every revive: HeroGrave.raise). */
   resurrect(p, body, world) {
     const u = UPGRADE_BY_ID.resurrect;
     this.state(p).resurrected = true;
     body.revive(u.hp, world);
     this.proc(p, world, 'resurrect', 'RESURRECT!', 9);
     world.effects.burst(body.hx, body.hy - 10, { count: 50, colors: ['#ffffff', '#fff6c8', '#fff2a0', '#ffd34a'], speed: [60, 220], life: [0.5, 1], up: 90 });
-    // a pillar of light falling on the body
-    const { x, y } = body;
-    world.effects.add(0.8, (ctx, t) => {
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = 1 - t;
-      PFX.beam(ctx, x, y + 6, -Math.PI / 2, 140, 30 * (1 - t * 0.4), ['#a07a24', '#ffe680', '#ffffff'], 2, false);
-      PFX.ring(ctx, x, y + 6, 10 + t * 40, (10 + t * 40) * 0.45, '#fff2a0', 2);
-      ctx.restore();
-    });
     Sound.play('magic');
   },
 
@@ -550,7 +612,7 @@ const Upgrades = {
     if (s.hp <= 0) {
       p.songShield = null;
       world.effects.text(p.hx, p.hy - 36, 'SHIELD BROKEN', { color: '#ff9a5a', size: 7 });
-      world.effects.burst(p.hx, p.hy - 6, { count: 18, colors: ['#ffd0a0', '#ff9a5a', '#ffffff'], speed: [70, 200], life: [0.3, 0.6] });
+      burstBarrier(world, 'bard', p.x, p.y);
       Sound.play('barrierBreak', 0.05);
     }
     return amount - soaked;
@@ -902,15 +964,14 @@ const Upgrades = {
     return true;
   },
 
-  // ---------- kills and loot (DungeonRun) ----------
+  // ---------- kills and loot (DungeonRun; and the practice range, which has no run or coins) ----------
 
   /** An enemy died: Coin Siphon and Life Leech (an extra chance of a heart) for whoever killed it. */
-  onKill(run, e) {
+  onKill(run, e, w = run.world) {
     const k = e.lastHitBy;
-    const w = run.world;
     if (!k || !w.players.includes(k) || e.exploded) return;
     if (this.has(k, 'lastHurrah') && Math.random() < UPGRADE_BY_ID.lastHurrah.chance) this.lastHurrah(w, k, e.x, e.y);
-    if (this.has(k, 'coinSiphon') && !e.owner && Math.random() < 0.3) {
+    if (run && this.has(k, 'coinSiphon') && !e.owner && Math.random() < 0.3) {
       const n = randInt(3, 5);
       run.spawnCoins(e.x, e.y - 4, n);
       this.state(k).flash.coinSiphon = w.time;

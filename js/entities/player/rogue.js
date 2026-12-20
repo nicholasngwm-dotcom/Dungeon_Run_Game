@@ -44,6 +44,9 @@ function crossCut(world, x, y, angle) {
   });
 }
 
+// Throwing, in seconds at the normal attack speed: the hand is out by `out`, down at his belt by `belt`, up with a dagger by `drawn`
+const THROW = { out: 0.07, belt: 0.21, drawn: 0.3, ear: [1, -31], hip: [-1, -13] };
+
 class Rogue extends Player {
   constructor(x, y) {
     super('rogue', x, y);
@@ -55,7 +58,9 @@ class Rogue extends Player {
     };
     this.icons = { primary: 'DAGGERS', secondary: 'STRIKE', e: 'PARRY', f: 'STORM', q: 'CLONE' };
     this.dash = null;
-    this.throwAnim = 0;
+    // looks only: seconds since the last throw (at the attack's own pace), and how far the next dagger is drawn back to throw (0-1)
+    this.sinceThrow = Infinity;
+    this.cocked = 0;
     this.parryTime = 0;
     this.haste = 0;
     this.stormReady = false;
@@ -184,7 +189,7 @@ class Rogue extends Player {
     this.cooldowns.primary = c.cooldown;
     // Throwing Stamina: the dagger fan costs no energy
     if (!Upgrades.has(this, 'throwingStamina') && !this.spend(c.cost, world)) return;
-    this.throwAnim = 0.1;
+    this.sinceThrow = 0;
     const spread = c.spreadDegrees * DEG;
     for (let i = 0; i < c.count; i++) {
       this.throwDagger(world, this.aim + (i / (c.count - 1) - 0.5) * spread, c.damage);
@@ -198,7 +203,6 @@ class Rogue extends Player {
     s.next -= dt;
     while (s.next <= 0) {
       s.next += c.interval;
-      this.throwAnim = 0.06;
       for (let i = 0; i < 2; i++) {
         this.throwDagger(world, this.aim + rand(-0.5, 0.5) * c.spreadDegrees * DEG, c.damage, {
           trail: ['#f0c040'], glow: ROGUE_FX.amber, aura: daggerStreak(['#a07a24', '#f0c040', '#fff2a0'], 22),
@@ -422,7 +426,9 @@ class Rogue extends Player {
     this.world = world; // for drawing marks
     this.updateStreak(dt, world);
     this.updateMarks(world);
-    this.throwAnim -= dt;
+    this.sinceThrow += dt * this.primaryRate;
+    const ready = Input.mouse.left && this.sinceThrow > THROW.drawn && !this.stormReady;
+    this.cocked = clamp(this.cocked + (ready ? dt / 0.08 : -dt / 0.15), 0, 1);
     this.parryTime -= dt;
     this.haste -= dt;
     this.vanish -= dt;
@@ -481,11 +487,53 @@ class Rogue extends Player {
     return null;
   }
 
-  get weaponReach() { return this.throwAnim > 0 ? 16 : 10; }
+  /** (For drawing him without live arms: armPose moves the dagger otherwise.) */
+  heldAngle() { return this.hold.rest; }
 
-  weaponAngle() {
-    if (this.parryTime > 0) return -Math.PI / 2;
-    return this.aim;
+  get armsLive() { return !this.storm && super.armsLive; }
+  get twoHanded() { return this.parryTime > 0; }
+  get weaponSpot() { return this.storm ? null : super.weaponSpot; }
+
+  /**
+   * Throws from behind his ear with a flick of the wrist, then takes the next dagger off his belt. Parrying, he crosses two in
+   * front of him; striking, he goes in point first; with nothing to do he tosses one and catches it.
+   */
+  armPose() {
+    const { rest: restAngle, arm } = this.hold;
+    const rest = this.restHand;
+    const [sx, sy] = arm.shoulder;
+    const out = (a, r) => [sx + Math.cos(a) * r, sy + Math.sin(a) * r];
+    if (this.dash) {
+      const a = Math.atan2(Math.sin(this.dash.angle), Math.cos(this.dash.angle) * this.facing);
+      return { hand: out(a, 14), angle: a };
+    }
+    if (this.parryTime > 0) {
+      const k = easeInOut((this.cfg.parry.window - this.parryTime) / 0.07);
+      return { hand: lerpPoint(rest, [13, -20], k), angle: lerp(restAngle, -2.1, k), off: lerpPoint([-2, -14], [8, -19], k), offAngle: lerp(0, -1, k) };
+    }
+    const habit = this.habit;
+    if (habit !== null) {
+      const up = easeInOut(Math.min(habit, 1 - habit) / 0.12);
+      const hand = lerpPoint(rest, [12, -18], up);
+      const toss = (clamp((habit - 0.14) / 0.72, 0, 1) * 2) % 1;   // up and over, twice
+      const air = 4 * toss * (1 - toss);
+      return { hand: [hand[0], hand[1] + (air > 0.2 ? 1 : -1) * up], angle: restAngle + toss * TAU * 2, at: [hand[0], hand[1] - air * 17] };
+    }
+    const t = this.sinceThrow;
+    const { ear, hip } = THROW;
+    const aim = clamp(this.localAim, -1.35, 1.35);
+    if (t < THROW.out) return { hand: lerpPoint(ear, out(aim, 14), 1 - (1 - t / THROW.out) ** 2), angle: aim, bare: true, side: -1 };
+    if (t < THROW.belt) {
+      const k = easeInOut((t - THROW.out * 1.6) / (THROW.belt - THROW.out * 1.6));
+      return { hand: lerpPoint(out(aim + 0.25, 13), hip, k), angle: 0, bare: true };
+    }
+    const k = easeInOut((t - THROW.belt) / (THROW.drawn - THROW.belt));
+    const cock = easeInOut(this.cocked);
+    return {
+      hand: lerpPoint(lerpPoint(hip, rest, k), ear, cock),
+      angle: lerp(lerp(1.2, restAngle, k), -2.5, cock),
+      side: cock > 0.5 ? -1 : 1,
+    };
   }
 }
 

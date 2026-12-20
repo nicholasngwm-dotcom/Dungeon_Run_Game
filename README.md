@@ -25,7 +25,7 @@ VS Code Live Server.
 | `index.html?run=graveyard&class=mage` | Start a Graveyard set-dungeon run (`run=random` for random mode, `&stage=2` or `3` to skip ahead) |
 | `index.html?run=endless&class=mage&level=2-3` | Start an endless run (`&level` is optional and starts deeper) |
 
-Class ids in the URL are `warrior` (Knight), `ranger` (Archer), `mage`, `rogue`, `priestess`, `bard`, `rocketeer` and `baker`.
+Class ids in the URL are `warrior` (Knight), `ranger` (Archer), `mage`, `rogue`, `priestess`, `bard`, `rocketeer`, `baker`, `cardmaster` and `paladin`.
 
 ## Lobby
 
@@ -34,17 +34,21 @@ a station and press E:
 
 - **Hero statues** (left): pick your hero. Subclass slots are shown but not in yet.
 - **Workshop** (right): under construction.
-- **Pet room** (the old armory, top left): buy a cat, dog, bird or pig with gems (saved on your
+- **Hazel's pet shop** (top left): every pet has its own pen (cat parlour, dog run, aviary, pigsty, fish pond,
+  butterfly garden) with its price on the board. Buy one with gems at its pen or the counter (saved on your
   profile) and pick one to come along. Pets follow you and fight near you: the cat's scratches
   make enemies bleed every 3s, the dog barks every 5s to knock enemies back, the flying fish spits exploding water balls from long range, the enchanted butterfly casts slow magic waves and (always, even out of a fight) makes enemies drop more hearts, plus mana for a Mage or light orbs for a Priestess, the bird pecks fast and
   can't be hit by melee, the pig bites slowly and leaves slowing, hurting mud. Pets never die:
   at 0 HP they run back to you and rest until healed (12s), and enemy bodies can't hurt them.
   Total Loyalty and Stronger Buddies work on pets.
-- **Practice range** (bottom right): opens the practice range with your hero.
+- **Practice range** (bottom right): opens the practice range with your hero: a training yard (sparring ring with dummies,
+  archery targets, a scorched corner for spells) with a blacksmith's forge and a library holding both tables below, looked after by Bram and Mira.
 - **Map legend** board (bottom left): what each minimap colour means and what each room is for.
 - **Bestiary** lectern (bottom left): a book of every enemy in a theme, two per spread. Flip pages with the arrows (or A / D) and filter by stage and role.
-- **Potion guide** alchemy table (beside the bestiary): every potion, what it does and its stage 1 price.
-- **Enchantment tome** on its enchanting table (library, by the west shelves): every shop upgrade, general and
+- **Alchemy table** (beside the bestiary): every potion, what it does and its stage 1 price. Drink any on the spot or put
+  it in your bag, for free.
+- **Enchanting table** (library, by the west shelves): bind any upgrade your hero can use for free, and take it off
+  again. Nothing taken at either table carries over into a game. The tome on it lists every shop upgrade, general and
   each hero's own, with its icon, what it does and its cooldown; filter by general or by hero.
 - **Gate** (top, at the end of the carpet): choose a game mode and start a run.
 
@@ -125,7 +129,7 @@ Tobin's trade-in stall at the back of the shop buys them back for a little: 10 c
 
 **Upgrades**: 35 shared ones (Vital Heart, Tesla Armour, Silver Shield, Backpack, Nuclear Reactor, Last Hurrah...;
 every hero can be offered any of them, even the few that only help heroes with mana, rockets,
-energy, followers or pets, or a melee basic attack) and 16 hero upgrades, framed in gold with the
+energy, followers or pets, or a melee basic attack) and 18 hero upgrades, framed in gold with the
 hero's name, that only ever show up for that hero (plus 3 dark ones only the dark trader deals in). Hold Tab (the scoreboard) to see every
 player's upgrades: hover one to read it; cooldowns, stacks and "active right now" glows show on
 the icons, and they flash when they go off. Potion prices rise with the stage. In defend rooms,
@@ -135,11 +139,12 @@ enemies chase you once they spot you and go back for the lantern if you outrun t
 - **Blacksmith** (Borin): forges an enhancement for your weapon (35 coins) for the rest of the run, in
   a random rarity: rare (blue), epic (purple), legendary (gold) or mythical (shining red: legendary's boost
   plus a perk). After the reveal, TAKE IT (it goes in the slot over your attack button; an old one drops by
-  the anvil) or DENY (it's destroyed). Drag it out of the slot to drop it; at most 3 lie on the floor (the oldest goes). Knight and Rogue: Sharpening Stone
+  the anvil) or DENY (it's destroyed). Drag it out of the slot to drop it; at most 3 lie on the floor (the oldest goes). Knight, Rogue and Paladin: Sharpening Stone
   (+2-4 damage per basic hit; mythical makes them bleed). Archer and Rocketeer: Quiver (+5-15% attack
   speed; mythical fires 2 weaker shots at a diagonal). Mage: Gemstone (missiles cost 1-3 less mana;
   every 5th mythical one bursts). Priestess and Bard: Holy Tome (every 7th / 6th / 5th attack stuns;
   mythical slows after the stun). Baker: Whisks (every 3rd attack throws one for 20-40; mythical ices them).
+  Card Master: Magic Gloves (the middle card deals +5-15% damage and bursts 50-150% wider; mythical enhances all 3 cards).
 - **Dark trader**: 20 of your MAX health (gone for the run; never below 50) for a random gift: potions or an upgrade, sometimes one only he
   has: Dark Minions (every 5th attack raises a shadow with a dagger, up to 3), Darklash (getting hit sends
   out a wave of darkness, 10s cooldown) or Soulreap (hits drop soul fragments: 10 HP each, or 10 soul health
@@ -170,6 +175,10 @@ Walk onto the practice range pad in the lobby and press E. A training dummy show
 any graveyard or castle enemy, open a portal to any boss's room (Clay Golem, Guardian, Phantom King,
 Deathbringer, Prince, Princess, Queen, King), clear the arena, fill your ultimate, and toggle
 god mode, infinite mana (also light orbs) and infinite energy. Dying respawns you.
+An **ally dummy** (green tabard, by the sparring ring) counts as a teammate: heal it, shield it, play it a tune,
+feed it pastries, give it a Royal Flush. It shows what is on it, rests at half health so there is something to heal,
+and enemies go for it; knocked down, hold E (interact) to revive it.
+**Borin's forge** (the room below the library) fits your weapon's attachment in any rarity, for free.
 "Back to lobby" on the panel (or in the pause menu) returns to the lobby.
 
 ## Multiplayer
@@ -182,8 +191,11 @@ check pops up at the side for everyone; once all are ready the host picks the
 dungeon and the whole party is teleported in. Enemies get tougher and more numerous
 with more players. Locked rooms pull the whole party inside, each hero has their own
 coins and shop upgrades, and a reward chest holds 5 coins per hero. A fallen hero
-lies where they fell: a teammate holding E (interact) by the body for 4 seconds
+pops into smoke and leaves a grave: a teammate holding E (interact) by it for 4 seconds
 revives them at 35% health, and anyone still down gets back up at the next stage.
+
+For 2 seconds after spawning (a new stage, a revive, the practice range) nothing can hurt
+a hero: they stand in a blue barrier, the same for everyone.
 
 Only the host can open the practice range: when they do, the whole party goes with them.
 Everyone can use the practice panel (switch hero, spawn enemies, open a boss portal, toggle the
@@ -214,9 +226,10 @@ screens, with more particles. It only changes how your screen looks, so teammate
 **Settings** (main menu or pause menu) is the same on every device, in four tabs, each
 setting with a short recommended value: **General** (control style Auto / Touch / Mouse + keys,
 window mode, graphics, minimap size, music and sound), **Phone** (auto fire, interface and button size,
-opacity, the button editor), **PC** (mouse sensitivity, crosshair, and key bindings for movement, E, F, Q, dodge,
+opacity, the button editor), **PC** (mouse sensitivity, crosshair, and key bindings for movement, E, F, Q, V, dodge,
 the five bag slots, interact, the music toggle and the mouse / crosshair toggle (LMB / RMB
-stay on the mouse)) and **Multiplayer** (teammate effects, screen shake). Settings are saved in the browser. While playing, the game
+stay on the mouse), for all heroes or just one: pick a hero above the list to give them their own keys)
+and **Multiplayer** (teammate effects, screen shake). Settings are saved in the browser. While playing, the game
 locks the mouse pointer so sensitivity can apply; press Esc to get the cursor
 back (this pauses), or press C to switch to the normal mouse pointer without
 pausing (C again brings the crosshair back; sensitivity only applies to the
@@ -230,7 +243,8 @@ their own track.
 
 WASD to move, mouse to aim, left click for the primary attack (hold to repeat),
 right click for the secondary ability, E and F for class abilities, Q for the
-ultimate (it charges as you deal damage), Shift to dodge, 1-5 to drink the
+ultimate (it charges as you deal damage), V for an ability an upgrade gives you (the Card
+Master's Staff Slam), Shift to dodge, 1-5 to drink the
 potion in that bag slot (potions are bought at the shop; there is no free
 potion), H to drink the strongest health potion in the bag, Esc to pause, M to
 toggle music (a toast shows ON / OFF). The bag (bottom left) can be managed
@@ -264,7 +278,9 @@ Mouse + keys). The game is landscape only; held upright it asks you to turn the 
 - Abilities that wait for a click on a PC (the Mage's lightning and drain circle, the Archer's volley, the
   Rocketeer's barrage) cast where the button was dragged when you let go. Some buttons cast on a tap with
   nothing to aim: the Priestess's healing rune, the Bard's tune, Inspire and Lullaby, the Archer's rapid fire
-  and camouflage. The Archer has separate FIRE and ICE buttons on one shared cooldown. The Priestess's and the
+  and camouflage. The Archer has separate FIRE and ICE buttons on one shared cooldown.
+  The Paladin's dome and shout are taps, and his mace winds up for as long as the aim stick is held (let go to launch it).
+  The Card Master's E and F are taps too, and his Royal Flush is dragged onto a teammate (a tap empowers himself). The Priestess's and the
   Baker's attacks are
   aimed like a thrower's: drag the aim stick (a full drag is the full range) to see where it lands (the Baker's
   shows the arc her cake flies); with Auto fire on they keep throwing while the stick is held, with it off they
@@ -308,7 +324,7 @@ js/
     projectile.js       configurable projectile (homing, bouncing, piercing)
     effects.js          particles, damage numbers, attack telegraphs
     pickup.js           heart, mana, light and buff orb drops
-    player/             Player base + Knight (warrior.js), Archer (ranger.js), Mage, Rogue, Priestess, Bard, Rocketeer, Baker
+    player/             Player base + Knight (warrior.js), Archer (ranger.js), Mage, Rogue, Priestess, Bard, Rocketeer, Baker, Card Master, Paladin
     enemies/            Enemy base + Zombie, Slime, Wraith, Skeleton, UndeadKnight,
                         Gravestone (raises zombies/skeletons), Ghost (slowing aura),
                         Mimic (tough lunging chest, drops a super regen/speed/power buff for 3 room clears),

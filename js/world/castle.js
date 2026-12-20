@@ -1,5 +1,5 @@
 // The lobby's castle keep: the party's home between runs. A great hall with the
-// dungeon gate in its north wall, and rooms off it through doorways: the armory,
+// dungeon gate in its north wall, and rooms off it through doorways: the pet shop,
 // the library, the workshop and the sleeping quarters, with the big hall of heroes
 // through the quarters to the south (every hero busy in a nook of their own, see
 // HeroNooks) and the training grounds outside in the castle yard (grass, hedges
@@ -8,30 +8,52 @@
 // dungeon stone. Same interface as Dungeon (grid, collision, background, torches),
 // plus furniture obstacles (see addObstacle) that bodies bump into.
 
+// The hall of heroes holds four nooks to a row (two either side of the runner); it grows south by a row
+// for every four heroes. cols / y0 / step: where the heroes stand in tiles (see heroSpot).
+const HERO_HALL = {
+  cols: [17.5, 24.5, 38.5, 45.5], y0: 35.6, step: 7,
+  rows: Math.ceil(Object.keys(CONFIG.classes).length / 4),
+};
+HERO_HALL.bottom = 38 + (HERO_HALL.rows - 1) * HERO_HALL.step;   // its last floor row
+
 // Room floors in tile coordinates (inclusive). floor: flag | wood | stone | dirt | grass.
 const KEEP_ROOMS = {
-  hall:     { x0: 14, y0: 5,  x1: 29, y1: 19, floor: 'flag' },
-  armory:   { x0: 2,  y0: 5,  x1: 11, y1: 12, floor: 'flag' },
-  heroes:   { x0: 4,  y0: 33, x1: 39, y1: 45, floor: 'wood' },
-  library:  { x0: 2,  y0: 16, x1: 11, y1: 28, floor: 'wood' },
-  workshop: { x0: 32, y0: 5,  x1: 41, y1: 12, floor: 'flag' },
-  quarters: { x0: 14, y0: 23, x1: 29, y1: 28, floor: 'wood' },
+  hall:     { x0: 24, y0: 5,  x1: 39, y1: 19, floor: 'flag' },
+  pets:     { x0: 2,  y0: 5,  x1: 21, y1: 12, floor: 'flag' },   // Hazel's pet shop (see PetShop)
+  heroes:   { x0: 14,  y0: 33, x1: 49, y1: HERO_HALL.bottom, floor: 'wood' },
+  library:  { x0: 12,  y0: 16, x1: 21, y1: 28, floor: 'wood' },
+  workshop: { x0: 42, y0: 5,  x1: 51, y1: 12, floor: 'flag' },
+  quarters: { x0: 24, y0: 23, x1: 39, y1: 28, floor: 'wood' },
   // outdoors: the training grounds, and a garden corner beside the workshop
-  yard:     { x0: 32, y0: 16, x1: 51, y1: 29, floor: 'grass', outdoor: true },
-  garden:   { x0: 43, y0: 5,  x1: 51, y1: 15, floor: 'grass', outdoor: true },
+  yard:     { x0: 42, y0: 16, x1: 61, y1: 29, floor: 'grass', outdoor: true },
+  garden:   { x0: 53, y0: 5,  x1: 61, y1: 15, floor: 'grass', outdoor: true },
 };
 
 // Doorways carved through the walls between rooms: [x0, y0, x1, y1] in tiles.
 const KEEP_DOORS = [
-  [12, 9, 13, 11],    // armory <-> great hall
-  [12, 17, 13, 19],   // library <-> great hall
-  [30, 9, 31, 11],    // workshop <-> great hall
-  [30, 17, 31, 19],   // great hall <-> the yard (the keep's side door)
-  [6, 13, 7, 15],     // armory <-> library
-  [36, 13, 37, 15],   // workshop <-> the yard
-  [21, 20, 22, 22],   // great hall <-> quarters
-  [21, 29, 22, 32],   // quarters <-> hall of heroes
+  [22, 9, 23, 11],    // pet shop <-> great hall
+  [22, 17, 23, 19],   // library <-> great hall
+  [40, 9, 41, 11],    // workshop <-> great hall
+  [40, 17, 41, 19],   // great hall <-> the yard (the keep's side door)
+  [16, 13, 17, 15],     // pet shop <-> library
+  [46, 13, 47, 15],   // workshop <-> the yard
+  [31, 20, 32, 22],   // great hall <-> quarters
+  [31, 29, 32, 32],   // quarters <-> hall of heroes
 ];
+
+// The keep's floor plan (the practice range has its own: see PracticeGrounds). center / start in tiles.
+const KEEP_PLAN = { cols: 64, rows: HERO_HALL.bottom + 3, rooms: KEEP_ROOMS, doors: KEEP_DOORS, center: [32, 12], start: [32, 17] };
+
+// How the training grounds have been worn (drawYardWear), in tiles: paths; bare earth [x, y, rx, ry (px), colour]; the
+// duelling ring's middle; the shooting line [x, from y, to y]; scorch marks [x, y, r (px)]; frost; and the areas
+// [x, y, w, h] stray arrows and footprints are scattered over.
+const KEEP_WEAR = {
+  paths: [[[42, 18.5], [47, 19.5], [51, 21]], [[46.5, 16], [47, 19.5]], [[51, 21], [55, 21.5], [58, 21]]],
+  earth: [[46.5, 24.8, 120, 56, '#6a563c'], [59.6, 21.5, 40, 90, '#6e5a40']],
+  ring: [46.5, 24.8], line: [55, 17.3, 26],
+  scorch: [[53.5, 26.6, 22], [55.6, 27.6, 16], [51.6, 28.4, 14]], frost: [[57.6, 27.1]],
+  arrows: [57.5, 16.6, 4, 9.5], prints: [43.6, 22.8, 6, 4],
+};
 
 const KEEP_COLORS = {
   flag: ['#7a6656', '#806a5a', '#745f50', '#86705e'],
@@ -55,22 +77,23 @@ const KEEP_COLORS = {
 };
 
 class CastleKeep extends Dungeon {
-  constructor() {
+  constructor(plan = KEEP_PLAN) {
     super({ custom: true });
     this.T = CONFIG.tileSize;
-    this.cols = 54;
-    this.rows = 48;
+    this.cols = plan.cols;
+    this.rows = plan.rows;
     this.lobby = true;
     this.pillars = [];
     this.width = this.cols * this.T;
     this.height = this.rows * this.T;
-    this.rooms = KEEP_ROOMS;
+    this.rooms = plan.rooms;
+    this.doorways = plan.doors;
     this.grid = this.buildGrid();
     this.torches = [];
     this.obstacles = [];     // furniture footprints: { x, y, w, h } in pixels
     const T = this.T;
-    this.center = { x: 22 * T, y: 12 * T };
-    this.playerStart = { x: 22 * T, y: 17 * T };
+    this.center = { x: plan.center[0] * T, y: plan.center[1] * T };
+    this.playerStart = { x: plan.start[0] * T, y: plan.start[1] * T };
     this.background = this.renderBackground();
   }
 
@@ -79,14 +102,14 @@ class CastleKeep extends Dungeon {
     const carve = (x0, y0, x1, y1) => {
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) g[y][x] = TILE.FLOOR;
     };
-    for (const r of Object.values(KEEP_ROOMS)) carve(r.x0, r.y0, r.x1, r.y1);
-    for (const d of KEEP_DOORS) carve(...d);
+    for (const r of Object.values(this.rooms)) carve(r.x0, r.y0, r.x1, r.y1);
+    for (const d of this.doorways) carve(...d);
     return g;
   }
 
   /** The room a tile belongs to (doorways count as the great hall's flagstones). */
   roomOfTile(tx, ty) {
-    for (const [id, r] of Object.entries(KEEP_ROOMS)) {
+    for (const [id, r] of Object.entries(this.rooms)) {
       if (tx >= r.x0 && tx <= r.x1 && ty >= r.y0 && ty <= r.y1) return id;
     }
     return null;
@@ -94,13 +117,13 @@ class CastleKeep extends Dungeon {
 
   get floorBounds() {
     const T = this.T;
-    return { left: 2 * T, top: 5 * T, right: 52 * T, bottom: 46 * T };
+    return { left: 2 * T, top: 5 * T, right: 62 * T, bottom: (HERO_HALL.bottom + 1) * T };
   }
 
   /** Wall tiles bordering the yard are hedges and trees rather than castle stone (the hall of heroes' walls below it are stone). */
   isOutdoorWall(tx, ty) {
     if (ty > 30) return false;
-    return tx >= 52 || (ty >= 30 && tx >= 32) || (tx >= 43 && ty <= 4);
+    return tx >= 62 || (ty >= 30 && tx >= 42) || (tx >= 53 && ty <= 4);
   }
 
   // ---------- furniture collision ----------
@@ -167,7 +190,7 @@ class CastleKeep extends Dungeon {
         const y = ty * T;
         if (floorAt(tx, ty)) {
           const room = this.roomOfTile(tx, ty);
-          const kind = room ? KEEP_ROOMS[room].floor : 'flag';
+          const kind = room ? this.rooms[room].floor : 'flag';
           if (kind === 'wood') Castle.wood(p, x, y, rng);
           else if (kind === 'dirt') Castle.dirt(p, x, y, rng);
           else if (kind === 'grass') Castle.grass(p, x, y, rng);
@@ -185,7 +208,7 @@ class CastleKeep extends Dungeon {
         if (below1 || below2) {
           // rooms with wooden floors get wood panelling along the bottom of the wall
           const room = this.roomOfTile(tx, ty + (below1 ? 1 : 2));
-          Castle.wallFace(p, x, y, below1 ? 1 : 0, rng, room && KEEP_ROOMS[room].floor === 'wood');
+          Castle.wallFace(p, x, y, below1 ? 1 : 0, rng, room && this.rooms[room].floor === 'wood');
         } else {
           Castle.wallTop(p, x, y, rng, { left: floorAt(tx - 1, ty), right: floorAt(tx + 1, ty) });
         }
@@ -210,7 +233,7 @@ class CastleKeep extends Dungeon {
   /** Wooden lintels over the doorways in the north-south walls, and thresholds on the floor. */
   drawDoorFrames(p) {
     const T = this.T;
-    for (const [x0, y0, x1, y1] of KEEP_DOORS) {
+    for (const [x0, y0, x1, y1] of this.doorways) {
       const horizontal = y1 - y0 >= 2 && x1 - x0 <= 1 && this.tileAt(x0, y0 - 1) !== TILE.FLOOR;
       if (horizontal) {
         // a doorway through a north/south wall: dark posts either side of the opening
@@ -230,16 +253,16 @@ class CastleKeep extends Dungeon {
 
   /**
    * Baked rugs: the red runner from the gate through the quarters into the hall of
-   * heroes, the long purple one in the pet room (the old armory), the library's blue carpet.
+   * heroes, the pet shop's pens (see PetShop), the library's blue carpet.
    */
   drawRugs(p) {
     const T = this.T;
     // runner down the great hall, through the quarters and into the hall of heroes
-    Castle.rug(p, 21 * T + 4, 5 * T, 2 * T - 8, 36 * T, ['#3e0f16', '#7c1f2a', '#dcb44c', '#a63036'], { runner: true });
-    Castle.rug(p, 2.6 * T, 8.9 * T, 8.8 * T, 2.6 * T, ['#1e1430', '#4a2a6a', '#d4ac4c', '#6a3a8a']);   // under the pet keeper's board, clear of the pets' spots
-    Castle.rug(p, 3.2 * T, 20.2 * T, 6.2 * T, 5.4 * T, ['#141a30', '#22305a', '#a07a24', '#2a3a6a']);
+    Castle.rug(p, 31 * T + 4, 5 * T, 2 * T - 8, (HERO_HALL.bottom - 4.5) * T, ['#3e0f16', '#7c1f2a', '#dcb44c', '#a63036'], { runner: true });
+    PetShop.paintFloor(p, T);   // the pet shop's pens and its long green runner
+    Castle.rug(p, 13.2 * T, 20.2 * T, 6.2 * T, 5.4 * T, ['#141a30', '#22305a', '#a07a24', '#2a3a6a']);
     // a rug in each hero's colours under their nook in the hall of heroes (north row: against the
-    // wall; south row: reaching down towards the south wall)
+    // wall; the rows below: reaching down past their furniture)
     for (const n of Object.values(HERO_NOOKS)) {
       const [hx, hy] = n.at;
       const north = hy < 40;
@@ -256,7 +279,7 @@ class CastleKeep extends Dungeon {
    * keep's doors, bare earth where heroes spar, a chalked duelling ring, scorch
    * marks from spells, frost patches, and stray arrows stuck in the turf.
    */
-  drawYardWear(p) {
+  drawYardWear(p, W) {
     const T = this.T;
     const rng = seededRandom(777);
     const ctx = p.ctx;
@@ -281,44 +304,42 @@ class CastleKeep extends Dungeon {
         }
       }
     };
-    path([[32, 18.5], [37, 19.5], [41, 21]]);
-    path([[36.5, 16], [37, 19.5]]);
-    path([[41, 21], [45, 21.5], [48, 21]]);
+    W.paths.forEach(path);
     // bare, trampled earth in the sparring pit and under the targets
-    patch(36.5 * T, 24.8 * T, 120, 56, '#6a563c');
-    patch(49.6 * T, 21.5 * T, 40, 90, '#6e5a40');
+    for (const [x, y, rx, ry, col] of W.earth) patch(x * T, y * T, rx, ry, col);
     // chalked duelling ring in the sparring pit
     ctx.save();
     ctx.strokeStyle = 'rgba(236, 230, 214, 0.55)';
     ctx.lineWidth = 2;
     ctx.setLineDash([6, 5]);
     ctx.beginPath();
-    ctx.ellipse(36.5 * T, 24.8 * T, 88, 40, 0, 0, TAU);
+    ctx.ellipse(W.ring[0] * T, W.ring[1] * T, 88, 40, 0, 0, TAU);
     ctx.stroke();
     ctx.restore();
     // the shooting line facing the targets
-    for (let y = 17.3 * T; y < 26 * T; y += 14) p.rect(Math.round(45 * T), Math.round(y), 3, 8, '#e8e0cc');
+    const [lineX, line0, line1] = W.line;
+    for (let y = line0 * T; y < line1 * T; y += 14) p.rect(Math.round(lineX * T), Math.round(y), 3, 8, '#e8e0cc');
     // scorch marks and frost from spell practice
-    for (const [x, y, r] of [[43.5, 26.6, 22], [45.6, 27.6, 16], [41.6, 28.4, 14]]) {
+    for (const [x, y, r] of W.scorch) {
       patch(x * T, y * T, r, r * 0.55, '#2a2220');
       patch(x * T, y * T, r * 0.55, r * 0.3, '#1a1412');
     }
-    for (const [x, y] of [[47.6, 27.1]]) {
+    for (const [x, y] of W.frost) {
       patch(x * T, y * T, 26, 13, '#9ab8d0');
       patch(x * T, y * T, 14, 7, '#cfe4f4');
     }
     // stray arrows stuck in the turf near the targets (the ones that missed)
     for (let i = 0; i < 14; i++) {
-      const x = (47.5 + rng() * 4) * T;
-      const y = (16.6 + rng() * 9.5) * T;
+      const x = (W.arrows[0] + rng() * W.arrows[2]) * T;
+      const y = (W.arrows[1] + rng() * W.arrows[3]) * T;
       p.line(Math.round(x), Math.round(y), Math.round(x - 4), Math.round(y - 9), '#8c5e36');
       p.rect(Math.round(x - 6), Math.round(y - 12), 3, 3, '#efe6d2');
       p.px(Math.round(x), Math.round(y), '#3a2a20');
     }
     // footprints scuffed across the sparring pit
     for (let i = 0; i < 26; i++) {
-      const x = (33.6 + rng() * 6) * T;
-      const y = (22.8 + rng() * 4) * T;
+      const x = (W.prints[0] + rng() * W.prints[2]) * T;
+      const y = (W.prints[1] + rng() * W.prints[3]) * T;
       p.rect(Math.round(x), Math.round(y), 3, 2, '#5a4632');
     }
   }
@@ -328,26 +349,32 @@ class CastleKeep extends Dungeon {
     const T = this.T;
     // tall arched windows in the outer north wall, moonlight falling through
     this.windows = [];
-    for (const tx of [3.5, 10, 16, 27.5, 33.5, 39.5]) {
+    for (const tx of [4, 20, 26, 37.5, 43.5, 49.5]) {
       Castle.window(p, tx * T, 3 * T + 4, true);
       this.windows.push({ x: tx * T, top: 3 * T + 4, tall: true });
     }
     // smaller windows into the quarters
-    for (const tx of [14.7, 28]) {
+    for (const tx of [24.7, 38]) {
       Castle.window(p, tx * T, 21 * T + 4, false);
       this.windows.push({ x: tx * T, top: 21 * T + 4, tall: false });
     }
     // tapestries in the great hall flanking the gate
-    for (const tx of [18.5, 25]) Castle.tapestry(p, tx * T, 3 * T + 2, tx < 22 ? ['#5a1a22', '#87262a', '#d4ac4c'] : ['#1e2c4e', '#2c4270', '#d4ac4c']);
+    for (const tx of [28.5, 35]) Castle.tapestry(p, tx * T, 3 * T + 2, tx < 32 ? ['#5a1a22', '#87262a', '#d4ac4c'] : ['#1e2c4e', '#2c4270', '#d4ac4c']);
     // the hall of heroes: each north-row hero's colours hung above their nook
     for (const n of Object.values(HERO_NOOKS)) if (n.tapestry) Castle.tapestry(p, n.at[0] * T, 31 * T + 2, n.tapestry);
-    this.drawYardWear(p);
+    this.drawYardWear(p, KEEP_WEAR);
     // wall sconces (their flames and glow are drawn live by drawTorches)
-    const sconces = [[5.1, 3], [8.4, 3], [14.8, 3], [20.6, 3], [23.4, 3], [29.2, 3], [36.5, 3], [41.4, 3],
-      [3.6, 14], [10.4, 14], [33.6, 14], [40.4, 14],
-      [19.4, 21], [23.9, 21], [27.1, 21],
-      [5.6, 31], [11.2, 31], [16.1, 31], [26.2, 31], [32.2, 31], [38.4, 31]];
-    for (const [tx, ty] of sconces) {
+    PetShop.paintWall(p, T);
+    this.addSconces(p, [[2.6, 3], [9.5, 3], [14.5, 3], [21.4, 3], [24.8, 3], [30.6, 3], [33.4, 3], [39.2, 3], [46.5, 3], [51.4, 3],
+      [13.6, 14], [20.4, 14], [43.6, 14], [50.4, 14],
+      [29.4, 21], [33.9, 21], [37.1, 21],
+      [15.6, 31], [21.2, 31], [26.1, 31], [36.2, 31], [42.2, 31], [48.4, 31]]);
+  }
+
+  /** Wall sconces at [tile x, the wall face's top row]. */
+  addSconces(p, list) {
+    const T = this.T;
+    for (const [tx, ty] of list) {
       Tiles.torchBracket(p, tx * T - 16, ty * T);
       this.torches.push({ x: tx * T, y: ty * T + 8, seed: (tx * 7.3 + ty) % 10 });
     }

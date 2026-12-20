@@ -311,7 +311,8 @@ function buildItemSprites() {
   // practice-range dummy: straw body and sack head on a post (40x56, base at 20,52)
   const straw = ['#6a4a18', '#9a7228', '#c8a040', '#e8c86a'];
   const sack = ['#5a4a32', '#8a7650', '#b09a6a', '#d0bc8a'];
-  const dummy = PixelArt.make(40, 56, (p) => {
+  // (ally: the same dummy in a green tabard with a white cross, with a friendly face)
+  const makeDummy = (ally) => PixelArt.make(40, 56, (p) => {
     p.rect(18, 30, 4, 24, L[2]);                // post
     p.rect(18, 30, 1, 24, L[3]);
     p.rect(14, 52, 12, 3, L[1]);
@@ -325,18 +326,39 @@ function buildItemSprites() {
     for (let y = 22; y < 38; y += 3) p.px(14 + (y % 5), y, straw[0]);
     p.rect(11, 26, 18, 2, L[1]);                // rope bands
     p.rect(11, 34, 18, 2, L[1]);
-    p.circle(20, 30, 4, '#c8302e');             // target
-    p.circle(20, 30, 2, '#efe6d2');
-    p.px(20, 30, '#c8302e');
+    if (ally) {
+      p.rect(13, 18, 14, 21, '#2a6a3e');        // tabard
+      p.rect(13, 18, 11, 20, '#3f9a58');
+      p.rect(13, 18, 2, 20, '#6cc47e');
+      p.rect(13, 34, 14, 2, L[1]);              // belted
+      p.rect(18, 21, 4, 12, '#f4ead7');         // cross
+      p.rect(15, 24, 10, 4, '#f4ead7');
+    } else {
+      p.circle(20, 30, 4, '#c8302e');           // target
+      p.circle(20, 30, 2, '#efe6d2');
+      p.px(20, 30, '#c8302e');
+    }
     p.round(13, 3, 14, 15, sack[1], 4);         // sack head
     p.round(14, 3, 11, 13, sack[2], 4);
     p.rect(15, 4, 4, 2, sack[3]);
     p.rect(13, 15, 14, 2, L[1]);                // tied neck
+    if (ally) {
+      p.rect(16, 8, 2, 3, OUTLINE); p.rect(22, 8, 2, 3, OUTLINE);   // button eyes and a stitched smile
+      p.px(16, 11, sack[0]); p.line(17, 12, 22, 12, OUTLINE); p.px(23, 11, OUTLINE); p.px(16, 11, OUTLINE);
+      p.rect(13, 4, 14, 2, '#3f9a58');          // headband
+      return;
+    }
     p.line(16, 8, 18, 10, OUTLINE); p.line(18, 8, 16, 10, OUTLINE); // stitched X eyes
     p.line(22, 8, 24, 10, OUTLINE); p.line(24, 8, 22, 10, OUTLINE);
     p.rect(17, 12, 6, 1, sack[0]);
   }, OUTLINE, 0.5);
+  const dummy = makeDummy(false);
   Sprites.items.dummy = { img: dummy, flash: PixelArt.silhouette(dummy) };
+  // the ally dummy is drawn as a hero, so it sits in a hero's 64x64 frame (see HERO_ANCHOR)
+  const ally = document.createElement('canvas');
+  ally.width = ally.height = 64;
+  ally.getContext('2d').drawImage(makeDummy(true), 12, -2);
+  Sprites.items.allyDummy = { img: ally, flash: PixelArt.silhouette(ally) };
 }
 
 /**

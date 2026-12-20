@@ -66,6 +66,55 @@ function drawShopkeeper(p, P) {
   p.round(41, 31 + b, 4, 4, Sk[2], 1);
 }
 
+/** Hazel the pet keeper: a straw hat, chestnut braids, a green dress, a leather apron with a paw on it, a mouse on her shoulder. */
+function drawPetKeeper(p, P) {
+  const { b, hb } = P;
+  const Hr = ['#3a1a0e', '#5e2e18', '#8a4a26', '#b06a38', '#cc8a50'];
+  const D = ['#22361a', '#345226', '#4a6e32', '#6a8e44'];
+  const L = RAMP.leather;
+  const C = ['#a89878', '#cdbd9a', '#f4ead7'];
+  const St = ['#8a6a30', '#c8a85a', '#e8cc80', '#fbeab0'];
+  const Sk = RAMP.skin;
+  const hem = P.cf;
+  // dress to the floor, cream sleeves
+  p.poly([[27, 24 + b], [39, 24 + b], [41, 34 + b], [43 + hem, 57], [22 + hem, 57], [25, 34 + b]], D[2]);
+  p.poly([[27, 24 + b], [30, 24 + b], [26 + hem, 57], [22 + hem, 57], [25, 34 + b]], D[3]);
+  p.rect(22 + hem, 56, 22, 1, D[0]);
+  p.poly([[26, 25 + b], [29, 25 + b], [28 + P.ba, 34 + b], [24 + P.ba, 34 + b]], C[1]);
+  // leather apron with a paw print
+  p.poly([[29, 26 + b], [38, 26 + b], [40 + hem, 51], [28 + hem, 51]], L[3]);
+  p.poly([[29, 26 + b], [31, 26 + b], [30 + hem, 51], [28 + hem, 51]], L[4]);
+  p.rect(27, 34 + b, 14, 2, L[1]);
+  p.round(32, 41 + b, 5, 4, C[2], 1);
+  for (const [x, y] of [[31, 39], [33, 38], [35, 38], [37, 39]]) p.px(x, y + b, C[2]);
+  p.rect(31, 23 + b, 7, 2, C[2]);
+  // face, fringe, and a braid over each shoulder tied with green ribbon
+  cuteFace(p, P, NPC_EYES.green);
+  npcHairCap(p, P, Hr);
+  cuteBangs(p, P, Hr);
+  for (const x of [27, 39]) {
+    for (let y = 20; y <= 31; y++) p.rect(x, y + (y > 25 ? hb : b), 3, 1, y % 3 ? Hr[2] : Hr[3]);
+    p.rect(x, 32 + hb, 3, 1, '#8ac86a');
+    p.rect(x + 1, 33 + hb, 2, 2, Hr[2]);
+  }
+  // wide straw hat with a daisy in its band
+  p.poly([[20, 12 + b], [25, 9 + b], [42, 9 + b], [48, 12 + b], [44, 14 + b], [24, 14 + b]], St[1]);
+  p.line(21, 12 + b, 46, 12 + b, St[2]);
+  p.round(27, 4 + b, 14, 8, St[2], 3);
+  p.rect(29, 5 + b, 6, 1, St[3]);
+  p.rect(27, 9 + b, 14, 2, D[1]);
+  p.rect(37, 8 + b, 3, 3, '#ffffff'); p.px(38, 9 + b, '#ffd34a');
+  for (let x = 24; x < 45; x += 4) p.px(x, 13 + b, St[0]);
+  // the mouse on her shoulder
+  p.round(22, 21 + b, 6, 4, '#b8b4c0', 1);
+  p.rect(22, 19 + b, 2, 2, '#e8a0a8');
+  p.px(23, 22 + b, OUTLINE);
+  p.line(27, 24 + b, 30, 27 + b, '#e8a0a8');
+  // arm forward over the counter
+  p.poly([[36, 25 + b], [40, 25 + b], [43, 31 + b], [41, 34 + b], [37, 30 + b]], C[2]);
+  p.round(41, 31 + b, 4, 4, Sk[2], 1);
+}
+
 /**
  * Elowen the librarian: dark hair up in a bun with a quill through it, round
  * glasses, a long plum dress under a cream cardigan, an open book in her hands.
@@ -722,6 +771,7 @@ function buildNpcSprites() {
   Sprites.npcs = {
     shopkeeper: buildCuteNpc(drawShopkeeper),
     chef: buildCuteNpc(drawChef),
+    petKeeper: buildCuteNpc(drawPetKeeper),
     librarian: buildCuteNpc(drawLibrarian, { read: [{ page: 0 }, { page: 1 }] }),
     enchanter: buildCuteNpc(drawEnchanter),
     // hammer raised, swinging, struck (held a beat with a little bounce)

@@ -396,6 +396,7 @@ class DungeonRun {
       const off = Game.spawnOffset(i);
       p.x = s.x + off.x;
       p.y = s.y + off.y;
+      p.spawnProtect();
     });
     w.camera.follow(s.x, s.y, 0, this.floor.width, this.floor.height, true);
     this.populate();
@@ -883,53 +884,7 @@ class DungeonRun {
     this.world.events.onPurchase?.(hero, 'upgrade', ok);
   }
 
-  /**
-   * The enchantment binding to a hero: a spinning rune circle on the floor,
-   * a pillar of light in the upgrade's colour and sparks rising around them.
-   */
-  enchantFx(hero, u) {
-    const w = this.world;
-    const rgb = hexToRgb(u.color).join(', ');
-    w.effects.add(1.6, (ctx, t) => {
-      const x = hero.x;
-      const y = hero.y;
-      const grow = Math.min(1, t * 4);
-      const fade = t < 0.75 ? 1 : (1 - t) * 4;
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = fade;
-      ctx.translate(x, y);
-      ctx.scale(1, 0.5);
-      ctx.rotate(t * 3);
-      ctx.strokeStyle = `rgba(${rgb}, 0.9)`;
-      ctx.lineWidth = 2;
-      for (const r of [44 * grow, 32 * grow]) { ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.stroke(); }
-      // runes round the ring
-      ctx.fillStyle = `rgba(${rgb}, 1)`;
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * TAU;
-        ctx.fillRect(Math.cos(a) * 38 * grow - 2, Math.sin(a) * 38 * grow - 3, 4, 6);
-      }
-      ctx.restore();
-    }, true);
-    w.effects.add(1.2, (ctx, t) => {
-      const x = hero.x;
-      const y = hero.y;
-      const wdt = 26 * (1 - t);
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      const g = ctx.createLinearGradient(0, y - 180, 0, y);
-      g.addColorStop(0, `rgba(${rgb}, 0)`);
-      g.addColorStop(1, `rgba(${rgb}, ${0.55 * (1 - t)})`);
-      ctx.fillStyle = g;
-      ctx.fillRect(x - wdt / 2, y - 180, wdt, 180);
-      ctx.fillStyle = `rgba(255, 255, 255, ${0.5 * (1 - t)})`;
-      ctx.fillRect(x - wdt / 6, y - 180, wdt / 3, 180);
-      ctx.restore();
-    });
-    w.effects.burst(hero.hx, hero.hy, { count: 40, colors: [u.color, '#ffffff', '#fff6c8'], speed: [30, 120], life: [0.6, 1.2], up: 90, size: [1, 3] });
-    w.effects.text(hero.hx, hero.hy - 50, u.name.toUpperCase(), { color: u.color, size: 10, life: 1.8, rise: 30 });
-  }
+  enchantFx(hero, u) { Upgrades.bindFx(this.world, hero, u); }
 
   /** Every potion price in this stage's shop is multiplied by this (shops cost more deeper in). */
   get priceScale() { return this.endless ? Endless.stageScale(this) : this.byStage(CONFIG.run.shop.stagePrice); }

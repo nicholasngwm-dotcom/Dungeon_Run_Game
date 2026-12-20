@@ -224,11 +224,7 @@ class Rocketeer extends Player {
 
   /** The open back end of the launcher tube, where rockets slide in (follows the drawn weapon). */
   tubeBack() {
-    const a = this.weaponAngle();
-    const reach = this.weaponReach;
-    const wx = this.pivotX + Math.cos(this.aim) * reach;
-    const wy = this.pivotY + 4 + Math.sin(this.aim) * reach * 0.7;
-    return { x: wx - Math.cos(a) * 11, y: wy - Math.sin(a) * 11, angle: a };
+    return { ...this.weaponPoint(-12, 6), angle: this.weaponAngle() };
   }
 
   /**
@@ -636,9 +632,7 @@ class Rocketeer extends Player {
     const pulse = 0.65 + Math.sin(this.animTime * 10) * 0.2;
     // the rocket's blast at his feet, and the line it fires down from the launcher
     PFX.zone(ctx, this.x, this.y, c.radius, power, ROCKET_FX.blast, { sy: 0.55, spin: this.animTime * 2, alpha: pulse });
-    const wa = this.weaponAngle();
-    const mx = this.pivotX + Math.cos(wa) * 30;
-    const my = this.pivotY + 4 + Math.sin(wa) * 22;
+    const { x: mx, y: my } = this.weaponPoint(31, 6);
     PFX.line(ctx, mx, my, this.x - Math.cos(to.angle) * 14, this.y + 8, `rgba(${ROCKET_FX.blast}, ${pulse})`, 2, [3, 2], -this.animTime * 20);
     // the flight path: a bold dashed arc (higher the longer it charges), marching toward where he'll land
     const h = lerp(c.height[0], c.height[1], power);
@@ -730,20 +724,9 @@ class Rocketeer extends Player {
     ctx.restore();
   }
 
-  get weaponReach() { return this.recoil > 0 ? 4 : 9; }
-
-  /** Charging the jump, the launcher points down at the floor behind him. */
-  weaponAngle() {
-    if (this.jumpCharge && this.world) {
-      const to = this.jumpTarget(this.world);
-      const back = angleTo(to.x, to.y, this.x, this.y);
-      return angleTo(this.pivotX, this.pivotY, this.x + Math.cos(back) * 14, this.y + 8);
-    }
-    // reloading: tipped up over his shoulder so a rocket can go in the back
-    if (this.reloadPose > 0.01) {
-      const up = this.facing > 0 ? -0.95 : Math.PI + 0.95;
-      return this.aim + angleDiff(this.aim, up) * this.reloadPose;
-    }
-    return this.aim;
+  /** Charging the jump, the launcher points down at the floor; reloading, it's tipped up so a rocket can go in the back. */
+  heldAngle() {
+    if (this.jumpCharge) return 1.2;
+    return lerp(super.heldAngle(), -0.95, this.reloadPose);
   }
 }

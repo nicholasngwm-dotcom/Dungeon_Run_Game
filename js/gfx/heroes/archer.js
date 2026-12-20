@@ -28,9 +28,11 @@ function drawArcher(p, P) {
   p.line(27, 15 + b, 22 + P.sw, 30 + hb, GR[2]);
 
   // back arm in a linen sleeve
-  const ba = P.ba;
-  p.poly([[28, 24 + b], [31, 25 + b], [30 + ba, 32 + b], [26 + ba, 33 + b]], LN[1]);
-  p.rect(26 + ba, 32 + b, 3, 2, Sk[1]);
+  if (!P.armless) {
+    const ba = P.ba;
+    p.poly([[28, 24 + b], [31, 25 + b], [30 + ba, 32 + b], [26 + ba, 33 + b]], LN[1]);
+    p.rect(26 + ba, 32 + b, 3, 2, Sk[1]);
+  }
 
   // brown hose, tall folded boots
   cuteLeg(p, 29, 29 - s, P.lb, [BR[0], BR[1], BR[2]], [L[0], L[1], L[2]], 50, L[2]);
@@ -85,12 +87,137 @@ function drawArcher(p, P) {
   p.px(29, 33 + hb, HA[2]);
   p.px(30, 34 + hb, HA[1]);
 
-  // bow arm: linen sleeve, leather bracer, bare hand
+  if (P.armless) return;   // (drawArcherShot draws both arms)
+
+  // bow arm: linen sleeve, leather bracer, bare hand; held out in front with the bow (by her side when she sits)
   p.round(36, 26 + b, 5, 5, LN[2], 1);
   p.rect(37, 27 + b, 2, 1, LN[3]);
-  p.rect(38, 30 + b, 4, 4, L[2]);
-  p.rect(38, 30 + b, 4, 1, L[4]);
-  p.rect(38, 32 + b, 4, 1, L[1]);
-  p.rect(39, 34 + b, 3, 3, Sk[2]);
-  p.px(39, 34 + b, Sk[3]);
+  if (CUTE_SITTING) {
+    p.rect(38, 30 + b, 4, 4, L[2]);
+    p.rect(38, 30 + b, 4, 1, L[4]);
+    p.rect(38, 32 + b, 4, 1, L[1]);
+    p.rect(39, 34 + b, 3, 3, Sk[2]);
+    p.px(39, 34 + b, Sk[3]);
+  } else {
+    p.rect(40, 28 + b, 4, 4, L[2]);
+    p.rect(40, 28 + b, 4, 1, L[4]);
+    p.rect(42, 28 + b, 1, 4, L[1]);
+    p.rect(44, 29 + b, 3, 3, Sk[2]);
+    p.px(44, 29 + b, Sk[3]);
+  }
+}
+
+/** Her frames, plus `armless`: the same without either arm, for while she's shooting (drawArcherShot draws them). */
+function buildArcherFrames() {
+  const frames = buildCuteHero(drawArcher);
+  frames.armless = buildCuteHero((p, P) => drawArcher(p, { ...P, armless: true }));
+  return frames;
+}
+
+// Shooting, all measured from her feet as it looks facing right
+const ARCHER_SHOT = {
+  bowShoulder: [6, -22], drawShoulder: [-3, -24],
+  restHand: [13, -20], restAngle: 0.25, restDrawHand: [-4, -17],   // where her hands are when she isn't shooting
+  quiver: [-9, -38],
+  reach: 10,      // px from her shoulder to the bow, held out
+  draw: 8,        // px the string is pulled back at full draw
+  bends: 4,       // how many steps the stave bends through
+  bows: [],       // the stave, without its string, at each of them (painted when first needed)
+};
+
+/** The longbow bent by k (0 slack, 1 full draw), without its string: { img, back, half } (the nocks: px behind the grip, and above / below it). */
+function archerBow(k) {
+  const i = Math.round(clamp(k, 0, 1) * ARCHER_SHOT.bends);
+  if (ARCHER_SHOT.bows[i]) return ARCHER_SHOT.bows[i];
+  const bend = i / ARCHER_SHOT.bends;
+  const back = 7 + Math.round(bend * 3);
+  const half = 20 - Math.round(bend * 2);
+  const L = RAMP.leather;
+  const YEW = ['#3a2412', '#6a4420', '#9a6a34', '#c8965a'];
+  const img = PixelArt.make(18, 43, (p) => {
+    for (let y = -half; y <= half; y++) {
+      const x = 12 - back + Math.round(back * Math.cos((y / half) * (Math.PI / 2)));
+      const grip = Math.abs(y) < 4;
+      const w = Math.abs(y) > half - 4 ? 2 : 3;
+      p.rect(x, 21 + y, w, 1, grip ? L[1] : YEW[2]);
+      p.px(x, 21 + y, grip ? L[3] : YEW[3]);
+      if (w === 3) p.px(x + 2, 21 + y, grip ? L[0] : YEW[1]);
+    }
+    p.rect(12, 17, 3, 1, '#c84040');
+    p.rect(12, 25, 3, 1, '#c84040');
+    for (const y of [21 - half, 20 + half]) p.rect(12 - back, y, 2, 2, '#e8dcc0');
+  }, OUTLINE, 0.5);
+  return (ARCHER_SHOT.bows[i] = { img, back, half });
+}
+
+/**
+ * Where everything is at one moment of a shot. `dir` is the way she's aiming (as it looks facing right) and `ready` how far
+ * she has raised the bow (0-1). `k` is how far she is through getting the next arrow off (0 the last one has just left,
+ * 1 she's ready to loose); `quick` skips the reach to the quiver. `pull` (0-1) is how far back the string comes.
+ */
+function archerShotPose({ dir, ready, k, pull, quick = false }) {
+  const A = ARCHER_SHOT;
+  const ease = (t) => { const c = clamp(t, 0, 1); return c * c * (3 - 2 * c); };
+  const [cos, sin] = [Math.cos(dir), Math.sin(dir)];
+  const up = ease(ready);
+  const bow = lerpPoint(A.restHand, [A.bowShoulder[0] + cos * A.reach, A.bowShoulder[1] + sin * A.reach], up);
+  const angle = lerp(A.restAngle, dir, up);
+  const behind = (d) => [bow[0] - Math.cos(angle) * d, bow[1] - Math.sin(angle) * d];
+  const slack = archerBow(0).back;
+  // let go; back to the quiver; an arrow out of it and onto the string; and drawn
+  const [gone, got, nocked] = quick ? [0.18, 0.18, 0.5] : [0.14, 0.36, 0.6];
+  let hand;
+  let arrow = null;   // { at, angle }
+  let string = null;  // where the string is held, if it is
+  let bend = 0;
+  if (k < gone) {
+    hand = behind(slack + A.draw + 3 * ease((k / gone) * 2));   // her hand flicks back off the string
+  } else if (k < got) {
+    hand = lerpPoint(behind(slack + A.draw + 3), A.quiver, ease((k - gone) / (got - gone)));
+  } else if (k < nocked) {
+    const t = ease((k - got) / (nocked - got));
+    hand = lerpPoint(quick ? behind(slack + A.draw + 3) : A.quiver, behind(slack), t);
+    arrow = { at: hand, angle: quick ? angle : lerp(2, angle, t) };   // it comes out head down, and swings up level
+  } else {
+    bend = pull;
+    hand = behind(slack + A.draw * pull);
+    arrow = { at: hand, angle };
+    string = hand;
+  }
+  return { bow, angle, hand: lerpPoint(A.restDrawHand, hand, up), arrow, string: string && lerpPoint(A.restDrawHand, string, up), bend, twang: k < gone ? 1 - k / gone : 0 };
+}
+
+/** One of her arms: a linen sleeve (and a leather bracer, on the bow arm) from the shoulder to the hand, the elbow out behind her. */
+function drawArcherArm(ctx, [sx, sy], [hx, hy], bracer) {
+  const LN = ['#7a6a4a', '#b8a67e', '#e0d2aa', '#f8f0d8'];
+  const L = RAMP.leather;
+  const Sk = RAMP.skin;
+  // the bow arm's elbow drops a little; the other one sticks out behind her as she pulls
+  const side = (bracer ? hx >= sx : hy > sy) ? 1 : -1;
+  heroArm(ctx, [sx, sy], [hx, hy], {
+    upper: [LN[1], LN[2]], fore: bracer ? [L[2], L[4]] : [LN[1], LN[3]], hand: [Sk[2], Sk[3]], bone: bracer ? 5.5 : 8, side,
+  });
+}
+
+/** Her arms, the bow, its string and the arrow in `pose` (archerShotPose), over an `armless` frame. ctx: at her feet, facing right. */
+function drawArcherShot(ctx, pose, bob = 0, arrowImg = Sprites.projectiles.arrow) {
+  const A = ARCHER_SHOT;
+  const down = ([x, y]) => [x, y + bob];
+  const bow = down(pose.bow);
+  const hand = down(pose.hand);
+  const { img, back, half } = archerBow(pose.bend);
+  const [cos, sin] = [Math.cos(pose.angle), Math.sin(pose.angle)];
+  const on = (along, off) => [bow[0] + cos * along - sin * off, bow[1] + sin * along + cos * off];
+  const arrow = () => {
+    if (!pose.arrow) return;
+    const [x, y] = down(pose.arrow.at);
+    drawRotated(ctx, arrowImg, x, y, 1, arrowImg.height / 2, pose.arrow.angle);
+  };
+  drawRotated(ctx, img, bow[0], bow[1], 12, 21, pose.angle);
+  // the string: to her fingers, or humming where it has sprung back to
+  const mid = pose.string ? down(pose.string) : on(-back + Math.sin(pose.twang * 22) * 2.5 * pose.twang, 0);
+  for (const end of [on(-back, -half), on(-back, half)]) PFX.line(ctx, end[0], end[1], mid[0], mid[1], '#efe6d2', 1);
+  drawArcherArm(ctx, down(A.bowShoulder), bow, true);
+  arrow();   // (resting on her bow hand)
+  drawArcherArm(ctx, down(A.drawShoulder), hand, false);
 }

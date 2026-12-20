@@ -5,6 +5,8 @@ const DEG = Math.PI / 180;
 
 const clamp = (v, min, max) => (v < min ? min : v > max ? max : v);
 const lerp = (a, b, t) => a + (b - a) * t;
+/** The point k of the way from [x, y] a to b. */
+const lerpPoint = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k)];
 const rand = (min, max) => min + Math.random() * (max - min);
 const randInt = (min, max) => Math.floor(rand(min, max + 1));
 const choose = (arr) => arr[Math.floor(Math.random() * arr.length)];

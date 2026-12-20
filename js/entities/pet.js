@@ -1,5 +1,5 @@
 // Pets: a hero's animal companion (CONFIG.pets: cat, dog, bird, fish, butterfly, pig), bought with gems
-// in the keep's pet room and brought along on every run. A pet trots after its hero and fights whatever
+// in the keep's pet shop and brought along on every run. A pet trots after its hero and fights whatever
 // comes near them: the cat's scratches make enemies bleed, the dog's bark knocks them back, the bird
 // pecks fast and can't be reached by melee, the flying fish spits bursting water balls from afar, the
 // enchanted butterfly casts slow magic waves, and the pig's bites leave slowing, hurting mud.
@@ -335,7 +335,7 @@ class Pet extends Entity {
   hurt(amount, world, fromX, fromY, opts = {}) {
     if (!this.fighting || this.invulnerable > 0 || opts.contact) return false;
     if (this.cfg.flying && !opts.projectile) return false;
-    const dmg = Math.max(1, Math.round(amount));
+    const dmg = Math.max(1, Math.round(amount * fortifyScale(world, this.x, this.y)));
     this.hp -= dmg;
     this.sinceHit = 0;
     this.invulnerable = CONFIG.petRules.hurtGrace;

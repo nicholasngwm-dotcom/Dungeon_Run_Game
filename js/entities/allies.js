@@ -239,6 +239,7 @@ class Ally extends Entity {
   /** Enemy hits wear them down; at 0 they fall for good. Returns true if the hit connected. */
   hurt(amount, world, fromX, fromY, opts = {}) {
     if (this.dead || this.invulnerable > 0) return false;
+    amount *= fortifyScale(world, this.x, this.y);
     let dmg = Math.max(1, Math.round(amount * this.guardScale(fromX, fromY, opts)));
     if (dmg < amount * 0.5) this.blockFx(world);
     this.hp -= dmg;

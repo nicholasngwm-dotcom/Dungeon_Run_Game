@@ -24,7 +24,7 @@ const FORGE_ORDER = ['rare', 'epic', 'legendary', 'mythical'];
 // value: the boost at each rarity (rare, epic, legendary, mythical); stat(v) says what it does
 const FORGE_ITEMS = {
   stone: {
-    name: 'Sharpening Stone', heroes: ['warrior', 'rogue'], values: [2, 3, 4, 4],
+    name: 'Sharpening Stone', heroes: ['warrior', 'rogue', 'paladin'], values: [2, 3, 4, 4],
     blurb: 'Hones your blade: every basic attack hit deals extra damage.',
     stat: (v) => `+${v} damage on every basic attack hit.`,
     perk: 'So sharp it cuts deep: basic attacks make enemies bleed.',
@@ -58,6 +58,14 @@ const FORGE_ITEMS = {
     perk: 'Iced whisks: enemies they hit are slowed for 3 seconds.',
     every: 3, speed: 470, slow: { amount: 0.45, time: 3 },
   },
+  gloves: {
+    // damage: added to the card's hit and its burst; radius: added to the burst's radius (both as a share of it)
+    name: 'Magic Gloves', heroes: ['cardmaster'],
+    values: [{ damage: 0.05, radius: 0.5 }, { damage: 0.1, radius: 1 }, { damage: 0.15, radius: 1.5 }, { damage: 0.15, radius: 1.5 }],
+    blurb: 'Enchanted silk: the middle card you throw hits harder and bursts wider.',
+    stat: (v) => `The middle card deals +${Math.round(v.damage * 100)}% damage and its burst is +${Math.round(v.radius * 100)}% wider.`,
+    perk: 'The other 2 cards are enhanced just as much.',
+  },
 };
 
 const Forge = {
@@ -69,6 +77,9 @@ const Forge = {
 
   /** Its full name: "Epic Quiver". */
   title(f) { return `${FORGE_RARITIES[f.rarity].name} ${FORGE_ITEMS[f.item].name}`; },
+
+  /** Attachments are in play here: dungeon runs, and the practice range (Borin's forge there). */
+  usedIn(world) { return !!(world?.run || world?.practice); },
 
   isMythical(p) { return p.forged?.rarity === 'mythical'; },
 
@@ -96,6 +107,12 @@ const Forge = {
 
   /** Mana the Gemstone takes off each magic missile. */
   manaCut(p) { return p.forged?.item === 'gemstone' ? this.value(p.forged) : 0; },
+
+  /** The Magic Gloves' boost for card `i` of the `count` a Card Master throws: { damage, radius }, or null for a plain card. */
+  cardBoost(p, i, count) {
+    if (p.forged?.item !== 'gloves') return null;
+    return i === (count - 1) / 2 || this.isMythical(p) ? this.value(p.forged) : null;
+  },
 
   // ---------- the blacksmith's commands (every machine applies them on the same tick) ----------
 
@@ -517,6 +534,27 @@ function buildForgeSprites() {
       p.rect(4, 5, 1, 12, G[1]);
     }),
     whisk: icon((p) => whisk(p, 0, 2, 1.15)),
+    gloves: icon((p) => {
+      // a gambler's black leather glove with a gold-trimmed crimson cuff, an ace of hearts held up in its fingers
+      p.poly([[8, 1], [16, 2], [15, 12], [7, 11]], '#fffaf0');
+      p.poly([[15, 2], [16, 2], [15, 12], [14, 12]], '#c8bca8');
+      p.rect(9, 4, 2, 2, '#c01c2c');
+      p.rect(12, 4, 2, 2, '#c01c2c');
+      p.rect(9, 5, 5, 2, '#c01c2c');
+      p.rect(10, 7, 3, 1, '#c01c2c');
+      p.rect(11, 8, 1, 1, '#c01c2c');
+      p.rect(3, 7, 2, 6, '#5c505c');
+      for (const [x, y] of [[6, 8], [9, 9], [12, 9]]) {
+        p.rect(x, y, 2, 5, '#6a5c66');
+        p.rect(x + 2, y + 1, 1, 4, '#17141a');
+      }
+      p.round(4, 11, 11, 5, '#3d3540', 1);
+      p.rect(5, 15, 9, 1, '#17141a');
+      p.rect(4, 16, 11, 3, '#a01c2a');
+      p.rect(4, 16, 11, 1, G[4]);
+      p.rect(17, 5, 1, 3, '#ffe680');
+      p.rect(16, 6, 3, 1, '#ffe680');
+    }),
   };
   Sprites.projectiles.whisk = PixelArt.make(20, 14, (p) => whisk(p, 0, 0, 1), OUTLINE);
 }

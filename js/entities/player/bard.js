@@ -467,14 +467,11 @@ class Bard extends Player {
     ctx.fillRect(Math.round(this.x - 15), Math.round(this.y - 57), Math.round(30 * k), 3);
   }
 
-  get weaponReach() { return this.strumAnim > 0 ? 6 : 9; }
-
   /** The lute is held across the body, neck tilted up toward the side she faces (and shaking as she strums). */
-  weaponAngle() {
+  heldAngle() {
     const strum = this.strumAnim > 0 ? Math.sin(this.strumAnim * 60) * 0.12 : 0;
     const sway = this.lullaby ? Math.sin(this.animTime * 4) * 0.08 : 0;
-    const base = Math.cos(this.aim) >= 0 ? -0.6 : Math.PI + 0.6;
-    return base + strum + sway;
+    return this.hold.rest + strum + sway;
   }
 }
 

@@ -42,6 +42,8 @@ class Ranger extends Player {
     this.rapidArrows = 0;
     this.camo = 0;
     this.recoil = 0;
+    // shooting, looks only: how far the bow is raised and the string pulled (0-1), seconds since the last shot and until the next could follow
+    this.bow = { ready: 0, pull: 0, k: 1, since: Infinity, gap: 1, high: false };
   }
 
   get invisible() { return this.camo > 0; }
@@ -73,6 +75,63 @@ class Ranger extends Player {
     world.effects.text(this.hx, this.hy - 30, 'REVEALED', { color: '#d8c8a0', size: 7 });
   }
 
+  // ---------- the bow (looks only: arrows leave the moment she attacks) ----------
+
+  /**
+   * An arrow leaves the string; the next can follow in `gap` s. high: shot up into the sky (the volley).
+   * Returns the new projectile's `offset`: it starts out at the bow, then joins its real path.
+   */
+  loose(gap, high = false) {
+    Object.assign(this.bow, { ready: 1, pull: 1, k: 0, since: 0, gap, high });
+    const { bow } = this.shotPose();
+    return { x: this.facing * bow[0] - Math.cos(this.aim) * 14, y: bow[1] + this.bob + this.y - this.pivotY - Math.sin(this.aim) * 14 };
+  }
+
+  /** Nocking and drawing the next arrow while the last one's cooldown runs; at full draw while she's choosing a shot. */
+  updateBow(dt) {
+    const b = this.bow;
+    const picking = this.choosingArrow || this.targeting;
+    b.since += dt;
+    const cooling = this.cooldowns.primary > 0 && b.since < 5;
+    b.k = cooling ? clamp(1 - this.cooldowns.primary / b.gap, 0, 1) : 1;
+    if (!cooling || picking) b.high = this.targeting;
+    // the bow stays up for a moment after she could shoot again, then she lowers it
+    if (cooling) b.idle = 0;
+    else b.idle = (b.idle || 0) + dt;
+    const up = cooling || picking || (b.since < Infinity && b.idle < 0.6);
+    b.ready = clamp(b.ready + (up ? dt / 0.12 : -dt / 0.25), 0, 1);
+    const full = picking || Input.mouse.left ? 1 : 0.25;
+    const nocked = b.gap > 0.4 ? 0.6 : 0.5;
+    const want = cooling ? full * clamp((b.k - nocked) / (0.97 - nocked), 0, 1) : full;
+    b.pull += clamp(want - b.pull, -dt * 10, cooling ? 1 : dt * 5);
+    if (b.k < nocked) b.pull = 0;
+  }
+
+  shotPose() {
+    const b = this.bow;
+    const dir = b.high ? -1.05 : clamp(this.localAim, -1.35, 1.35);
+    return archerShotPose({ dir, ready: b.ready, k: b.k, pull: b.pull, quick: b.gap <= 0.4 });
+  }
+
+  currentFrame() {
+    if (this.bow.ready <= 0) return super.currentFrame();
+    return this.bodyFrame(this.frames.armless);
+  }
+
+  get weaponSpot() { return this.bow.ready > 0 ? null : super.weaponSpot; }
+
+  drawWeapon(ctx) {
+    const b = this.bow;
+    if (b.ready <= 0) return super.drawWeapon(ctx);
+    let arrow = Sprites.projectiles.arrow;
+    if (this.choosingArrow) arrow = Math.floor(this.animTime * 3) % 2 ? Sprites.projectiles.iceArrow : Sprites.projectiles.fireArrow;   // either, until she picks
+    ctx.save();
+    ctx.translate(Math.round(this.x), Math.round(this.y));
+    if (this.facing < 0) ctx.scale(-1, 1);
+    drawArcherShot(ctx, this.shotPose(), this.bob, arrow);
+    ctx.restore();
+  }
+
   // ---------- LMB: arrow (empowered while rapid fire is active) ----------
 
   primary(world) {
@@ -85,6 +144,7 @@ class Ranger extends Player {
     this.maxCooldowns.primary = cooldown;
     this.recoil = 0.12;
     if (rapid) this.rapidArrows--;
+    const offset = this.loose(cooldown);
     world.playerProjectiles.push(new Projectile({
       x: this.pivotX + Math.cos(this.aim) * 14,
       y: this.pivotY + Math.sin(this.aim) * 14,
@@ -94,7 +154,7 @@ class Ranger extends Player {
       damage: c.damage * (rapid ? 1 + r.damageBonus : 1),
       pierce: rapid ? Math.ceil(c.pierce * (1 + r.pierceBonus)) : c.pierce,
       life: 1.5, knockback: 140,
-      arrow: true,
+      arrow: true, offset,
       sprite: Sprites.projectiles.arrow,
       glow: rapid ? ARCHER_FX.rapidGlow : null,
       trail: rapid ? ['#a8cc6a', '#e0d2aa'] : ['#e0d2aa'],
@@ -154,12 +214,13 @@ class Ranger extends Player {
     this.cooldowns.f = this.cfg.elemental.cooldown;
     this.cooldowns.primary = 0.25; // so the choosing click doesn't also loose a normal arrow
     this.recoil = 0.15;
+    const offset = this.loose(0.25);
     world.playerProjectiles.push(new Projectile({
       x: this.pivotX + Math.cos(this.aim) * 14,
       y: this.pivotY + Math.sin(this.aim) * 14,
       vx: Math.cos(this.aim) * c.speed,
       vy: Math.sin(this.aim) * c.speed,
-      radius: 6, damage: c.damage, life: 1.4, knockback: 160, arrow: true,
+      radius: 6, damage: c.damage, life: 1.4, knockback: 160, arrow: true, offset,
       ...opts,
     }));
     Sound.play('bowShotHeavy');
@@ -331,6 +392,7 @@ class Ranger extends Player {
     this.targeting = false;
     this.ult = 0;
     this.cooldowns.primary = 0.25; // so the aiming click doesn't also loose an arrow
+    this.loose(0.25, true);
     const impacts = [];
     for (let i = 0; i < c.arrows; i++) {
       const a = rand(0, TAU);
@@ -350,6 +412,7 @@ class Ranger extends Player {
   updateAbility(dt, world) {
     this.world = world; // for the camo detection preview while drawing
     this.recoil -= dt;
+    this.updateBow(dt);
     this.camo -= dt;
     if (this.camo > 0) { this.slowTime = 0; this.chillTime = 0; }
     this.updateClouds(dt, world);
@@ -505,6 +568,4 @@ class Ranger extends Player {
     if (slot === 'q') return { circle: { x: this.targetPos.x, y: this.targetPos.y, r: this.cfg.ult.radius }, rgb: '170, 224, 110' };
     return null;
   }
-
-  get weaponReach() { return this.recoil > 0 ? 6 : 10; }
 }

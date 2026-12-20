@@ -12,6 +12,7 @@ const KEY_ACTIONS = [
   ['e', 'Ability E'],
   ['f', 'Ability F'],
   ['ult', 'Ultimate'],
+  ['v', 'Extra ability (from an upgrade)'],
   ['dodge', 'Dodge'],
   ['item1', 'Inventory slot 1'],
   ['item2', 'Inventory slot 2'],
@@ -87,13 +88,15 @@ const Settings = {
     touchLayout: {},     // touch: buttons moved / resized in the layout editor: { id: { x, y, s } } (offsets from the default spot, scale)
     keys: {
       up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD',
-      e: 'KeyE', f: 'KeyF', ult: 'KeyQ', dodge: 'ShiftLeft',
+      e: 'KeyE', f: 'KeyF', ult: 'KeyQ', v: 'KeyV', dodge: 'ShiftLeft',
       interact: 'KeyE', music: 'KeyM', cursor: 'KeyC', scoreboard: 'Tab',
       item1: 'Digit1', item2: 'Digit2', item3: 'Digit3', item4: 'Digit4', item5: 'Digit5', item6: 'Digit6', item7: 'Digit7',
       quickHeal: 'KeyH', mount: 'KeyR',
     },
+    heroKeys: {},        // keys changed for one hero only: { classId: { action: code } }; the rest follow `keys`
   },
   data: null,
+  heroNow: () => null,   // the hero on this screen (its classId), or null in the menus; set by App
   storageKey: 'dungeonRun.settings',
 
   load() {
@@ -102,6 +105,12 @@ const Settings = {
     this.data = { ...this.defaults, ...saved, keys: { ...this.defaults.keys, ...(saved.keys || {}) } };
     // drop saved bindings for actions that no longer exist (the old free potion)
     for (const k of Object.keys(this.data.keys)) if (!(k in this.defaults.keys)) delete this.data.keys[k];
+    // each hero's own keys, without any hero or action that no longer exists
+    this.data.heroKeys = {};
+    for (const [hero, own] of Object.entries(saved.heroKeys || {})) {
+      const kept = Object.entries(own || {}).filter(([k, code]) => k in this.defaults.keys && typeof code === 'string');
+      if (CONFIG.classes[hero] && kept.length) this.data.heroKeys[hero] = Object.fromEntries(kept);
+    }
     // a save from when the window was the default: fullscreen now is
     if (!saved.displayV) this.data.display = 'fullscreen';
     // a save still on the old, twitchier 1.0x default sensitivity: the new default
@@ -133,7 +142,20 @@ const Settings = {
   /** True if the live settings differ from a snapshot. */
   differsFrom(snapshot) { return JSON.stringify(this.data) !== JSON.stringify(snapshot); },
 
-  get keys() { return this.data.keys; },
+  /** Every action's key for `hero`: their own where they have one, else the one for all heroes (hero null: just those). */
+  keysFor(hero) { return { ...this.data.keys, ...(this.data.heroKeys[hero] || {}) }; },
+
+  /** The key for one action, for the hero being played (or `hero`). */
+  keyFor(action, hero = this.heroNow()) { return this.data.heroKeys[hero]?.[action] ?? this.data.keys[action]; },
+
+  /** The keys in use right now: those of the hero being played. */
+  get keys() { return this.keysFor(this.heroNow()); },
+
+  /** True if `hero` has a key of their own for this action. */
+  hasOwnKey(action, hero) { return this.data.heroKeys[hero]?.[action] !== undefined; },
+
+  /** `hero` goes back to the keys for all heroes. */
+  clearHeroKeys(hero) { delete this.data.heroKeys[hero]; },
 
   /** The chosen graphics preset's values (GRAPHICS_PRESETS). */
   get gfx() { return GRAPHICS_BY_ID[this.data.graphics] || GRAPHICS_BY_ID.quality; },
@@ -142,17 +164,39 @@ const Settings = {
    * Binds an action to a key. If another action already uses that key it gets
    * this action's old key instead (a swap), so nothing ends up unbound.
    * Interact may share a key with anything: it only fires next to a lobby station.
+   * With a `hero`, only that hero's keys change; without one, everybody's who hasn't their own.
    * Not saved until the settings screen's Save.
    */
-  bind(action, code) {
-    const keys = this.data.keys;
-    const old = keys[action];
+  bind(action, code, hero = null) {
+    const before = this.keysFor(hero);
+    const changed = { [action]: code };
     if (action !== 'interact') {
       for (const [other] of KEY_ACTIONS) {
-        if (other !== action && other !== 'interact' && keys[other] === code) keys[other] = old;
+        if (other !== action && other !== 'interact' && before[other] === code) changed[other] = before[action];
       }
     }
-    keys[action] = code;
+    if (hero) {
+      this.setHeroKeys(hero, changed);
+      return;
+    }
+    const was = { ...this.data.keys };
+    Object.assign(this.data.keys, changed);
+    // a hero whose own keys would now clash with the new ones keeps the old ones for these actions
+    for (const id of Object.keys(this.data.heroKeys)) {
+      const now = this.keysFor(id);
+      const clash = Object.keys(changed).some((a) => a !== 'interact'
+        && KEY_ACTIONS.some(([o]) => o !== a && o !== 'interact' && now[o] === now[a]));
+      const kept = Object.keys(changed).filter((a) => clash && !this.hasOwnKey(a, id));
+      this.setHeroKeys(id, Object.fromEntries(kept.map((a) => [a, was[a]])));
+    }
+  },
+
+  /** Gives `hero` these keys; any that match the ones for all heroes aren't their own any more. */
+  setHeroKeys(hero, keys) {
+    const own = { ...(this.data.heroKeys[hero] || {}), ...keys };
+    for (const a of Object.keys(own)) if (own[a] === this.data.keys[a]) delete own[a];
+    if (Object.keys(own).length) this.data.heroKeys[hero] = own;
+    else delete this.data.heroKeys[hero];
   },
 
   /** Short label for a key code: KeyE -> E, ShiftLeft -> SHIFT, Digit1 -> 1, ArrowUp -> UP. */
@@ -165,8 +209,8 @@ const Settings = {
       .replace('Control', 'CTRL').toUpperCase();
   },
 
-  /** Label for an action's current key. */
-  label(action) { return this.keyName(this.data.keys[action]); },
+  /** Label for an action's key, for the hero being played (or `hero`; null: the one for all heroes). */
+  label(action, hero = this.heroNow()) { return this.keyName(this.keyFor(action, hero)); },
 
   /** What to press for an action in on-screen prompts: its key, or on a phone the touch button's name. */
   prompt(action) { return (Touch.enabled && TOUCH_PROMPTS[action]) || this.label(action); },

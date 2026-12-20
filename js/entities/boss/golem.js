@@ -250,6 +250,9 @@ class Golem {
   }
 
   get isRolling() { return this.mode === 'roll' && this.roll && this.roll.state !== 'rest' && this.roll.state !== 'stun'; }
+  // its middle, for effects on the whole golem (each part has its own)
+  get hx() { return this.x; }
+  get hy() { return this.bodyCenterY; }
   get bodyCenterY() { return this.mode === 'roll' ? this.y - GOLEM_BALL.r : this.y - 50; }
 
   /** Parts the player can currently hit. */

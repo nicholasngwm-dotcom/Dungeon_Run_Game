@@ -15,6 +15,7 @@ const CONFIG = {
   // Shared player rules
   player: {
     hurtInvulnerability: 0.7, // i-frames after taking a hit
+    spawnProtection: 2,       // seconds nothing can hurt a hero for after spawning (a new stage, a revive, the practice range)
     guardTime: 0.5,           // grace period after a block/shield absorbs a hit
     critChance: 0.1,
     critMultiplier: 1.6,
@@ -51,7 +52,7 @@ const CONFIG = {
   ],
 
   // ---------------------------------------------------------
-  //  PETS (bought with gems in the keep's pet room, saved on the profile; one comes along at a time)
+  //  PETS (bought with gems in the keep's pet shop, saved on the profile; one comes along at a time)
   //  They follow their hero and fight whatever is near them. They never die: at 0 hp a pet runs back
   //  to its hero and won't fight until it has healed to full (recoverTime s). Out of a fight it heals
   //  regen of its max hp per second once it hasn't been hit for regenDelay s. Enemy bodies never hurt
@@ -113,10 +114,12 @@ const CONFIG = {
       // LMB while the shield is up: shield bash. Lunges `distance` px over `time`s, hitting enemies in front
       // of the shield (within `reach`, inside `arcDegrees`) once each: damage, knockback and a stun.
       bash:    { damage: 45, stun: 1.2, knockback: 520, cooldown: 4, distance: 70, time: 0.15, reach: 56, arcDegrees: 120 },
-      // E: spin attack, moving faster while spinning
-      spin:   { damage: 22, tick: 0.22, duration: 5.5, radius: 88, knockback: 90, moveMultiplier: 1.35, cooldown: 12 },   // cooldown starts once the spin ends (or E cancels it)
-      // F: wind up, then charge through enemies, stunning them. Holds `charges` uses; each refills over `cooldown`s
-      charge: { windup: 0.25, distance: 330, time: 0.35, width: 44, damage: 35, stun: 1.0, knockback: 260, cooldown: 10, charges: 2 },
+      // E: a wave of steel thrown off the blade: flies `range` px through every enemy in its way (radius: half its
+      // width), hitting each once and slowing them by `slow.amount` for slow.time s
+      wave:   { damage: 95, speed: 560, range: 520, radius: 44, knockback: 70, slow: { amount: 0.4, time: 3 }, cooldown: 6 },
+      // F: charge straight away, up to `distance` px at `speed`, stunning enemies in the way. Its direction is
+      // set when it starts; a wall head on or F again ends it. Holds `charges` uses; each refills over `cooldown`s
+      charge: { distance: 280, speed: 700, width: 44, damage: 35, stun: 1.0, knockback: 260, cooldown: 10, charges: 2 },
       // Q: power up, then a huge downward strike along the aim line.
       // LMB releases it early; damage scales from minPower up to full.
       ult:    { charge: 2100, powerTime: 3, moveMultiplier: 0.3, damage: 300, minPower: 0.35, length: 360, width: 84 },
@@ -292,6 +295,61 @@ const CONFIG = {
       // Q: a massive cake dropped from the sky on the cursor (up to maxRange): its shadow grows for `fall`s, then it
       // squashes everything under it (`radius`): damage and a stun. It stands for `stay`s, then melts into icing.
       ult:      { charge: 1700, maxRange: 420, fall: 1.1, radius: 140, damage: 300, stun: 2, stay: 2.5 },
+    },
+    cardmaster: {
+      // no combat passive: the passive panel shows his magic cards and the two decks he brought
+      passive: { name: 'Card Magic' },
+      name: 'Card Master',
+      hp: 225,
+      speed: 190,
+      crit: { chance: 0.05, multiplier: 1.5 },
+      // magic cards: one back every 10s. fixed: no potion restores them or speeds them up
+      resource: { name: 'CARDS', max: 4, regen: 0.1, color: '#e8dcc8', fixed: true },
+      // LMB: `count` cards in a spread. One that meets an enemy or a wall bursts: `splash` to everyone else within splashRadius
+      throw:   { damage: 16, count: 3, spreadDegrees: 9, cooldown: 0.55, speed: 560, range: 340, knockback: 60, splash: 8, splashRadius: 32 },
+      // RMB: the trick of the deck in hand, for `cost` cards
+      tricks: {
+        cost: 1, cooldown: 0.6,
+        // a staff slash; enemies below executeBelow of their hp are executed (bosses never: they take bossLowScale x the damage instead)
+        spade:   { damage: 280, range: 88, arcDegrees: 120, knockback: 220, executeBelow: 0.5, bossLowScale: 1.5 },
+        // one shot that blows up on an enemy, a wall or at the end of its range
+        club:    { damage: 120, radius: 84, speed: 480, range: 400, knockback: 420, stun: 2 },
+        // `volleys` fans of `count` cards, `interval`s apart; each hit weakens (the Bard's numbers) for `weaken`s and bleeds
+        diamond: { damage: 18, volleys: 3, count: 5, interval: 0.16, spreadDegrees: 9, speed: 600, range: 420, weaken: 4, bleedDps: 10, bleedTime: 3 },
+        // cards bursting all round him after `flight`s: cleanses and heals `heal` at once, then CONFIG.buffs.mend. Never hurts
+        heart:   { heal: 30, radius: 150, flight: 0.28 },
+      },
+      // E: flips between his two decks
+      select:  { cooldown: 0.25 },
+      // F: picks 2 of the 4 decks, after `calm`s without attacking or losing health
+      swap:    { calm: 3, cooldown: 1 },
+      // Q: the full charge and `cost` cards: CONFIG.buffs.royal on himself (LMB) or the ally nearest the cursor (RMB)
+      ult:     { charge: 1600, cost: 2, selectRadius: 80 },
+    },
+    paladin: {
+      // passive: using any ability raises a shield that blocks the next hit (one at a time)
+      passive: { name: 'Radiant Shield' },
+      name: 'Paladin',
+      hp: 350,
+      speed: 190,
+      crit: { chance: 0.08, multiplier: 1.5 },
+      // LMB (hold): the mace goes round him, hitting everything within `radius` (damage each turn). A turn takes turnTime s:
+      // the first number as he starts, quickening to the second once it's fully wound up.
+      // Letting go launches it: chargeTime s of spinning takes speed, range (px) and launch damage from their first
+      // number (a tap) to their second (the cap). It passes through `pierce` enemies
+      mace:    { damage: 36, turnTime: [0.46, 0.28], radius: 60, knockback: 110, chargeTime: 1.2, cooldown: 0.45,
+                 launch: [42, 120], speed: [460, 900], range: [120, 365], pierce: 2 },
+      // RMB: hits up to `hits` times, going from enemy to enemy (the next within `seek` px) and off up to `bounces` walls.
+      // The same enemy can be hit again after `again` s. Out of enemies, hits, bounces or time (`out` s), it curves back
+      // to his arm at returnSpeed x its speed, through walls, hitting everything on its way once more
+      shield:  { damage: 50, stun: 1, cooldown: 7, speed: 520, out: 1.5, returnSpeed: 1.25, hits: 5, bounces: 6, seek: 280, again: 0.6, knockback: 60 },
+      // E: a dome where he stands: everyone on his side inside takes `reduction` less of any damage
+      fortify: { cooldown: 14, duration: 4, radius: 125, reduction: 0.5 },
+      // F: CONFIG.buffs.shout and `overhealth` for everyone within radius; it drains `decay` a second once `hold` s are up
+      shout:   { cooldown: 14, radius: 260, overhealth: 50, hold: 3, decay: 10 },
+      // Q: the mace comes down `reach` px ahead after windup s: `direct` damage within maceRadius of it, `damage` to the rest
+      // of the fan. All of them are knocked down and suppressed for `suppress` s, bosses too (see Game.suppress)
+      ult:     { charge: 1900, windup: 0.45, recover: 0.35, reach: 52, maceRadius: 46, direct: 420, damage: 130, range: 300, arcDegrees: 85, suppress: 2.5 },
     },
   },
 
@@ -694,10 +752,11 @@ const CONFIG = {
       wardRadius: 180, wardCap: 1, knockbackResist: 1, stunResist: 1, heartChance: 0.15,
     },
     // stage 3: Ancient light: can't be hurt while its totem stands (it falls with it); charges a beam for chargeTime,
-    // then blasts it for beamTime (damage per tick), turning slowly after you; then rests
+    // then blasts it for beamTime (damage per tick), turning slowly after you; then rests. It hunts you all the while, up to
+    // standOff px, from the side away from its totem (chargeMove / beamMove: its speed while charging / blasting)
     ancientLight: {
-      hp: 300, speed: 46, radius: 14, damage: 8,
-      preferredMin: 200, preferredMax: 340, chargeTime: 3, beamTime: 3, beamWidth: 20, beamTick: 0.15, beamTurn: 0.8, rest: 1.6,
+      hp: 300, speed: 60, radius: 14, damage: 8,
+      standOff: 130, chargeRange: 420, chargeMove: 0.75, beamMove: 0.35, chargeTime: 3, beamTime: 3, beamWidth: 20, beamTick: 0.15, beamTurn: 0.8, rest: 1.6,
       companions: [['lightTotem', 1]], knockbackResist: 0.6, stunResist: 0.5,
     },
     lightTotem: {
@@ -1113,6 +1172,9 @@ const CONFIG = {
     flask: { heal: 40, cooldown: 20 },
     // damage reduction from cards (Thick Hide, Premium Milk) never goes past this, so hits always matter
     maxReduction: 0.3,
+    // Echoing Slash (the Knight's Mythical): `delay` s after his Slash Wave a second one follows,
+    // with this share of its damage and size
+    echoingSlash: { delay: 0.25, damage: 0.55, size: 0.7 },
     // Dragon's Breath (legendary): every `every` s with an enemy within range, a fan of flames (angle, radians)
     // ahead of the hero: damage to each enemy in it, and a burn (burnDps for burnTime s)
     dragonsBreath: { every: 3, range: 150, angle: 1.1, damage: 60, burnDps: 20, burnTime: 3 },
@@ -1171,6 +1233,12 @@ const CONFIG = {
     sugar:  { name: 'SUGAR', duration: 5, speed: 1.25, attackSpeed: 1.3, color: '#ff8ad0' },  // the Baker's pastries: faster feet and hands
     // the baker statue's blessing gone wrong (2%): slower feet and hands
     sickness: { name: 'SICK', duration: 5, speed: 0.8, attackSpeed: 0.85, color: '#9ac86a', icon: 'sugar' },
+    // the Card Master's Royal Flush: +damage dealt, `reduction` of each hit's damage taken off
+    royal:  { name: 'ROYAL', duration: 8, damage: 0.4, reduction: 0.6, color: '#ffd34a' },
+    // ...and the slow part of his Heart trick (perSecond hp, 50 in all)
+    mend:   { name: 'MEND', duration: 5, perSecond: 10, color: '#ff98a8' },
+    // the Paladin's War Shout (the overhealth is his config's)
+    shout:  { name: 'SHOUT', duration: 6, speed: 1.15, color: '#ffe680' },
   },
 
   // ---------------------------------------------------------
@@ -1189,7 +1257,8 @@ const CONFIG = {
   // debuffs on bosses (they ignore plain stuns): a freeze locks a boss in ice for freezeTime x the freeze's
   // length (it can't move or attack), after which it can't be frozen again for freezeImmune seconds
   // zapImmune: after a Zap (Tesla Armour) wears off, a boss can't be zapped again for this many seconds
-  bossDebuffs: { freezeTime: 1, freezeImmune: 4, zapImmune: 3 },
+  // suppressImmune: the same after the Paladin's Earthshaker
+  bossDebuffs: { freezeTime: 1, freezeImmune: 4, zapImmune: 3, suppressImmune: 3 },
   // a boss's entrance cutscene: the camera pans over (pan s), its entrance plays, then its title card (card s)
   bossIntro: { pan: 0.9, card: 2.8 },
   // chance of each boss appearing after the last wave

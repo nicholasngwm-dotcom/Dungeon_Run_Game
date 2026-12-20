@@ -61,6 +61,7 @@ class Enemy extends Entity {
     if (this.sleepMeter > 0 && this.lullabyTick !== world.time) this.sleepMeter = Math.max(0, this.sleepMeter - CONFIG.classes.bard.lullaby.meterDecay * dt);
     this.sticky = (this.sticky || 0) - dt;   // standing in the Baker's icing (see speedBoost)
     this.squash = (this.squash || 0) - dt;   // flattened under her giant cake (drawing only)
+    this.floored = (this.floored || 0) - dt; // knocked off its feet by the Paladin's Earthshaker (drawing only)
     if (this.stunTime > 0) {
       this.stunTime -= dt;
       return;
@@ -580,6 +581,19 @@ class Enemy extends Entity {
   }
 
   drawHealthBar(ctx) {
+    if (this.lying) {
+      // drawn lying down (see Game.drawEnemy): its bar and stars stay upright
+      ctx.save();
+      ctx.translate(this.x, this.y);
+      ctx.rotate(-this.lying);
+      ctx.translate(-this.x, -this.y);
+      const a = this.lying;
+      this.lying = 0;
+      this.drawHealthBar(ctx);
+      this.lying = a;
+      ctx.restore();
+      return;
+    }
     this.drawStun(ctx);
     if (this.hp >= this.maxHp) return;
     const w = Math.max(20, this.radius * 2);

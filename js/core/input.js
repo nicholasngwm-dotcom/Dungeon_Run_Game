@@ -97,7 +97,7 @@ const Input = {
 
   /** Codes that count for an action: its bound key (either side for Shift / Ctrl / Alt). */
   codesFor(action) {
-    const code = Settings.keys[action];
+    const code = Settings.keyFor(action);
     const m = /^(Shift|Control|Alt|Meta)(Left|Right)$/.exec(code || '');
     return m ? [`${m[1]}Left`, `${m[1]}Right`] : [code];
   },

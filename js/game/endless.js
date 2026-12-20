@@ -29,12 +29,12 @@ const redoDodge = (p) => { p.maxCooldowns.dodge = Upgrades.has(p, 'burstDodging'
  */
 const ENDLESS_UPGRADES = [
   // ---------- common ----------
-  { id: 'sharpenedEdge', name: 'Sharpened Edge', rarity: 'common', glyph: 'blade', desc: '+6% damage.', more: '+6% damage', apply(p) { p.upgradeDamage *= 1.06; } },
-  { id: 'quickHands', name: 'Quick Hands', rarity: 'common', glyph: 'hands', desc: '+6% attack speed.', more: '+6% attack speed', apply(p) { p.attackSpeed *= 1.06; } },
-  { id: 'ironSkin', name: 'Iron Skin', rarity: 'common', glyph: 'shield', desc: '+30 max HP.', more: '+30 max HP', apply(p) { p.maxHp += 30; p.hp += 30; } },
-  { id: 'keenEye', name: 'Keen Eye', rarity: 'common', glyph: 'eye', max: 10, desc: '+3% crit chance.', more: '+3% crit chance', apply(p) { p.bonusCrit += 0.03; } },
-  { id: 'quickFeet', name: 'Quick Feet', rarity: 'common', glyph: 'boot', max: 6, desc: '+5% move speed.', more: '+5% move speed', apply(p) { p.speed *= 1.05; } },
-  { id: 'bountyHunter', name: 'Bounty Hunter', rarity: 'common', glyph: 'coin', max: 5, desc: '+1 coin for every enemy you defeat.', more: '+1 coin per kill' },
+  { id: 'sharpenedEdge', name: 'Sharpened Edge', rarity: 'common', desc: '+6% damage.', more: '+6% damage', apply(p) { p.upgradeDamage *= 1.06; } },
+  { id: 'quickHands', name: 'Quick Hands', rarity: 'common', desc: '+6% attack speed.', more: '+6% attack speed', apply(p) { p.attackSpeed *= 1.06; } },
+  { id: 'ironSkin', name: 'Iron Skin', rarity: 'common', desc: '+30 max HP.', more: '+30 max HP', apply(p) { p.maxHp += 30; p.hp += 30; } },
+  { id: 'keenEye', name: 'Keen Eye', rarity: 'common', max: 10, desc: '+3% crit chance.', more: '+3% crit chance', apply(p) { p.bonusCrit += 0.03; } },
+  { id: 'quickFeet', name: 'Quick Feet', rarity: 'common', max: 6, desc: '+5% move speed.', more: '+5% move speed', apply(p) { p.speed *= 1.05; } },
+  { id: 'bountyHunter', name: 'Bounty Hunter', rarity: 'common', max: 5, desc: '+1 coin for every enemy you defeat.', more: '+1 coin per kill' },
   { id: 'coinSiphon', carry: 'coinSiphon', rarity: 'common', max: 1, desc: 'Enemies you defeat have a 30% chance to drop 3-5 extra coins.' },
   { id: 'potionDosage', carry: 'potionDosage', rarity: 'common', max: 4, desc: 'Health potions and your flask heal 25% more.', more: '+25% healing' },
   { id: 'lifeLeech', carry: 'lifeLeech', rarity: 'common', max: 1, desc: 'Enemies you defeat are much more likely to drop a heart (+15%).' },
@@ -43,25 +43,25 @@ const ENDLESS_UPGRADES = [
   { id: 'energyDrink', carry: 'energyDrink', rarity: 'common', max: 1, desc: 'Energy comes back 50% faster.', needs: (p) => p.resource?.name === 'ENERGY' },
 
   // ---------- uncommon ----------
-  { id: 'brutalCrits', name: 'Brutal Crits', rarity: 'uncommon', glyph: 'skull', desc: '+20% crit damage.', more: '+20% crit damage', apply(p) { p.critDmgBonus = (p.critDmgBonus || 0) + 0.2; } },
+  { id: 'brutalCrits', name: 'Brutal Crits', rarity: 'uncommon', desc: '+20% crit damage.', more: '+20% crit damage', apply(p) { p.critDmgBonus = (p.critDmgBonus || 0) + 0.2; } },
   { id: 'vitalHeart', name: 'Vital Heart', icon: 'vitalHeart', rarity: 'uncommon', desc: '+100 max HP.', more: '+100 max HP', apply(p) { p.maxHp += 100; p.hp += 100; } },
   { id: 'fightingSpirit', name: 'Fighting Spirit', icon: 'fightingSpirit', rarity: 'uncommon', max: 4, desc: '+10% attack speed and +10% move speed.', more: '+10% attack speed, +5% move speed',
     apply(p, n) { p.attackSpeed *= 1.1; p.speed *= n === 1 ? 1.1 : 1.05; } },
-  { id: 'focus', name: 'Focus', rarity: 'uncommon', glyph: 'hourglass', max: 5, desc: 'Ability cooldowns are 8% shorter.', more: '8% shorter', apply(p) { p.abilityHaste /= 0.92; } },
-  { id: 'secondWind', name: 'Second Wind', rarity: 'uncommon', glyph: 'wind', max: 4, desc: 'Your dodge recharges 10% faster.', more: '10% faster',
+  { id: 'focus', name: 'Focus', rarity: 'uncommon', max: 5, desc: 'Ability cooldowns are 8% shorter.', more: '8% shorter', apply(p) { p.abilityHaste /= 0.92; } },
+  { id: 'secondWind', name: 'Second Wind', rarity: 'uncommon', max: 4, desc: 'Your dodge recharges 10% faster.', more: '10% faster',
     apply(p) { p.dodgeCut += (p.cfg.passive?.dodgeCooldown ?? CONFIG.player.dodge.cooldown) * 0.1; redoDodge(p); } },
-  { id: 'firstStrike', name: 'First Strike', rarity: 'uncommon', glyph: 'star', max: 4, desc: 'Hits on enemies above 80% HP deal 40% more damage.', more: '+20% more' },
-  { id: 'waveBreaker', name: 'Wave Breaker', rarity: 'uncommon', glyph: 'wave', max: 5, desc: 'Clearing a wave heals 4% of your max HP.', more: '+4%' },
+  { id: 'firstStrike', name: 'First Strike', rarity: 'uncommon', max: 4, desc: 'Hits on enemies above 80% HP deal 40% more damage.', more: '+20% more' },
+  { id: 'waveBreaker', name: 'Wave Breaker', rarity: 'uncommon', max: 5, desc: 'Clearing a wave heals 4% of your max HP.', more: '+4%' },
   { id: 'revitalisingBlood', name: 'Revitalising Blood', icon: 'revitalisingBlood', rarity: 'uncommon', max: 4, desc: 'Regenerate 2 HP per second, even in battle.', more: '+2 HP per second', apply(p) { p.bonusRegen += 2; } },
-  { id: 'thickHide', name: 'Thick Hide', rarity: 'uncommon', glyph: 'hide', max: 3, desc: 'Take 5% less damage.', more: '5% less' },
-  { id: 'premiumMilk', name: 'Premium Milk', rarity: 'uncommon', glyph: 'milk', desc: 'Take 1% less damage.', more: '1% less' },
+  { id: 'thickHide', name: 'Thick Hide', rarity: 'uncommon', max: 3, desc: 'Take 5% less damage.', more: '5% less' },
+  { id: 'premiumMilk', name: 'Premium Milk', rarity: 'uncommon', desc: 'Take 1% less damage.', more: '1% less' },
   { id: 'freeReroll', name: 'Free Reroll', icon: 'freeReroll', rarity: 'uncommon', max: 3, desc: 'Your first reroll at every break is free.', more: '+1 free reroll' },
   { id: 'strongerBuddies', carry: 'strongerBuddies', rarity: 'uncommon', max: 1, desc: 'Your pet has 60% more HP and is bigger.' },
   { id: 'totalLoyalty', carry: 'totalLoyalty', rarity: 'uncommon', max: 1, desc: 'Your pet attacks 50% faster and fights up close more eagerly.' },
 
   // ---------- rare ----------
-  { id: 'radialBlast', name: 'Radial Blast', rarity: 'rare', glyph: 'blast', max: 5, desc: 'Every 10 hits, a small blue shockwave knocks back and hurts the enemies right around you (60 damage).', more: '1 fewer hit, +30 damage' },
-  { id: 'revitalize', name: 'Revitalize', rarity: 'rare', glyph: 'leaf', max: 4, desc: 'Stand still for a second and a healing field grows under you: 2% of your max HP per second while you stay in it.', more: '+1% per second, bigger field' },
+  { id: 'radialBlast', name: 'Radial Blast', rarity: 'rare', max: 5, desc: 'Every 10 hits, a small blue shockwave knocks back and hurts the enemies right around you (60 damage).', more: '1 fewer hit, +30 damage' },
+  { id: 'revitalize', name: 'Revitalize', rarity: 'rare', max: 4, desc: 'Stand still for a second and a healing field grows under you: 2% of your max HP per second while you stay in it.', more: '+1% per second, bigger field' },
   { id: 'teslaArmour', carry: 'teslaArmour', rarity: 'rare', max: 1, desc: '+25 max HP. When you\'re hit, a static shock zaps whoever hit you: stunned for 1 second, even bosses. 10s cooldown.' },
   { id: 'lastHurrah', carry: 'lastHurrah', rarity: 'rare', max: 1, desc: 'Enemies you kill have a 25% chance to blow up a moment later, hurting the enemies around them.' },
   { id: 'adrenalineRush', carry: 'adrenalineRush', rarity: 'rare', max: 1, desc: 'Taking damage gives you 40% faster attacks for 4 seconds. 7s cooldown.' },
@@ -73,21 +73,24 @@ const ENDLESS_UPGRADES = [
   { id: 'backpack', carry: 'backpack', rarity: 'rare', max: 1, desc: 'Your bag holds 2 more potions (7 slots).' },
 
   // ---------- super rare ----------
-  { id: 'glassCannon', name: 'Glass Cannon', rarity: 'superRare', glyph: 'glass', max: 3, desc: '+25% damage, but you take 15% more damage.', more: 'the same again', apply(p) { p.upgradeDamage *= 1.25; } },
-  { id: 'executionersMark', name: 'Executioner\'s Mark', rarity: 'superRare', glyph: 'axe', max: 4, desc: 'Hitting an enemy (not a boss) below 12% HP kills it outright.', more: '+4% threshold' },
-  { id: 'vampireFang', name: 'Vampire Fang', rarity: 'superRare', glyph: 'fang', max: 3, desc: 'Heal 2% of the damage you deal (at most 10 HP per second).', more: '+2%' },
+  { id: 'glassCannon', name: 'Glass Cannon', rarity: 'superRare', max: 3, desc: '+25% damage, but you take 15% more damage.', more: 'the same again', apply(p) { p.upgradeDamage *= 1.25; } },
+  { id: 'executionersMark', name: 'Executioner\'s Mark', rarity: 'superRare', max: 4, desc: 'Hitting an enemy (not a boss) below 12% HP kills it outright.', more: '+4% threshold' },
+  { id: 'vampireFang', name: 'Vampire Fang', rarity: 'superRare', max: 3, desc: 'Heal 2% of the damage you deal (at most 10 HP per second).', more: '+2%' },
   { id: 'deadlyPrecision', carry: 'deadlyPrecision', rarity: 'superRare', max: 1, desc: 'While standing still, your crit chance and crit damage are doubled.' },
   { id: 'burstDodging', carry: 'burstDodging', rarity: 'superRare', max: 1, desc: '2 dodges in a row, but each takes 60% longer to come back.' },
 
   // ---------- legendary (one-time) ----------
-  { id: 'phoenixFeather', name: 'Phoenix Feather', rarity: 'legendary', glyph: 'feather', desc: 'Once per stage, a hit that would kill you leaves you at 30% HP instead.' },
-  { id: 'thunderGod', name: 'Thunder God', rarity: 'legendary', glyph: 'bolt', desc: 'Every 3 seconds, lightning strikes the nearest enemy for 150 damage (grows with your damage).' },
-  { id: 'berserkersPact', name: 'Berserker\'s Pact', rarity: 'legendary', glyph: 'rage', desc: 'Below 40% HP: +50% damage and +50% attack speed.' },
-  { id: 'timeSlip', name: 'Time Slip', rarity: 'legendary', glyph: 'clock', desc: 'Every dodge takes 2 seconds off your ability cooldowns.' },
-  { id: 'solarShield', name: 'Solar Shield', rarity: 'legendary', glyph: 'sun', desc: 'Taking a hit releases a wave of solar fire: 80 damage to every enemy around you, setting them all on fire. 10s cooldown.' },
-  { id: 'dragonsBreath', name: 'Dragon\'s Breath', rarity: 'legendary', glyph: 'dragon', desc: 'Every 3 seconds you breathe a fan of flames ahead of you, burning and damaging every enemy in it.' },
-  { id: 'gambling', name: 'Gambling', rarity: 'legendary', glyph: 'seven', desc: 'A slot machine spins every 10 seconds of fighting (each kill takes 0.5s off the wait). 777: 30 seconds of overpowering buffs. Every 25 kills improves your luck, until you hit it. Careful: it might flip you off.' },
-  { id: 'midasTouch', name: 'Midas Touch', rarity: 'legendary', glyph: 'crown', desc: '+50% coins from everything, and rerolls cost half.' },
+  { id: 'phoenixFeather', name: 'Phoenix Feather', rarity: 'legendary', desc: 'Once per stage, a hit that would kill you leaves you at 30% HP instead.' },
+  { id: 'thunderGod', name: 'Thunder God', rarity: 'legendary', desc: 'Every 3 seconds, lightning strikes the nearest enemy for 150 damage (grows with your damage).' },
+  { id: 'berserkersPact', name: 'Berserker\'s Pact', rarity: 'legendary', desc: 'Below 40% HP: +50% damage and +50% attack speed.' },
+  { id: 'timeSlip', name: 'Time Slip', rarity: 'legendary', desc: 'Every dodge takes 2 seconds off your ability cooldowns.' },
+  { id: 'solarShield', name: 'Solar Shield', rarity: 'legendary', desc: 'Taking a hit releases a wave of solar fire: 80 damage to every enemy around you, setting them all on fire. 10s cooldown.' },
+  { id: 'dragonsBreath', name: 'Dragon\'s Breath', rarity: 'legendary', desc: 'Every 3 seconds you breathe a fan of flames ahead of you, burning and damaging every enemy in it.' },
+  { id: 'gambling', name: 'Gambling', rarity: 'legendary', desc: 'A slot machine spins every 10 seconds of fighting (each kill takes 0.5s off the wait). 777: 30 seconds of overpowering buffs. Every 25 kills improves your luck, until you hit it. Careful: it might flip you off.' },
+  { id: 'midasTouch', name: 'Midas Touch', rarity: 'legendary', desc: '+50% coins from everything, and rerolls cost half.' },
+
+  // ---------- mythical (one-time, each for its own hero) ----------
+  { id: 'echoingSlash', name: 'Echoing Slash', rarity: 'mythical', hero: 'warrior', desc: 'Slash Wave sends a second wave after the first: 45% less damage and 30% smaller, but it pierces and slows just the same.' },
 ];
 for (const u of ENDLESS_UPGRADES) {
   const main = u.carry && UPGRADE_BY_ID[u.carry];
@@ -259,10 +262,7 @@ const Endless = {
   },
 
   /** The 20x20 picture of a card (for canvas drawing: the scoreboard). */
-  iconOf(u) {
-    const borrowed = u.carry || u.icon;
-    return (borrowed && Sprites.upgrades[borrowed]) || endlessGlyph(u);
-  },
+  iconOf(u) { return Sprites.upgrades[u.carry || u.icon || u.id]; },
 
   // ---------- hooks ----------
 
@@ -968,74 +968,10 @@ Object.assign(Shop, {
   },
 });
 
-/**
- * An endless card's picture: a main-game upgrade's own icon (carried-over cards, or `icon`), or for the new
- * cards a rune tile in the rarity's colour with the card's glyph on it.
- */
+/** An endless card's picture, painted into a canvas: a main-game upgrade's icon (carried-over cards, or `icon`) or the card's own. */
 function drawEndlessIcon(canvas, id) {
   const u = ENDLESS_BY_ID[id];
-  const borrowed = u.carry || u.icon;
-  if (borrowed && Sprites.upgrades[borrowed]) return drawUpgradeIcon(canvas, borrowed);
-  const img = endlessGlyph(u);
-  canvas.width = img.width;
-  canvas.height = img.height;
-  const ctx = canvas.getContext('2d');
-  ctx.clearRect(0, 0, img.width, img.height);
-  ctx.drawImage(img, 0, 0);
-}
-
-/** A 20x20 rune tile for a new endless card (cached): rarity-coloured stone, a glyph cut into it. */
-function endlessGlyph(u) {
-  endlessGlyph.cache = endlessGlyph.cache || {};
-  if (endlessGlyph.cache[u.id]) return endlessGlyph.cache[u.id];
-  const c = document.createElement('canvas');
-  c.width = 20;
-  c.height = 20;
-  const g = c.getContext('2d');
-  const col = ENDLESS_RARITIES[u.rarity].color;
-  g.fillStyle = '#1c1428';
-  g.fillRect(2, 1, 16, 18);
-  g.fillRect(1, 2, 18, 16);
-  g.fillStyle = col;
-  g.globalAlpha = 0.25;
-  g.fillRect(3, 3, 14, 14);
-  g.globalAlpha = 1;
-  g.fillStyle = col;
-  const px = (pts) => { for (const [x, y] of pts) g.fillRect(x, y, 1, 1); };
-  const rect = (x, y, w, h) => g.fillRect(x, y, w, h);
-  // each glyph a few strokes on the 20x20 tile
-  const glyphs = {
-    blade: () => { for (let i = 0; i < 9; i++) rect(5 + i, 13 - i, 2, 2); rect(4, 13, 4, 1); rect(5, 15, 1, 2); },
-    hands: () => { rect(5, 8, 3, 7); rect(12, 8, 3, 7); rect(4, 6, 1, 3); rect(15, 6, 1, 3); rect(8, 11, 4, 1); },
-    shield: () => { rect(5, 4, 10, 7); rect(6, 11, 8, 2); rect(8, 13, 4, 2); rect(9, 15, 2, 1); },
-    eye: () => { rect(4, 9, 12, 2); rect(6, 7, 8, 1); rect(6, 12, 8, 1); g.fillStyle = '#ffffff'; rect(9, 8, 2, 4); },
-    boot: () => { rect(7, 4, 4, 9); rect(7, 12, 8, 3); rect(15, 13, 1, 2); },
-    coin: () => { rect(6, 5, 8, 10); rect(5, 6, 10, 8); g.fillStyle = '#1c1428'; rect(9, 7, 2, 6); },
-    skull: () => { rect(5, 4, 10, 8); rect(7, 12, 6, 3); g.fillStyle = '#1c1428'; rect(7, 7, 2, 2); rect(11, 7, 2, 2); },
-    hourglass: () => { rect(5, 4, 10, 2); rect(5, 14, 10, 2); rect(7, 6, 6, 2); rect(9, 8, 2, 4); rect(7, 12, 6, 2); },
-    wind: () => { rect(4, 6, 9, 1); rect(13, 5, 2, 1); rect(3, 10, 12, 1); rect(15, 9, 2, 1); rect(5, 14, 8, 1); rect(13, 13, 2, 1); },
-    star: () => { rect(9, 3, 2, 14); rect(3, 9, 14, 2); rect(6, 6, 2, 2); rect(12, 6, 2, 2); rect(6, 12, 2, 2); rect(12, 12, 2, 2); },
-    wave: () => { for (let i = 0; i < 14; i++) rect(3 + i, 10 + Math.round(Math.sin(i / 2) * 3), 1, 2); },
-    hide: () => { rect(5, 5, 10, 10); g.fillStyle = '#1c1428'; rect(7, 7, 2, 2); rect(11, 9, 2, 2); rect(8, 12, 2, 1); },
-    milk: () => { rect(7, 3, 6, 3); rect(6, 6, 8, 11); g.fillStyle = '#ffffff'; rect(7, 10, 6, 6); },
-    blast: () => { px([[10, 2], [10, 17], [2, 10], [17, 10]]); rect(8, 8, 4, 4); g.globalAlpha = 0.7; rect(5, 5, 2, 2); rect(13, 5, 2, 2); rect(5, 13, 2, 2); rect(13, 13, 2, 2); },
-    leaf: () => { rect(8, 4, 4, 10); rect(6, 6, 8, 6); rect(9, 14, 2, 3); g.fillStyle = '#1c1428'; rect(10, 5, 1, 9); },
-    glass: () => { rect(6, 3, 8, 2); rect(7, 5, 6, 6); rect(9, 11, 2, 4); rect(6, 15, 8, 2); g.fillStyle = '#1c1428'; px([[8, 6], [11, 8], [9, 9]]); },
-    axe: () => { rect(9, 3, 2, 14); rect(11, 4, 4, 6); rect(15, 5, 1, 4); },
-    fang: () => { rect(5, 4, 4, 5); rect(11, 4, 4, 5); rect(6, 9, 2, 5); rect(12, 9, 2, 5); px([[7, 14], [13, 14]]); },
-    feather: () => { for (let i = 0; i < 12; i++) { rect(5 + i, 15 - i, 1, 1); rect(6 + i, 12 - i, 2, 2); } },
-    bolt: () => { rect(10, 2, 3, 6); rect(7, 7, 6, 2); rect(8, 9, 3, 5); rect(7, 13, 2, 4); },
-    rage: () => { rect(4, 6, 12, 2); rect(6, 8, 2, 4); rect(12, 8, 2, 4); rect(7, 14, 6, 2); },
-    clock: () => { rect(5, 4, 10, 12); g.fillStyle = '#1c1428'; rect(6, 5, 8, 10); g.fillStyle = col; rect(9, 6, 2, 5); rect(10, 10, 3, 1); },
-    nova: () => { rect(8, 8, 4, 4); for (const [dx, dy] of [[0, -6], [0, 6], [-6, 0], [6, 0], [-4, -4], [4, 4], [-4, 4], [4, -4]]) rect(9 + dx, 9 + dy, 2, 2); },
-    crown: () => { rect(4, 9, 12, 6); rect(4, 5, 2, 4); rect(9, 4, 2, 5); rect(14, 5, 2, 4); },
-    sun: () => { rect(7, 7, 6, 6); rect(6, 8, 8, 4); rect(8, 6, 4, 8); for (const [dx, dy] of [[0, -5], [0, 5], [-5, 0], [5, 0]]) rect(9 + dx, 9 + dy, 2, 2); px([[5, 5], [14, 5], [5, 14], [14, 14]]); },
-    dragon: () => { rect(4, 8, 6, 5); rect(9, 7, 3, 3); px([[5, 7], [7, 7]]); g.fillStyle = '#ff8a1e'; rect(12, 9, 3, 2); rect(14, 7, 3, 2); rect(14, 11, 3, 2); rect(16, 9, 2, 2); },
-    seven: () => { rect(5, 4, 10, 3); rect(12, 7, 3, 3); rect(10, 10, 3, 3); rect(8, 13, 3, 4); },
-  };
-  (glyphs[u.glyph] || glyphs.star)();
-  endlessGlyph.cache[u.id] = c;
-  return c;
+  drawUpgradeIcon(canvas, u.carry || u.icon || u.id);
 }
 
 Object.assign(Shop, {

@@ -181,7 +181,7 @@ Only offered to their own hero. One-time, like Legendaries.
 
 | Hero | Upgrade | Effect |
 | --- | --- | --- |
-| Knight | Endless Whirl | Whirlwind lasts 50% longer, pulls enemies in, and you move at full speed while spinning |
+| Knight | Echoing Slash (built) | Slash Wave sends a second wave 0.25 s after the first: 45% less damage, 30% smaller, still pierces and slows |
 | Knight | Unbreakable Bulwark | Barrier Shield sends 50% of the damage it blocks back out as a shockwave; Shield Bash stuns 1 s longer and hits in an arc |
 | Archer | Storm of Arrows | Rapid Fire arrows split into 3 on hit |
 | Archer | Elemental Mastery | Fire / Ice Arrow fires both at once and leaves a burning and freezing zone |
@@ -338,8 +338,8 @@ rules come in Phase 4).
 
 **Still to make (Phase 4)**: Perfect Dodge, Afterimage, Killing Spree, Chain Spark, Bleeding Edge,
 Momentum, Twin Strike, Overcharge, Orbiting Blades, Blazing Boots, Lucky Meteor, Phantom Dash,
-all 16 Mythical class cards, stacking for the carried-over cards, and proper icons for
-the new cards (they use simple rune glyphs for now). Until the Mythicals exist, a Mythical roll
+the other 15 Mythical class cards (the Knight's Echoing Slash is built), and stacking for the carried-over cards. (Every
+card has its own painted icon, in `js/gfx/upgradeSprites.js`.) Until a hero has Mythicals, their Mythical roll
 falls back to the nearest rarity that has cards.
 
 Original plan:

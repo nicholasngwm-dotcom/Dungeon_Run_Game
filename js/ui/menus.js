@@ -66,11 +66,45 @@ const Menus = {
       const btn = e.target.closest('.keybind');
       if (btn) this.captureKey(btn);
     });
+    this.initKeyHeroes();
     document.getElementById('set-display').innerHTML = DISPLAY_MODES
       .map(([mode, label]) => `<button class="toggle" data-action="display:${mode}">${label.toUpperCase()}</button>`)
       .join('');
     document.getElementById('set-gfx').innerHTML = GRAPHICS_PRESETS
       .map(([id, label]) => `<button class="toggle" data-action="graphics:${id}">${label.toUpperCase()}</button>`)
+      .join('');
+  },
+
+  keysHero: null,   // whose keys the keybinds list shows: a classId, or null for all heroes
+
+  /** The row above the keybinds: ALL, then every hero's face. */
+  initKeyHeroes() {
+    const row = document.getElementById('set-key-heroes');
+    row.innerHTML = '<button class="key-hero" data-action="keysFor:" title="All heroes">ALL</button>'
+      + Object.entries(CONFIG.classes).map(([id, c]) => `<button class="key-hero" data-action="keysFor:${id}" title="${c.name}"><canvas width="26" height="26"></canvas></button>`).join('');
+    for (const [i, id] of Object.keys(CONFIG.classes).entries()) {
+      const ctx = row.querySelectorAll('canvas')[i].getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(Sprites.heroes[id].idle[0].img, 19, 2, 26, 26, 0, 0, 26, 26);
+    }
+  },
+
+  /** The keybinds list for the hero picked (keys of their own stand out), and which heroes have any. */
+  refreshKeys() {
+    const hero = this.keysHero;
+    const name = hero && CONFIG.classes[hero].name;
+    const own = !!(hero && Settings.data.heroKeys[hero]);
+    for (const b of document.querySelectorAll('.key-hero')) {
+      const id = b.dataset.action.slice('keysFor:'.length);
+      b.classList.toggle('on', id === (hero || ''));
+      b.classList.toggle('own', !!Settings.data.heroKeys[id]);
+    }
+    document.getElementById('set-keys-who').textContent = name ? `${name.toUpperCase()} ONLY` : 'ALL HEROES';
+    document.getElementById('set-keys-note').textContent = !name ? 'Pick a hero above to give them their own keys.'
+      : own ? 'Gold keys are their own; the rest follow All heroes.' : 'Same as All heroes. Change a key for this hero only.';
+    document.getElementById('set-keys-clear').classList.toggle('hidden', !own);
+    document.getElementById('set-keys').innerHTML = KEY_ACTIONS
+      .map(([action, label]) => `<span>${label}</span><button class="keybind${Settings.hasOwnKey(action, hero) ? ' own' : ''}" data-bind="${action}">${Settings.label(action, hero)}</button>`)
       .join('');
   },
 
@@ -223,10 +257,7 @@ const Menus = {
     this.musicChanged(s.music, false);
     this.displayChanged();
     this.crosshairChanged();
-    const keys = document.getElementById('set-keys');
-    keys.innerHTML = KEY_ACTIONS
-      .map(([action, label]) => `<span>${label}</span><button class="keybind" data-bind="${action}">${Settings.label(action)}</button>`)
-      .join('');
+    this.refreshKeys();
     this.updateSaveState();
   },
 
@@ -237,7 +268,7 @@ const Menus = {
     btn.textContent = 'PRESS A KEY';
     Input.onKeyCapture = (code) => {
       if (code !== 'Escape') {
-        Settings.bind(btn.dataset.bind, code);
+        Settings.bind(btn.dataset.bind, code, this.keysHero);
         Sound.play('pickup');
       }
       this.refreshSettings();
@@ -328,6 +359,7 @@ const Menus = {
         else if (arg === 'endless') app.startDungeonRun({ mode: 'endless' });
         else this.showDungeonView('bosses');   // the test dungeon: pick its boss first
         break;
+      case 'modeInfo': this.toggleModeInfo(arg); break;
       case 'theme': app.startDungeonRun({ mode: 'set', theme: arg }); break;
       case 'dungeonBack': this.showDungeonView('modes'); break;
       case 'testBoss': app.startTestDungeon(arg); break;
@@ -336,6 +368,7 @@ const Menus = {
       case 'bestiaryFlip': Bestiary.flip(Number(arg)); break;
       case 'potionGroup': PotionGuide.setGroup(arg); break;
       case 'tomeFilter': UpgradeGuide.setFilter(arg); break;
+      case 'table': app.command({ type: 'table', do: arg, id: arg2 }); break;   // the enchanting and alchemy tables
       case 'dialogOption': Dialog.choose(Number(arg)); break;
       case 'dialogSkip': Dialog.finish(); break;
       case 'buy': Shop.buy(arg); break;
@@ -376,6 +409,16 @@ const Menus = {
         this.updateSaveState();
         break;
       case 'setTab': this.setSettingsTab(arg); break;
+      case 'keysFor':
+        this.stopKeyCapture();
+        this.keysHero = arg || null;
+        this.refreshKeys();
+        break;
+      case 'clearHeroKeys':
+        this.stopKeyCapture();
+        Settings.clearHeroKeys(this.keysHero);
+        this.refreshSettings();
+        break;
       case 'editTouchLayout': Touch.openEditor(); break;
       case 'toggleAutoFire':
         Settings.data.autoFire = !Settings.data.autoFire;
@@ -415,8 +458,7 @@ const Menus = {
     switch (name) {
       case 'collapse': document.getElementById('practice-panel').classList.toggle('collapsed'); break;
       case 'class':
-        if (!app.mp) { app.startPractice(arg); break; }
-        app.command({ type: 'hero', classId: arg });
+        app.command({ type: 'hero', classId: arg });   // on the spot, so the range and what you took from its tables stay
         app.classId = arg;
         break;
       case 'spawn': case 'arena': case 'clear': case 'toggle': case 'ult': case 'resetDps': case 'statue': case 'rooms':
@@ -680,8 +722,18 @@ const Menus = {
       </div>`).join('');
   },
 
+  /** A mode card's info bubble: shows its description over the picture, or hides it again (null: hides them all). */
+  toggleModeInfo(id) {
+    for (const card of document.querySelectorAll('#dungeon-modes .mode-card')) {
+      const open = card.classList.contains(`mode-${id}`) && !card.classList.contains('show-info');
+      card.classList.toggle('show-info', open);
+      card.querySelector('.mode-info').setAttribute('aria-expanded', open);
+    }
+  },
+
   /** Dungeon gate: 'modes' (Set / Random / Test), 'themes' (Set Dungeon's theme list) or 'bosses' (the test dungeon's boss). */
   showDungeonView(view) {
+    this.toggleModeInfo(null);
     // a saved solo run: a card to continue it, and a warning that a new run gives it up (paying its gems)
     const save = !App.mp && RunSave.get();
     document.getElementById('dungeon-continue').classList.toggle('hidden', !save);
@@ -716,8 +768,8 @@ const Menus = {
     this.heroBought = null;   // a fresh look: no before / after showing
     this.renderHeroStats(id);
 
-    // the player's own keys for E / F / Q
-    const keyLabel = (key) => ({ E: Settings.label('e'), F: Settings.label('f'), Q: Settings.label('ult') }[key] || key);
+    // the player's own keys for E / F / Q with this hero
+    const keyLabel = (key) => ({ E: Settings.label('e', id), F: Settings.label('f', id), Q: Settings.label('ult', id) }[key] || key);
     const list = document.getElementById('hero-abilities');
     list.innerHTML = guide.abilities.map((a, i) => `
       <div class="ab ${a.key === 'PASSIVE' ? 'passive' : ''}">
@@ -890,11 +942,12 @@ const Menus = {
   gemImg() { return `<img class="gem-img" src="${this.spriteUrl(Sprites.vault.gemIcon)}" alt="gems">`; },
 
   /**
-   * The pet room's window: a card per pet (CONFIG.pets) with its portrait, health and what it
+   * The pet shop's window: a card per pet (CONFIG.pets) with its portrait, health and what it
    * does. Not owned: its gem price on a buy button. Owned: bring it along, or (the one that's
    * along) leave it at home. Only one pet comes along at a time.
    */
-  showPets() {
+  showPets(picked = this.petPicked) {
+    this.petPicked = picked;   // the pet whose pen they're standing at (kept while the window redraws)
     document.getElementById('pets-gems').innerHTML = `${this.gemImg()} ${Profiles.gems}`;
     const along = Profiles.pet;
     document.getElementById('pets-list').innerHTML = Object.entries(CONFIG.pets).map(([kind, c]) => {
@@ -902,7 +955,7 @@ const Menus = {
       const btn = along === kind ? '<button class="buy" data-action="petNone">LEAVE AT HOME</button>'
         : owned ? `<button class="buy" data-action="petChoose:${kind}">BRING ALONG</button>`
           : `<button class="buy" data-action="petBuy:${kind}" ${Profiles.current && Profiles.gems >= c.cost ? '' : 'disabled'}>${this.gemImg()} ${c.cost}</button>`;
-      return `<div class="shop-card pet${along === kind ? ' with-you' : ''}">
+      return `<div class="shop-card pet${along === kind ? ' with-you' : ''}${picked === kind ? ' picked' : ''}">
         <canvas data-pet="${kind}"></canvas>
         <b style="color:${c.color}">${c.name.toUpperCase()}${along === kind ? ' (WITH YOU)' : ''}</b>
         <div class="pet-hp">${c.hp} HP</div>
@@ -1002,6 +1055,7 @@ const Menus = {
   drawPreviews(time) {
     Bestiary.drawPreviews(time);
     Dialog.drawPortrait(time);
+    if (!this.screens.dungeon.classList.contains('hidden') && !document.getElementById('dungeon-modes').classList.contains('hidden')) ModeArt.draw(time);
     const p = this.heroPreview;
     if (!p || this.screens.hero.classList.contains('hidden')) return;
     const frame = heroFrame(Sprites.heroes[p.id], true, time);

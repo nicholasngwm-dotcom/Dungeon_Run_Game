@@ -336,6 +336,111 @@ const SFX = {
     s.layer({ src: 'noise', dur: 0.25, vol: 0.25, filter: 'lowpass', ffreq: 1500, fto: 300 });
   },
 
+  // --- Card Master ---
+  // three cards flicked out: quick papery snaps
+  cardThrow: (s) => [0, 0.025, 0.05].forEach((d) => {
+    s.layer({ src: 'noise', dur: 0.04, vol: 0.13, delay: d, filter: 'bandpass', ffreq: s.vary(4200), q: 1.5 });
+    s.whoosh({ from: 900, to: s.vary(3000), dur: 0.1, vol: 0.09, delay: d });
+  }),
+  // a card bursting: a small bright pop
+  cardPop: (s) => {
+    s.layer({ src: 'noise', dur: 0.09, vol: 0.14, filter: 'lowpass', ffreq: 2400, fto: 500 });
+    s.layer({ src: 'sine', freq: s.vary(620), to: 220, dur: 0.08, vol: 0.09 });
+  },
+  // a fan of cards let go at once
+  cardVolley: (s) => {
+    s.layer({ src: 'noise', dur: 0.12, vol: 0.18, filter: 'bandpass', ffreq: s.vary(3400), fto: 5200, q: 1.2 });
+    s.whoosh({ from: 700, to: 3600, dur: 0.16, vol: 0.2, q: 1.2, swell: 0.4 });
+    s.layer({ src: 'sine', freq: s.vary(1760), dur: 0.12, vol: 0.03, wet: 0.4 });
+  },
+  // one card turned over
+  cardFlip: (s) => {
+    s.layer({ src: 'noise', dur: 0.03, vol: 0.14, filter: 'highpass', ffreq: 3000 });
+    s.layer({ src: 'noise', dur: 0.04, vol: 0.1, delay: 0.06, filter: 'bandpass', ffreq: 2200, q: 2 });
+    s.layer({ src: 'sine', freq: 1320, dur: 0.12, vol: 0.03, delay: 0.05, wet: 0.4 });
+  },
+  // a deck riffled
+  cardShuffle: (s) => {
+    for (let i = 0; i < 9; i++) s.layer({ src: 'noise', dur: 0.025, vol: 0.1, delay: i * 0.028, filter: 'bandpass', ffreq: 2400 + i * 160, q: 2 });
+    [1047, 1568].forEach((f, i) => s.layer({ src: 'sine', freq: f, dur: 0.25, vol: 0.04, delay: 0.26 + i * 0.07, wet: 0.4 }));
+  },
+  // the spade slash: a heavy swing with a dark magic hum under it
+  spadeSlash: (s) => {
+    s.whoosh({ from: 240, to: 2600, dur: 0.24, vol: 0.5, q: 1.2, swell: 0.5 });
+    s.layer({ src: 'sawtooth', freq: 130, to: 60, dur: 0.35, vol: 0.1, filter: 'lowpass', ffreq: 900, wet: 0.3 });
+    s.ring({ freq: s.vary(2100), dur: 0.4, vol: 0.04, delay: 0.08, wet: 0.3 });
+  },
+  // the club shot blowing up
+  clubBoom: (s) => {
+    s.layer({ src: 'brown', dur: 0.55, vol: 0.5, filter: 'lowpass', ffreq: 1500, fto: 90, wet: 0.3 });
+    s.layer({ src: 'sine', freq: 110, to: 36, dur: 0.4, vol: 0.35 });
+    s.layer({ src: 'sine', freq: 740, to: 220, dur: 0.3, vol: 0.05, vib: 40, vibRate: 22 });
+  },
+  // the heart cards going off: soft pops under a warm chord
+  heartBurst: (s) => {
+    [0, 0.03, 0.07].forEach((d) => s.layer({ src: 'noise', dur: 0.08, vol: 0.09, delay: d, filter: 'lowpass', ffreq: 2000, fto: 500 }));
+    [523, 659, 784, 1047].forEach((f, i) => s.layer({ src: 'sine', freq: f, dur: 0.7, attack: 0.03, vol: 0.055, delay: i * 0.05, wet: 0.5 }));
+  },
+  // the royal flush: five cards laid down one by one, then a fanfare
+  royalFlush: (s) => {
+    for (let i = 0; i < 5; i++) s.layer({ src: 'noise', dur: 0.03, vol: 0.15, delay: i * 0.05, filter: 'highpass', ffreq: 2600 });
+    [523, 659, 784, 1047, 1319].forEach((f, i) => s.layer({ src: 'triangle', freq: f, dur: 0.8 - i * 0.08, vol: 0.07, delay: 0.2 + i * 0.06, wet: 0.4 }));
+  },
+  // the staff's butt driven into the floor
+  staffSlam: (s) => {
+    s.layer({ src: 'brown', dur: 0.4, vol: 0.5, filter: 'lowpass', ffreq: 1100, fto: 80, wet: 0.2 });
+    s.layer({ src: 'sine', freq: 120, to: 45, dur: 0.28, vol: 0.4 });
+    s.ring({ freq: 1400, dur: 0.4, vol: 0.04, delay: 0.02, wet: 0.3 });
+    [784, 1175].forEach((f, i) => s.layer({ src: 'sine', freq: f, dur: 0.4, vol: 0.04, delay: 0.08 + i * 0.06, wet: 0.5 }));
+  },
+
+  // --- Paladin ---
+  // the mace coming round once: a low, heavy whoosh
+  maceSpin: (s) => s.whoosh({ from: 180, to: s.vary(900), dur: 0.22, vol: 0.2, q: 1, swell: 0.5 }),
+  // let go: the whoosh opens out with a ring off its head
+  maceLaunch: (s) => {
+    s.whoosh({ from: 300, to: s.vary(2200), dur: 0.2, vol: 0.32, q: 1.1, swell: 0.3 });
+    s.ring({ freq: s.vary(1100), dur: 0.25, vol: 0.04 });
+  },
+  // the shield flung: a spinning metal hum
+  shieldThrow: (s) => {
+    s.whoosh({ from: 500, to: 2800, dur: 0.22, vol: 0.32, q: 1.3, swell: 0.3 });
+    s.ring({ freq: 1500, dur: 0.5, vol: 0.06, wet: 0.2 });
+  },
+  // back on his arm: a firm, short clap of metal
+  shieldCatch: (s) => {
+    s.ring({ freq: s.vary(1250), dur: 0.2, vol: 0.06, wet: 0.1 });
+    s.layer({ src: 'sine', freq: 240, to: 90, dur: 0.1, vol: 0.28 });
+  },
+  shieldRicochet: (s) => {
+    s.ring({ freq: s.vary(1900), dur: 0.35, vol: 0.09, wet: 0.2 });
+    s.layer({ src: 'noise', dur: 0.05, vol: 0.18, filter: 'highpass', ffreq: 2400 });
+    s.layer({ src: 'sine', freq: 180, to: 70, dur: 0.1, vol: 0.2 });
+  },
+  // the dome going up: a swelling holy chord
+  fortify: (s) => {
+    s.layer({ src: 'sine', freq: 90, to: 130, dur: 0.5, attack: 0.05, vol: 0.25 });
+    [392, 494, 587, 784].forEach((f, i) => s.layer({ src: 'triangle', freq: f, dur: 0.9, attack: 0.06, vol: 0.05, delay: i * 0.04, wet: 0.5 }));
+  },
+  // a horn call
+  warShout: (s) => {
+    for (const [f, d, len] of [[196, 0, 0.22], [294, 0.18, 0.6]]) {
+      s.layer({ src: 'sawtooth', freq: f, dur: len, attack: 0.03, vol: 0.12, delay: d, filter: 'lowpass', ffreq: 1400, fto: 800, wet: 0.35 });
+      s.layer({ src: 'sawtooth', freq: f * 1.5, dur: len, attack: 0.03, vol: 0.05, delay: d, filter: 'lowpass', ffreq: 1600, wet: 0.35 });
+    }
+  },
+  // the mace hitting the ground and the earth tearing open
+  earthshaker: (s) => {
+    s.layer({ src: 'brown', dur: 1.3, vol: 0.75, filter: 'lowpass', ffreq: 1200, fto: 50, wet: 0.35 });
+    s.layer({ src: 'sine', freq: 80, to: 24, dur: 0.9, vol: 0.5 });
+    s.ring({ freq: 620, dur: 0.5, vol: 0.08, wet: 0.3 });
+    [0.08, 0.15, 0.24, 0.36].forEach((d) => s.layer({ src: 'noise', dur: 0.09, vol: 0.2, delay: d, filter: 'bandpass', ffreq: s.vary(900), q: 1.4 }));
+  },
+  radiantBlock: (s) => {
+    s.ring({ freq: 1320, dur: 0.5, vol: 0.1, wet: 0.35 });
+    [1047, 1568].forEach((f, i) => s.layer({ src: 'sine', freq: f, dur: 0.4, vol: 0.06, delay: 0.03 + i * 0.05, wet: 0.5 }));
+  },
+
   // --- Rocketeer ---
   // a rocket leaving the tube: a hollow thump and a hissing rush away
   rocketLaunch: (s) => {
@@ -427,21 +532,17 @@ const SFX = {
     s.ring({ freq: s.vary(780), dur: 0.5, vol: 0.06, wet: 0.25 });
     s.layer({ src: 'noise', dur: 0.03, vol: 0.4, filter: 'highpass', ffreq: 2500 });
   },
-  // the whirlwind winding up: a long rising whoosh with a blade's ring at its peak
-  whirlwindStart: (s) => {
-    s.whoosh({ from: 250, to: 2800, dur: 0.45, vol: 0.35, q: 1, swell: 0.8 });
-    s.ring({ freq: s.vary(2100), dur: 0.5, vol: 0.03, delay: 0.35, wet: 0.3 });
+  // the Knight's slash wave: a hard swing tearing off into the distance, steel singing behind it
+  slashWave: (s) => {
+    s.whoosh({ from: 400, to: 3800, dur: 0.2, vol: 0.4, q: 1, swell: 0.6 });
+    s.whoosh({ from: 3000, to: 500, dur: 0.5, vol: 0.22, q: 1.2, swell: 0.1, delay: 0.14, wet: 0.2 });
+    s.ring({ freq: s.vary(2100), dur: 0.6, vol: 0.035, delay: 0.08, wet: 0.35 });
   },
   // each turn of the whirlwind: the blade sweeping past and away (rising, then falling)
   whirlwindSpin: (s) => {
     const p = s.vary(1, 0.12);
     s.whoosh({ from: 500 * p, to: 2600 * p, dur: 0.14, vol: 0.32, q: 1.5, swell: 0.8 });
     s.whoosh({ from: 2600 * p, to: 700 * p, dur: 0.16, vol: 0.22, q: 1.5, swell: 0.1, delay: 0.12 });
-  },
-  // bracing for the charge: armour jangling and a growl of effort
-  chargeWindup: (s) => {
-    for (let i = 0; i < 5; i++) s.ring({ freq: s.vary(3400, 0.25), dur: 0.09, vol: 0.02, delay: i * 0.035 + nativeRandom() * 0.02, wet: 0.1 });
-    s.layer({ src: 'sawtooth', freq: 90, to: 140, dur: 0.35, attack: 0.1, vol: 0.08, filter: 'lowpass', ffreq: 500 });
   },
   // the charge: a rush of wind, heavy armoured footfalls and jangling plate
   chargeRush: (s) => {
@@ -770,6 +871,22 @@ const SFX = {
   },
   bowDraw: (s) => s.tone({ type: 'triangle', freq: 200, to: 320, dur: 0.25, vol: 0.06 }),
   enemyArrow: (s) => s.tone({ type: 'triangle', freq: 700, to: 250, dur: 0.1, vol: 0.12 }),
+  // a hero going down: a soft, breathy pop
+  gravePoof: (s) => {
+    s.tone({ type: 'sine', freq: 420, to: 110, dur: 0.12, vol: 0.14 });
+    s.noise({ dur: 0.4, vol: 0.16, filter: 'lowpass', freq: 1800, to: 250 });
+  },
+  // their headstone dropping onto the spot: a heavy stone thud
+  graveLand: (s) => {
+    s.tone({ type: 'sine', freq: 130, to: 38, dur: 0.3, vol: 0.32 });
+    s.noise({ dur: 0.22, vol: 0.22, filter: 'lowpass', freq: 900, to: 120 });
+  },
+  // the holy beam of a revive: a rush of air, then a bright chord opening upward
+  reviveBeam: (s) => {
+    s.layer({ src: 'noise', dur: 0.5, attack: 0.04, vol: 0.07, filter: 'highpass', ffreq: 5000, wet: 0.5 });
+    [392, 587, 784, 988].forEach((f, i) => s.layer({ src: 'triangle', freq: f, dur: 1.3, attack: 0.08, vol: 0.05, delay: i * 0.06, wet: 0.6 }));
+    [1568, 1976, 2349].forEach((f, i) => s.ring({ freq: f, dur: 0.9, vol: 0.03, delay: 0.15 + i * 0.08, metal: false, wet: 0.6 }));
+  },
   graveRumble: (s) => {
     s.noise({ dur: 0.45, vol: 0.2, filter: 'lowpass', freq: 300, to: 80 });
     s.tone({ type: 'triangle', freq: 70, to: 45, dur: 0.4, vol: 0.12 });

@@ -18,11 +18,14 @@ class Pickup {
   wanted() { return false; }
   collect() {}
 
+  /** Whose pickup it can be. */
+  takers(world) { return world.players; }
+
   /** The nearest living hero who can use this pickup, with their distance. */
   claimant(world) {
     let best = null;
     let bestD = Infinity;
-    for (const p of world.players) {
+    for (const p of this.takers(world)) {
       if (p.dead || !this.wanted(p)) continue;
       const d = dist(this.x, this.y, p.x, p.y);
       if (d < bestD) { bestD = d; best = p; }
@@ -296,6 +299,9 @@ class PastryPickup extends Pickup {
   }
 
   get landed() { return this.age >= this.flightTime; }
+
+  /** The practice range's ally dummy eats too. */
+  takers(world) { return world.party; }
 
   /** Anyone will have one (even at full health, for the sugar rush). */
   wanted() { return this.landed; }

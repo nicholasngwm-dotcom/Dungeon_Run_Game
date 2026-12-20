@@ -596,8 +596,6 @@ class Mage extends Player {
     if (slot === 'q') return { circle: { x: this.placePos.x, y: this.placePos.y, r: this.cfg.ult.radius, sy: MAGIC_CIRCLE_SY }, rgb: '190, 120, 255' };
     return null;
   }
-
-  get weaponReach() { return this.recoil > 0 ? 5 : 8; }
 }
 
 /** Closest attackable target to a point, within maxRange. */

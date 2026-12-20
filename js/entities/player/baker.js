@@ -451,12 +451,10 @@ class Baker extends Player {
     ctx.restore();
   }
 
-  get weaponReach() { return this.throwAnim > 0 ? 4 : 9; }
-
-  /** The rolling pin swings forward as she throws. */
-  weaponAngle() {
-    const swing = this.throwAnim > 0 ? (this.throwAnim / 0.15) * 1.4 : 0;
-    return this.aim - (0.6 - swing) * this.facing;
+  /** The rolling pin swings forward as she throws, then comes back up. */
+  heldAngle() {
+    const h = this.hold;
+    return lerp(h.rest, h.attack + clamp(this.localAim, -Math.PI / 2, Math.PI / 2) * h.lean, this.attackEase(this.throwAnim));
   }
 }
 

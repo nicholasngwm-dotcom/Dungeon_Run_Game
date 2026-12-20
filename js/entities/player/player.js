@@ -5,6 +5,29 @@
 //
 // Keys: LMB primary, RMB secondary, E, F, Q ultimate, Shift dodge.
 
+/**
+ * How each hero holds its weapon, facing right:
+ *  hand    where the front hand is in the hero's sprite, from the feet's anchor
+ *  grip    the spot on the weapon's sprite that sits in the hand
+ *  rest    the weapon's angle when not attacking (0 = level, negative = tip up)
+ *  attack  its angle mid-attack, plus `lean` (0-1) of the way the aim points up or down
+ *  glove   the hand's colour and highlight
+ * (The Card Master poses both his arms himself.)
+ */
+const WEAPON_HOLDS = {
+  warrior: { hand: [10, -13], grip: [6, 8], rest: -1, attack: 0, lean: 0.7, glove: ['#585d6c', '#adb2c0'],
+    arm: { shoulder: [7, -23], off: [-4, -23], upper: ['#80869a', '#e4e7ee'], fore: ['#585d6c', '#adb2c0'], hand: ['#585d6c', '#adb2c0'], w: 5, bone: 8 } },
+  ranger: { hand: [13, -20], grip: [9, 21], rest: 0.25, attack: 0, lean: 0.5, glove: ['#e0a584', '#f7d3b6'] },
+  mage: { hand: [11, -16], grip: [18, 8], rest: -1.4, attack: -0.6, lean: 0.4, glove: ['#e0a584', '#f7d3b6'] },
+  rogue: { hand: [8, -15], grip: [4, 4], rest: -0.5, attack: 0, lean: 0.6, glove: ['#b37158', '#e0a584'],
+    arm: { shoulder: [6, -22], off: [-2, -22], upper: ['#2c2c3a', '#56566e'], fore: ['#4c3426', '#86603f'], hand: ['#b37158', '#e0a584'], w: 4, bone: 7 } },
+  priestess: { hand: [9, -14], grip: [14, 8], rest: -1.35, attack: -0.6, lean: 0.4, glove: ['#e0a584', '#f7d3b6'] },
+  bard: { hand: [8, -15], grip: [9, 9], rest: -0.6, attack: -0.6, lean: 0, glove: ['#e0a584', '#f7d3b6'] },
+  rocketeer: { hand: [8, -15], grip: [13, 14], rest: -0.15, attack: 0, lean: 0.6, glove: ['#e0a584', '#f7d3b6'] },
+  baker: { hand: [8, -16], grip: [4, 5], rest: -0.9, attack: 0.2, lean: 0.3, glove: ['#e0a584', '#f7d3b6'] },
+  paladin: { hand: [10, -13], grip: [6, 4], rest: -1, attack: 0, lean: 0.7, glove: ['#5c626d', '#abb0b7'] },
+};
+
 class Player extends Entity {
   constructor(classId, x, y) {
     super(x, y);
@@ -23,10 +46,13 @@ class Player extends Entity {
     this.moveDir = { x: 0, y: 0 };
     this.invulnerable = 0;        // i-frames timer after being hit
     this.iframes = 0;             // i-frames from dodges/dashes
+    this.spawnShield = 0;         // seconds left of the barrier they spawn in (see spawnProtect)
     this.guard = 0;               // hits are silently absorbed while > 0
     this.slowTime = 0;
     this.busy = 0;                // > 0 while an ability controls the hero
     this.dodge = null;
+    // looks only (see updateMotion): s left of the cape swinging on after a stop, s spent standing still, and what it watches for both
+    this.motion = { stop: 0, still: 0, walking: false, cds: {} };
     this.cooldowns = { primary: 0, secondary: 0, e: 0, f: 0, dodge: 0 };
     this.maxCooldowns = { primary: 1, secondary: 1, e: 1, f: 1, dodge: this.dodgeCooldown };
     this.icons = { primary: '', secondary: '', e: '', f: '', q: '' }; // HUD labels
@@ -66,6 +92,7 @@ class Player extends Entity {
     // downed (multiplayer): how far a teammate has got picking this hero up, in seconds
     this.reviveProgress = 0;
     this.revivedBy = null;        // the teammate holding interact by the body this tick
+    this.grave = null;            // the headstone standing in for them while they're down (see HeroGrave)
     const r = this.cfg.resource;
     this.resource = r ? { ...r, value: r.max } : null;
   }
@@ -90,9 +117,15 @@ class Player extends Entity {
   get moveMultiplier() { return 1; }
   get speedMultiplier() {
     return (this.slowTime > 0 ? CONFIG.golem.slowAmount : 1) * (this.chillTime > 0 ? this.chillAmount : 1)
-      * (this.buffs.speed > 0 ? CONFIG.buffs.speed.multiplier : 1) * this.moveMultiplier * (1 + this.brew('speed'))
+      * (this.buffs.speed > 0 ? CONFIG.buffs.speed.multiplier : 1) * (this.buffs.shout > 0 ? CONFIG.buffs.shout.speed : 1) * this.moveMultiplier * (1 + this.brew('speed'))
       * (this.tuneSpeed > 0 ? 1 + this.tuneSpeedAmount : 1) * this.sugarScale('speed') * Upgrades.speedScale(this)
       * (this.riding ? CONFIG.run.mount.speed : 1) * (this.buffs.sickness > 0 ? CONFIG.buffs.sickness.speed : 1);
+  }
+
+  /** How much faster than normal the basic attack goes, all told. */
+  get primaryRate() {
+    return this.attackSpeed * (1 + this.brew('rage')) * (this.inspired > 0 ? 1 + CONFIG.classes.bard.morale.attackSpeed : 1)
+      * this.sugarScale('attackSpeed') * Upgrades.rushScale(this) * (this.buffs.sickness > 0 ? CONFIG.buffs.sickness.attackSpeed : 1);
   }
 
   /** The sugar rush's boost to `stat` (speed or attackSpeed): stacked sugar rushes (Premium Baking Goods) add up. */
@@ -139,12 +172,15 @@ class Player extends Entity {
 
   get ultReady() { return this.ult >= this.ultMax; }
 
-  update(dt, world) {
+  /** Everything on the hero that wears off with time: i-frames, buffs, potions, ailments, shields. */
+  updateConditions(dt, world) {
     this.animTime += dt;
+    this.updateMotion(dt);
     this.lastWorld = world;   // for hooks called without the world (chill)
     this.flashTime -= dt;
     this.invulnerable -= dt;
     this.iframes -= dt;
+    this.updateSpawnShield(dt, world);
     this.guard -= dt;
     this.slowTime -= dt;
     this.chillTime = (this.chillTime || 0) - dt;
@@ -164,6 +200,12 @@ class Player extends Entity {
     }
     this.tuneSpeed -= dt;
     this.inspired -= dt;
+    if (this.overHp) {
+      // the War Shout's overhealth: it holds, then drains away
+      this.overHp.hold -= dt;
+      if (this.overHp.hold <= 0) this.overHp.hp -= this.overHp.decay * dt;
+      if (this.overHp.hp <= 0) this.overHp = null;
+    }
     if (this.aegis) {
       this.aegis.t -= dt;
       this.aegis.flash -= dt;
@@ -174,6 +216,10 @@ class Player extends Entity {
       this.songShield.flash -= dt;
       if (this.songShield.t <= 0) this.songShield = null;
     }
+  }
+
+  update(dt, world) {
+    this.updateConditions(dt, world);
     for (let i = 0; i < this.inventory.length; i++) if (Input.pressed(`item${i + 1}`)) this.useItem(i, world);
     if (Input.pressed('quickHeal')) this.quickHeal(world);
     if (Input.pressed('mount')) Mounts.toggle(this, world);   // the mount trader's horse: on or off
@@ -181,14 +227,12 @@ class Player extends Entity {
     this.resourceShort = (this.resourceShort || 0) - dt;
     this.contactGrace = this.ignoresContact ? 0.3 : (this.contactGrace || 0) - dt;
     for (const k of Object.keys(this.cooldowns)) {
-      const rate = k === 'primary' ? this.attackSpeed * (1 + this.brew('rage')) * (this.inspired > 0 ? 1 + CONFIG.classes.bard.morale.attackSpeed : 1)
-        * this.sugarScale('attackSpeed') * Upgrades.rushScale(this) * (this.buffs.sickness > 0 ? CONFIG.buffs.sickness.attackSpeed : 1)
-        : k === 'dodge' ? 1 : this.abilityHaste;
+      const rate = k === 'primary' ? this.primaryRate : k === 'dodge' ? 1 : this.abilityHaste;
       this.cooldowns[k] -= dt * rate;
     }
     Upgrades.update(this, dt, world);
     if (this.resource) {
-      const regen = this.resource.regen * (1 + this.brew('manaRegen')) * Upgrades.energyScale(this);
+      const regen = this.resource.regen * (this.resource.fixed ? 1 : 1 + this.brew('manaRegen')) * Upgrades.energyScale(this);
       this.resource.value = Math.min(this.resource.max, this.resource.value + regen * dt);
     }
     this.updateRegen(dt, world);
@@ -525,7 +569,31 @@ class Player extends Entity {
 
   // ---------- health ----------
 
-  get isInvulnerable() { return this.invulnerable > 0 || this.iframes > 0; }
+  get isInvulnerable() { return this.invulnerable > 0 || this.iframes > 0 || this.spawnShield > 0; }
+
+  /**
+   * Fresh into a stage, the practice range, or back from the dead: nothing can hurt, stun or ail them for
+   * CONFIG.player.spawnProtection seconds, inside a blue barrier (the same for every hero).
+   */
+  spawnProtect() {
+    this.spawnShield = CONFIG.player.spawnProtection;
+    this.iframes = Math.max(this.iframes, this.spawnShield);   // (what keeps stuns and ailments off)
+  }
+
+  updateSpawnShield(dt, world) {
+    if (!(this.spawnShield > 0)) return;
+    this.spawnShield -= dt;
+    if (this.spawnShield > 0) return;
+    this.spawnShield = 0;
+    burstBarrier(world, 'spawn', this.x, this.y);
+  }
+
+  /** The blue barrier, flickering in its last half second to say it's about to go. */
+  drawSpawnShield(ctx) {
+    if (!(this.spawnShield > 0)) return;
+    const flicker = this.spawnShield < 0.5 && Math.floor(this.spawnShield * 16) % 2 ? 0.45 : 1;
+    drawBarrierRising(ctx, 'spawn', this.x, this.y, this.animTime, CONFIG.player.spawnProtection - this.spawnShield, flicker);
+  }
 
   /**
    * Classes override this to block or soak damage (shield, parry).
@@ -556,8 +624,8 @@ class Player extends Entity {
     }
     if (this.poisonTick > 0) return;
     this.poisonTick = 0.5;
-    if (world.cheats?.god) return;
-    const dmg = this.poisonDps * 0.5;
+    if (world.cheats?.god || this.spawnShield > 0) return;
+    const dmg = this.poisonDps * 0.5 * fortifyScale(world, this.x, this.y);
     this.hp -= dmg;
     this.sinceHurt = 0;
     world.effects.text(this.hx, this.hy - 24, `-${Math.round(dmg)}`, { color: '#9cf06a', size: 8 });
@@ -613,8 +681,8 @@ class Player extends Entity {
       if (a.tick > 0) continue;
       const every = a.every || 0.5;
       a.tick = every;
-      if (world.cheats?.god) continue;
-      const dmg = a.dps * every;
+      if (world.cheats?.god || this.spawnShield > 0) continue;
+      const dmg = a.dps * every * fortifyScale(world, this.x, this.y);
       this.hp -= dmg;
       this.sinceHurt = 0;
       world.effects.text(this.hx, this.hy - 24, `-${Math.round(dmg)}`, { color: a.color, size: 8 });
@@ -702,9 +770,9 @@ class Player extends Entity {
 
   /** Wraps the hero in a shield that soaks `hp` damage of any kind for `duration`s. */
   applyAegis(hp, duration, world) {
-    this.aegis = { hp, maxHp: hp, t: duration, flash: 0 };
-    world.effects.text(this.hx, this.hy - 36, 'AEGIS', { color: '#ffe680', size: 8 });
-    world.effects.burst(this.hx, this.hy - 6, { count: 20, colors: ['#ffe680', '#fff6c8', '#ffffff'], speed: [40, 140], life: [0.3, 0.6] });
+    this.aegis = { hp, maxHp: hp, t: duration, flash: 0, at: this.animTime };
+    world.effects.text(this.hx, this.hy - 36, 'AEGIS', { color: '#ffcee0', size: 8 });
+    world.effects.burst(this.hx, this.hy - 6, { count: 20, colors: barrierSparks('priestess'), speed: [40, 140], life: [0.3, 0.6] });
   }
 
   absorbAegis(amount, world) {
@@ -713,37 +781,51 @@ class Player extends Entity {
     const soaked = Math.min(a.hp, amount);
     a.hp -= soaked;
     a.flash = 0.12;
-    world.effects.burst(this.hx, this.hy - 6, { count: 8, colors: ['#ffe680', '#ffffff'], speed: [60, 160], life: [0.15, 0.3] });
+    world.effects.burst(this.hx, this.hy - 6, { count: 8, colors: barrierSparks('priestess'), speed: [60, 160], life: [0.15, 0.3] });
     Sound.play('bounce');
     if (a.hp <= 0) {
       this.aegis = null;
-      world.effects.text(this.hx, this.hy - 36, 'AEGIS BROKEN', { color: '#ffe680', size: 7 });
-      world.effects.burst(this.hx, this.hy - 6, { count: 24, colors: ['#ffe680', '#fff6c8', '#ffffff'], speed: [80, 220], life: [0.3, 0.6] });
+      world.effects.text(this.hx, this.hy - 36, 'AEGIS BROKEN', { color: '#ffcee0', size: 7 });
+      burstBarrier(world, 'priestess', this.x, this.y);
       Sound.play('partBreak');
     }
     return amount - soaked;
   }
 
+  /** The War Shout's overhealth takes a hit before his own health does; returns what gets through. */
+  absorbOverhealth(amount, world) {
+    const o = this.overHp;
+    if (!o || amount <= 0) return amount;
+    const soaked = Math.min(o.hp, amount);
+    o.hp -= soaked;
+    if (o.hp <= 0) this.overHp = null;
+    world.effects.text(this.hx, this.hy - 26, `-${Math.round(soaked)}`, { color: '#ffe680', size: 8 });
+    world.effects.burst(this.hx, this.hy - 6, { count: 6, colors: ['#ffe680', '#ffffff'], speed: [40, 120], life: [0.15, 0.3] });
+    return amount - soaked;
+  }
+
   /**
-   * War Song shield (the Bard's): a warm amber shimmer round the hero with music notes
+   * War Song shield (the Bard's): an amber barrier lined with wavy staves, music notes
    * circling it, and a small hp bar (under the aegis's, if they have both).
    */
   drawSongShield(ctx) {
     const s = this.songShield;
     if (!s) return;
     const fade = Math.min(1, s.t * 2);
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = fade;
-    PFX.disc(ctx, this.x, this.y - 16, 19, 25, s.flash > 0 ? 'rgba(255, 220, 180, 0.35)' : 'rgba(255, 150, 90, 0.1)', 2);
-    PFX.ring(ctx, this.x, this.y - 16, 19, 25, `rgba(255, 170, 100, ${0.55 + Math.sin(this.animTime * 8) * 0.2})`, 2, { dash: [4, 3], spin: this.animTime * 1.5 });
-    ctx.restore();
+    // (one shell at a time: the spawn barrier or an Aegis is drawn instead while it's up)
+    if (!(this.spawnShield > 0) && !this.aegis) drawBarrier(ctx, 'bard', this.x, this.y, this.animTime, fade);
+    if (s.flash > 0) {   // soaking a hit
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      PFX.disc(ctx, this.x, this.y - BARRIER.up, BARRIER.rx, BARRIER.ry, 'rgba(255, 220, 180, 0.35)', 2);
+      ctx.restore();
+    }
     // two little notes riding round the shield
     ctx.globalAlpha = fade;
     for (let i = 0; i < 2; i++) {
       const a = this.animTime * 2 + i * Math.PI;
-      const nx = Math.round(this.x + Math.cos(a) * 20);
-      const ny = Math.round(this.y - 16 + Math.sin(a) * 25);
+      const nx = Math.round(this.x + Math.cos(a) * BARRIER.rx);
+      const ny = Math.round(this.y - BARRIER.up + Math.sin(a) * BARRIER.ry);
       ctx.fillStyle = OUTLINE;
       ctx.fillRect(nx - 2, ny - 1, 4, 4);
       ctx.fillRect(nx + 1, ny - 6, 2, 6);
@@ -762,27 +844,25 @@ class Player extends Entity {
     ctx.fillRect(bx, by, Math.round(w * clamp(s.hp / s.maxHp, 0, 1)), 3);
   }
 
-  /** Golden bubble around the hero with a small hp bar. */
+  /** The Priestess's barrier round the hero, rose and white with crosses in it, and a small hp bar. */
   drawAegis(ctx) {
     const a = this.aegis;
     if (!a) return;
-    const fade = Math.min(1, a.t * 2);
-    const flash = a.flash > 0;
-    // pixel bubble of light: faint fill, gold rim, a glint turning round it
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = fade;
-    PFX.disc(ctx, this.x, this.y - 16, 22, 28, flash ? 'rgba(255, 250, 220, 0.35)' : 'rgba(255, 220, 110, 0.12)', 2);
-    PFX.ring(ctx, this.x, this.y - 16, 22, 28, `rgba(255, 230, 128, ${0.6 + Math.sin(this.animTime * 10) * 0.2})`, 2);
-    const ga = this.animTime * 2.5;
-    PFX.star(ctx, this.x + Math.cos(ga) * 22, this.y - 16 + Math.sin(ga) * 28, 2, '#fbe796', '#ffffff');
-    ctx.restore();
+    if (!(this.spawnShield > 0)) {   // (the spawn barrier is drawn instead while it's up)
+      drawBarrierRising(ctx, 'priestess', this.x, this.y, this.animTime, this.animTime - a.at, Math.min(1, a.t * 2));
+      if (a.flash > 0) {   // soaking a hit
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        PFX.disc(ctx, this.x, this.y - BARRIER.up, BARRIER.rx, BARRIER.ry, 'rgba(255, 220, 234, 0.35)', 2);
+        ctx.restore();
+      }
+    }
     const w = 30;
     const bx = Math.round(this.x - w / 2);
     const by = Math.round(this.y - 50);
     ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
     ctx.fillRect(bx - 1, by - 1, w + 2, 5);
-    ctx.fillStyle = '#ffe680';
+    ctx.fillStyle = '#ffb2d0';
     ctx.fillRect(bx, by, Math.round(w * clamp(a.hp / a.maxHp, 0, 1)), 3);
   }
 
@@ -797,7 +877,9 @@ class Player extends Entity {
     if (this.dead || this.isInvulnerable) return false;
     this.lastBlocked = true;            // set false below once the hit really lands
     amount *= world.weakenScale ?? 1;   // hits from a Bard-weakened enemy
+    if (this.buffs.royal > 0) amount *= 1 - CONFIG.buffs.royal.reduction;   // the Card Master's Royal Flush
     if (this.guard > 0) return true;
+    amount *= fortifyScale(world, this.x, this.y);   // inside a Paladin's dome
     // shop upgrades: trap immunity, less contact damage, the static shield, the last defence
     amount = Upgrades.incoming(this, amount, world, fromX, fromY, opts);
     if (amount < 0) { this.lastBlocked = false; return false; }
@@ -813,6 +895,7 @@ class Player extends Entity {
     this.lastBlocked = false;
     // in the saddle the horse takes the hit (what's past its last hp reaches the rider), then soul health (Soulreap)
     if (this.riding && this.horse && !world.cheats?.god) amount = this.horse.soak(amount, world);
+    amount = this.absorbOverhealth(amount, world);
     amount = Upgrades.absorbSoul(this, amount, world);
     if (amount <= 0) {
       this.invulnerable = CONFIG.player.hurtInvulnerability;
@@ -838,6 +921,7 @@ class Player extends Entity {
     this.invulnerable = CONFIG.player.hurtInvulnerability;
     Game.statsOf(this).taken += amount;
     this.flashTime = 0.12;
+    this.motion.still = 0;
     world.effects.text(this.hx, this.hy - 24, `-${Math.round(amount)}`, { color: '#ff5050', size: 10 });
     world.effects.burst(this.hx, this.hy, { count: 10, colors: ['#ff4a4a', '#b81e2e'], speed: [60, 160] });
     if (this === world.localPlayer) world.shake(5, 0.2);
@@ -860,7 +944,8 @@ class Player extends Entity {
   revive(hpRatio, world = null) {
     this.dead = false;
     this.hp = Math.max(1, Math.round(this.maxHp * hpRatio));
-    this.invulnerable = 1.5;
+    this.invulnerable = 0;
+    this.spawnProtect();
     this.sinceHurt = 0;
     this.reviveProgress = 0;
     this.revivedBy = null;
@@ -872,38 +957,13 @@ class Player extends Entity {
     this.busy = 0;
     this.dodge = null;
     this.kbx = this.kby = 0;
+    const grave = this.grave;
+    this.grave = null;
     if (!world) return;
+    if (grave) HeroGrave.raise(this, world);   // the holy beam (js/entities/player/grave.js)
     world.effects.text(this.hx, this.hy - 36, 'REVIVED', { color: '#8cff9a', size: 9 });
     world.effects.burst(this.hx, this.hy - 6, { count: 30, colors: ['#8cff9a', '#fff6c8', '#ffffff'], speed: [40, 160], life: [0.4, 0.8], up: 60 });
     Sound.play('pickup');
-  }
-
-  /**
-   * A downed hero lies on the floor, greyed out, with a ring that fills while a
-   * teammate holds interact by them (and a soft pulse to say they can be helped).
-   */
-  drawDowned(ctx, time) {
-    const frame = this.frames.idle[0].img;
-    const t = time;   // the body doesn't update, so it animates on the game clock
-    const p = this.reviveProgress / CONFIG.multiplayer.revive.time;
-    drawShadow(ctx, this.x, this.y + 4, 20, 6);
-    ctx.save();
-    ctx.globalAlpha = 0.85;
-    ctx.filter = 'grayscale(0.75) brightness(0.75)';
-    // on their side: the sprite turned a quarter, head away from where they faced
-    drawRotated(ctx, frame, this.x, this.y - 6, HERO_ANCHOR.x, 34, -this.facing * Math.PI / 2);
-    ctx.restore();
-    const ry = this.y - 4;
-    PFX.ring(ctx, this.x, ry, 26, 12, `rgba(140, 255, 154, ${0.25 + Math.sin(t * 4) * 0.12})`, 2, { dash: [3, 3], spin: t * 0.8 });
-    if (p > 0) PFX.ring(ctx, this.x, ry, 26, 12, '#8cff9a', 2, { from: -Math.PI / 2, to: -Math.PI / 2 + TAU * p, thick: 2 });
-    // a cross over the body, bobbing
-    const cy = Math.round(this.y - 34 + Math.sin(t * 3) * 2);
-    ctx.fillStyle = OUTLINE;
-    ctx.fillRect(this.x - 2, cy - 6, 5, 13);
-    ctx.fillRect(this.x - 5, cy - 3, 11, 5);
-    ctx.fillStyle = p > 0 ? '#8cff9a' : '#d8c8a0';
-    ctx.fillRect(this.x - 1, cy - 5, 3, 11);
-    ctx.fillRect(this.x - 4, cy - 2, 9, 3);
   }
 
   /** quiet heals are batched into one floating number per second. */
@@ -959,6 +1019,7 @@ class Player extends Entity {
     this.sinceHurt += dt;
     let hps = (this.regenerating ? CONFIG.player.regen.hpPerSecond : 0) + this.bonusRegen;
     if (this.buffs.regen > 0) hps += this.maxHp * CONFIG.buffs.regen.perSecond;
+    if (this.buffs.mend > 0) hps += CONFIG.buffs.mend.perSecond;   // (the Card Master's Heart trick)
     if (hps <= 0 || this.hp >= this.maxHp) return;
     this.hp = Math.min(this.maxHp, this.hp + hps * dt);
     if (Math.random() < dt * (this.buffs.regen > 0 ? 12 : 1.5)) {
@@ -1011,6 +1072,7 @@ class Player extends Entity {
   /** Damage multiplier from the POWER buff and Strength potions (applied on top of damageMultiplier). */
   get buffDamage() {
     return (this.buffs.damage > 0 ? CONFIG.buffs.damage.multiplier : 1) * (1 + this.brew('strength'))
+      * (this.buffs.royal > 0 ? 1 + CONFIG.buffs.royal.damage : 1)   // (the Card Master's Royal Flush)
       * (this.inspired > 0 ? 1 + CONFIG.classes.bard.morale.damage : 1);
   }
 
@@ -1113,7 +1175,7 @@ class Player extends Entity {
         break;
       case 'mana': {
         const r = this.resource;
-        if (!r) { say('NO MANA TO RESTORE', '#d8c8a0'); return false; }
+        if (!r || r.fixed) { say(r ? `CAN'T RESTORE ${r.name}` : 'NO MANA TO RESTORE', '#d8c8a0'); return false; }
         if (r.value >= r.max) { say(`FULL ${r.name}`, '#d8c8a0'); return false; }
         // light orbs and rockets come in ones: 20 -> 1, 50 -> 2, 100 -> 4
         const amount = r.name === 'LIGHT' || r.name === 'AMMO' ? Math.max(1, Math.round(pot.value / 25)) : pot.value;
@@ -1122,7 +1184,7 @@ class Player extends Entity {
         break;
       }
       case 'manaRegen':
-        if (!this.resource) { say('NO MANA TO REGENERATE', '#d8c8a0'); return false; }
+        if (!this.resource || this.resource.fixed) { say('NO MANA TO REGENERATE', '#d8c8a0'); return false; }
         this.addBrew(pot);
         break;
       case 'teleport': this.teleportPotion(pot, world); break;
@@ -1288,19 +1350,174 @@ class Player extends Entity {
 
   // ---------- drawing ----------
 
-  currentFrame() {
-    return heroFrame(this.frames, this.moving && !this.riding, this.animTime);   // (in the saddle the horse does the walking)
+  /** Legs going (in the saddle the horse does the walking). */
+  get striding() { return this.moving && !this.riding; }
+
+  /** Which frame of which animation the body is in: [name, index]. */
+  animAt(frames = this.frames) {
+    const anim = this.striding ? 'walk' : 'idle';
+    if (anim === 'idle' && this.motion.stop > 0 && frames.stop && !this.riding) {
+      return ['stop', clamp(frames.stop.length - 1 - Math.floor(this.motion.stop * MOTION.stopFps), 0, frames.stop.length - 1)];
+    }
+    return [anim, Math.floor(this.animTime * (frames.fps || CUTE.fps)[anim]) % frames[anim].length];
   }
 
-  weaponAngle() { return this.aim; }
+  /** The frame to show out of a set of them (the hero's own, or a version of them without an arm...). */
+  bodyFrame(frames) {
+    const [anim, i] = this.animAt(frames);
+    return frames[anim][i];
+  }
+
+  currentFrame() {
+    if (!this.posing || !this.armsLive) return this.bodyFrame(this.frames);
+    return this.bodyFrame(this.twoHanded ? this.frames.bothless : this.frames.armless);
+  }
+
+  // ---------- moving parts (looks only, see js/gfx/heroes/motion.js) ----------
+
+  /** True if this hero's weapon arm is drawn live (armPose), over a body painted without it. */
+  get armsLive() { return !!(this.hold?.arm && this.frames.armless); }
+
+  /** True while the other arm is being moved as well. */
+  get twoHanded() { return false; }
+
+  /** 0-1 through this hero's idle habit, or null. Standing about brings it on now and then. */
+  get habit() {
+    const habit = MOTION.habits[this.classId];
+    const t = this.motion.still - MOTION.habitAfter;
+    if (!habit || t < 0 || t % MOTION.habitEvery > habit) return null;
+    return (t % MOTION.habitEvery) / habit;
+  }
+
+  updateMotion(dt) {
+    const m = this.motion;
+    const walking = this.striding;
+    // an attack or ability just went off (its cooldown jumped)
+    let acted = false;
+    for (const [slot, cd] of Object.entries(this.cooldowns)) {
+      if (cd > 0 && cd > (m.cds[slot] ?? 0) + 0.05) acted = true;
+      m.cds[slot] = cd;
+    }
+    if (walking !== m.walking) {
+      m.walking = walking;
+      m.stop = walking || this.busy > 0 ? 0 : 5 / MOTION.stopFps;
+    }
+    m.stop -= dt;
+    m.still = walking || acted || this.busy > 0 || this.stunTime > 0 || this.channeling || this.seat ? 0 : m.still + dt;
+  }
+
+  /** Where the weapon is for drawHeroDetails: { x, y, a (its angle) } from the feet, facing right. null: not to be seen. */
+  get weaponSpot() {
+    const pose = this.armsLive ? this.armPose() : { hand: this.hold.hand, angle: this.heldAngle() };
+    if (pose.bare) return null;
+    const [x, y] = pose.at || pose.hand;
+    return { x, y: y + this.bob, a: pose.angle };
+  }
+
+  /** The shield is strapped to his arm, at his side (the Knight, the Paladin). */
+  get shieldAtSide() { return true; }
+
+  // The weapon is part of the hero: gripped in the front hand, at a set angle, mirrored with the body.
+  // It never follows the cursor; attacking moves it (heldAngle), then it settles back to rest.
+
+  /** How this hero holds its weapon (see WEAPON_HOLDS). */
+  get hold() { return WEAPON_HOLDS[this.classId]; }
+
+  /** The aim as it looks facing right (-90 degrees up to 90 down). */
+  get localAim() { return Math.atan2(Math.sin(this.aim), Math.cos(this.aim) * this.facing); }
+
+  /** How far this frame's body has bobbed down (the hand goes with it). */
+  get bob() {
+    if (!this.frames.poses) return 0;
+    const [anim, i] = this.animAt();
+    return this.frames.poses[anim][i].b;
+  }
+
+  /** 1 while an attack's timer runs, easing to 0 in the moment after it (the timers keep counting below 0). */
+  attackEase(timer) {
+    const k = clamp(1 + timer / 0.25, 0, 1);
+    return k * k * (3 - 2 * k);
+  }
+
+  /** The weapon's angle in the hand, as it looks facing right. Attacking levels it, tipped partway towards the aim. */
+  heldAngle() {
+    const h = this.hold;
+    return lerp(h.rest, h.attack + clamp(this.localAim, -Math.PI / 2, Math.PI / 2) * h.lean, this.attackEase(this.recoil));
+  }
+
+  /** The weapon's angle in the world. */
+  weaponAngle() {
+    const a = this.heldAngle();
+    return this.facing < 0 ? Math.PI - a : a;
+  }
+
+  /** A point on the held weapon in the world: `along` px from the hand towards its tip, `up` px off its top side. */
+  weaponPoint(along, up = 0) {
+    const [hx, hy] = this.hold.hand;
+    const a = this.heldAngle();
+    return {
+      x: this.x + this.facing * (hx + Math.cos(a) * along + Math.sin(a) * up),
+      y: this.y + hy + this.bob + Math.sin(a) * along - Math.cos(a) * up,
+    };
+  }
+
+  /**
+   * Where a live arm has the weapon, as it looks facing right and measured from the feet: { hand, angle }, and if need be
+   * at (the weapon's own spot, when it's let go of), bare (nothing in the hand), off (the other hand, which needs twoHanded),
+   * offAngle (a second weapon in it), and side / offSide (which way that elbow points).
+   */
+  armPose() { return { hand: this.hold.hand, angle: this.heldAngle() }; }
+
+  /** Where the hand hangs with nothing to do: it swings a little against the stride. */
+  get restHand() {
+    const [x, y] = this.hold.hand;
+    const [anim, i] = this.animAt();
+    return [x + Math.round((this.frames.poses?.[anim][i].ba || 0) * 0.7), y];
+  }
+
+  /** The weapon in a live arm: the far arm, the weapon, then the arm holding it. */
+  drawLiveArms(ctx) {
+    const { grip: [gx, gy], arm } = this.hold;
+    const pose = this.armPose();
+    const b = this.bob;
+    const white = this.flashTime > 0;
+    const down = ([x, y]) => [x, y + b];
+    const held = (c, at, angle) => { const [x, y] = down(at); drawRotated(c, this.weapon.img, x, y, gx, gy, angle); };
+    const limb = (c, shoulder, hand, side) => {
+      const [sx, sy] = down(shoulder);
+      heroArm(c, [sx, sy], down(hand), { ...arm, side }, white);
+      const pad = this.frames.pauldron;
+      if (pad && !white) c.drawImage(pad, Math.round(sx - pad.width / 2), Math.round(sy - pad.height / 2) - 1);
+    };
+    ctx.save();
+    ctx.translate(Math.round(this.x), Math.round(this.y));
+    if (this.facing < 0) ctx.scale(-1, 1);
+    drawFaded(ctx, (c) => {
+      if (pose.off) {
+        if (pose.offAngle !== undefined) held(c, pose.off, pose.offAngle);
+        limb(c, arm.off, pose.off, pose.offSide ?? 1);
+      }
+      if (!pose.bare) held(c, pose.at || pose.hand, pose.angle);
+      limb(c, arm.shoulder, pose.hand, pose.side ?? 1);
+    });
+    ctx.restore();
+  }
 
   drawWeapon(ctx) {
     if (!this.weapon) return;
-    const a = this.weaponAngle();
-    const reach = this.weaponReach ?? 10;
-    const wx = this.pivotX + Math.cos(this.aim) * reach;
-    const wy = this.pivotY + 4 + Math.sin(this.aim) * reach * 0.7;
-    drawRotated(ctx, this.weapon.img, wx, wy, this.weapon.pivotX, this.weapon.pivotY, a, Math.cos(this.aim) < 0);
+    if (this.posing && this.armsLive) return this.drawLiveArms(ctx);
+    const { hand: [hx, hy], grip: [gx, gy], glove } = this.hold;
+    const y = hy + this.bob;
+    ctx.save();
+    ctx.translate(Math.round(this.x), Math.round(this.y));
+    if (this.facing < 0) ctx.scale(-1, 1);
+    drawRotated(ctx, this.weapon.img, hx, y, gx, gy, this.heldAngle());
+    // the fingers closed round the grip
+    ctx.fillStyle = glove[0];
+    ctx.fillRect(hx - 1, y - 1, 3, 3);
+    ctx.fillStyle = glove[1];
+    ctx.fillRect(hx - 1, y - 1, 2, 1);
+    ctx.restore();
   }
 
   drawGround(ctx) {
@@ -1397,18 +1614,19 @@ class Player extends Entity {
       this.horse.drawBody(ctx, HORSE_LIFT);
       ctx.globalAlpha = 1;
     }
-    const weaponBehind = Math.sin(this.aim) < -0.35;
-    ctx.globalAlpha = alpha;
-    if (weaponBehind) this.drawWeapon(ctx);
-    ctx.globalAlpha = 1;
+    this.posing = true;
     this.drawFrame(ctx, this.currentFrame(), HERO_ANCHOR, alpha);
     ctx.globalAlpha = alpha;
-    if (!weaponBehind) this.drawWeapon(ctx);
+    this.drawWeapon(ctx);
+    this.posing = false;
+    if (this.bodyAlpha >= 1) drawHeroDetails(ctx, this, this.weaponSpot);   // (they'd give a hidden hero away)
     ctx.globalAlpha = 1;
     this.drawExtras(ctx);
     this.drawInspired(ctx);
+    if (this.buffs.royal > 0) drawRoyalFlush(ctx, this);
     this.drawBrews(ctx);
     this.drawPassive(ctx);
+    this.drawSpawnShield(ctx);
     this.drawAegis(ctx);
     this.drawSongShield(ctx);
     Upgrades.drawOver(this, ctx, this.animTime);
@@ -1419,7 +1637,7 @@ class Player extends Entity {
 
 /** Factory used by the game to create the chosen hero, with the first `enhancements` of CONFIG.enhancements. */
 function createHero(classId, x, y, enhancements = 0) {
-  const classes = { warrior: Warrior, ranger: Ranger, mage: Mage, rogue: Rogue, priestess: Priestess, bard: Bard, rocketeer: Rocketeer, baker: Baker };
+  const classes = { warrior: Warrior, ranger: Ranger, mage: Mage, rogue: Rogue, priestess: Priestess, bard: Bard, rocketeer: Rocketeer, baker: Baker, cardmaster: CardMaster, paladin: Paladin };
   const p = new classes[classId](x, y);
   applyEnhancements(p, enhancements);
   // every basic attack goes through the forge, which counts it and tags what it hits (forge enhancements, Dark Minions)

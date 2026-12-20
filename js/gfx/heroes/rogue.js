@@ -21,7 +21,7 @@ function drawRogue(p, P) {
 
   // back arm
   const ba = P.ba;
-  p.poly([[28, 24 + b], [31, 25 + b], [30 + ba, 32 + b], [26 + ba, 33 + b]], D[1]);
+  if (!P.bothless) p.poly([[28, 24 + b], [31, 25 + b], [30 + ba, 32 + b], [26 + ba, 33 + b]], D[1]);
 
   // dark trousers, boots with leather wraps
   const xb = cuteLeg(p, 29, 29 - s, P.lb, [D[0], D[1], D[2]], [LR[0], LR[1], LR[2]], 51);
@@ -71,6 +71,7 @@ function drawRogue(p, P) {
   // hood point at the back
   p.poly(shift([[27, 13], [24, 11], [22, 13], [24, 15], [27, 17]], b), D[2]);
 
+  if (P.armless || P.bothless) return;
   // dagger arm: sleeve, strapped bracer, hand
   p.round(36, 26 + b, 5, 5, D[2], 1);
   p.rect(37, 27 + b, 2, 1, D[3]);
@@ -79,6 +80,19 @@ function drawRogue(p, P) {
   p.rect(38, 33 + b, 4, 1, LR[0]);
   p.rect(39, 34 + b, 3, 3, Sk[1]);
   p.px(39, 34 + b, Sk[2]);
+}
+
+/** Light on his feet: knees always a little bent, a low quick run with long strides, the scarf streaming out. */
+const ROGUE_POSES = cutePoses({ ib: [1, 1, 2, 2, 2, 2, 1, 1], wb: [2, 1, 1, 1, 2, 1, 1, 1], stride: [5, 3, 0, -3, -5, -3, 0, 3], lift: 3, trail: 1 });
+const ROGUE_FPS = { idle: 9, walk: 21 };
+
+/** His frames, plus `armless` (no dagger arm) and `bothless` (neither arm) for moving them (Rogue.armPose). */
+function buildRogueFrames() {
+  const build = (extra) => buildCuteHero((p, P) => drawRogue(p, { ...P, ...extra }), rogueEyeGlint, ROGUE_POSES, ROGUE_FPS);
+  const frames = build({});
+  frames.armless = build({ armless: true });
+  frames.bothless = build({ bothless: true });
+  return frames;
 }
 
 /** A faint glint in the eyes under the hood. */

@@ -1,12 +1,12 @@
 // The lobby: the party's castle keep (see CastleKeep), walked around between runs.
 // Every room has its job: the great hall holds the dungeon gate and the feast
-// tables; the pet room (the old armory) has the pets on show and the keeper's board, where
+// tables; the pet shop (see PetShop) has a pen for every pet and Hazel at her counter, where
 // pets are bought with gems and one is picked to come along; the big hall of heroes (south,
 // through the quarters) has every hero busy in a nook of their own (see HeroNooks:
 // walk up to one to pick them); the library,
 // kept by Elowen the librarian, has the map legend board, the bestiary lectern
-// (with enchanted books flying round it), the potion guide's alchemy table and the enchanting
-// table with the tome of every upgrade;
+// (with enchanted books flying round it), and the alchemy and enchanting tables, where heroes
+// help themselves to potions and upgrades to try out (see Tables);
 // the workshop has the tinkerer; the quarters have beds by the hearth; outside,
 // the training grounds have the practice range. Walk up to a station and press E.
 // Furniture is solid, and benches, chairs and armchairs can be sat on (E).
@@ -20,8 +20,7 @@ const PROP_FOOTPRINT = {
   dummy: [12, 8], dummyBroken: [12, 8], dummyBurnt: [12, 8], pell: [14, 6], tree: [18, 10],
   well: [44, 22], readingTable: [56, 12], desk: [54, 14], globe: [16, 8], scrollRack: [34, 10],
   bookStack: [16, 6], lampPost: [8, 6], trough: [32, 10], perch: [10, 4],
-  anvil: [28, 10], grindstone: [22, 6], pedestal: [36, 10], goldPile: [28, 8], targetClean: [26, 8],
-  anvil: [28, 10], grindstone: [22, 6], pedestal: [36, 10], goldPile: [28, 8], targetClean: [26, 8],
+  anvil: [28, 10], grindstone: [22, 6], pedestal: [36, 10], goldPile: [28, 8], targetClean: [26, 8], wickerCages: [34, 12],
 };
 
 // Props that can be sat on: seat offsets along the prop (px; benches seat two) and how far the
@@ -40,138 +39,153 @@ const LOBBY_DAY = { length: 360, start: 8, asleep: 30 };
 class LobbyHub {
   constructor(world) {
     this.world = world;
-
     this.time = 0;
-    const T = CONFIG.tileSize;
-    const d = world.dungeon;
-    this.stations = [];
+    this.clock = 0;
+    Object.assign(this, {
+      stations: [], decor: [], targets: [], dummySpots: [], allySpots: [], seats: [], books: [], signs: [], signposts: [],
+      cats: [], motes: [], petPens: [], librarian: null, keepers: [],
+    });
+    this.furnish(CONFIG.tileSize, world.dungeon);
+  }
+
+  /** Puts everything in its place. (The practice range lays out its own: see PracticeHub.) */
+  furnish(T, d) {
     // hall of heroes: each hero in their own nook
     for (const id of Object.keys(CONFIG.classes)) {
       const n = HERO_NOOKS[id];
-      if (n) this.stations.push({ kind: 'hero', id, x: n.at[0] * T, y: n.at[1] * T, r: 40, prompt: `PICK ${CONFIG.classes[id].name.toUpperCase()}` });
+      if (n) this.stations.push({ kind: 'hero', id, x: n.at[0] * T, y: n.at[1] * T, r: n.reach || 40, nameY: n.nameY || 14, prompt: `PICK ${CONFIG.classes[id].name.toUpperCase()}` });
     }
-    this.stations.push({ kind: 'workshop', x: 36.6 * T, y: 9.6 * T, r: 56, prompt: 'WORKSHOP' });
-    // the pet room: the keeper's signboard in the middle (buy and choose pets), and a spot on show for each pet
-    this.stations.push({ kind: 'pets', x: 6.75 * T, y: 10.4 * T, r: 60, prompt: 'PETS' });
-    this.petSpots = { cat: [3.4, 7.55], dog: [5.6, 7.55], bird: [7.75, 6.95], pig: [9.9, 7.95], fish: [4.4, 10.4], butterfly: [9.3, 10.75] };
-    for (const k of Object.keys(this.petSpots)) this.petSpots[k] = { x: this.petSpots[k][0] * T, y: this.petSpots[k][1] * T };
+    this.stations.push({ kind: 'workshop', x: 46.6 * T, y: 9.6 * T, r: 56, prompt: 'WORKSHOP' });
+    PetShop.furnish(this, T, d);   // Hazel's pet shop: the counter and a pen for each pet
     // out in the yard, by the path from the keep's side door
-    this.stations.push({ kind: 'practice', x: 40.6 * T, y: 18.8 * T, r: 50, prompt: 'PRACTICE RANGE' });
+    this.stations.push({ kind: 'practice', x: 50.6 * T, y: 18.8 * T, r: 50, prompt: 'PRACTICE RANGE' });
     // the library: bestiary lectern on the carpet, the legend board and potion guide along the east side
-    this.stations.push({ kind: 'bestiary', x: 6.3 * T, y: 22.9 * T, r: 44, prompt: 'BESTIARY' });
-    this.stations.push({ kind: 'legend', x: 10.2 * T, y: 23.0 * T, r: 48, prompt: 'MAP LEGEND' });
-    this.stations.push({ kind: 'potions', x: 10.1 * T, y: 26.3 * T, r: 44, prompt: 'POTION GUIDE' });
+    this.stations.push({ kind: 'bestiary', x: 16.3 * T, y: 22.9 * T, r: 44, prompt: 'BESTIARY' });
+    this.stations.push({ kind: 'legend', x: 20.2 * T, y: 23.0 * T, r: 48, prompt: 'MAP LEGEND' });
+    this.stations.push({ kind: 'potions', x: 20.1 * T, y: 26.3 * T, r: 44, prompt: 'ALCHEMY TABLE' });
     // the enchanting table by the west shelves: the tome of every upgrade
-    this.stations.push({ kind: 'tome', x: 4.9 * T, y: 19.9 * T, r: 44, prompt: 'ENCHANTMENT TOME' });
+    this.stations.push({ kind: 'tome', x: 14.9 * T, y: 19.9 * T, r: 44, prompt: 'ENCHANTING TABLE' });
     // the gate stands in the great hall's north wall; bottom = the floor line
-    this.stations.push({ kind: 'gate', x: 22 * T, y: 5 * T + 18, bottom: 5 * T, r: 54, prompt: 'CHOOSE A DUNGEON' });
+    this.stations.push({ kind: 'gate', x: 32 * T, y: 5 * T + 18, bottom: 5 * T, r: 54, prompt: 'CHOOSE A DUNGEON' });
     // the grandfather clock against the great hall's west wall: tells the time of day
-    this.stations.push({ kind: 'clock', x: 14.75 * T, y: 13.6 * T, r: 44, prompt: 'CHECK THE TIME' });
+    this.stations.push({ kind: 'clock', x: 24.75 * T, y: 13.6 * T, r: 44, prompt: 'CHECK THE TIME' });
     // the celestial hourglass across the hall from it: turn it to bring on night or day
-    this.stations.push({ kind: 'hourglass', x: 29.2 * T, y: 13.6 * T, r: 44, prompt: 'TURN THE HOURGLASS' });
+    this.stations.push({ kind: 'hourglass', x: 39.2 * T, y: 13.6 * T, r: 44, prompt: 'TURN THE HOURGLASS' });
 
     // set dressing per room (tile coordinates of each prop's bottom centre; true = flipped)
     this.decor = [
-      // the pet room (the old armory): the four pets on show along the north wall - the cat and dog on
-      // cushions with their bowls, the bird on its perch, the pig in its wallow - with sacks of feed,
-      // hay and plants about; the flying fish hovers over its pond nearer the door, the butterfly round a potted plant
-      ['rugMud', 9.9, 7.9], ['rugPond', 4.4, 10.65], ['plant', 9.3, 10.7], ['petBedRed', 3.4, 7.7], ['petBedBlue', 5.6, 7.7], ['perch', 7.75, 7.6],
-      ['bowl', 4.4, 8.3], ['bowl', 6.6, 8.3], ['trough', 9.9, 6.4], ['plant', 11.4, 6.1], ['plant', 2.4, 6.1],
-      ['bannerGreen', 6.75, 6.6], ['sacks', 3.0, 12.6], ['hayBale', 10.3, 12.6], ['barrel', 2.7, 10.4],
-      // the hall of heroes' lounge, between the nooks: armchairs on a round rug, candles
-      ['rugRound', 21.5, 43.4], ['armchair', 19.7, 42.9], ['armchair', 23.3, 42.9, true],
-      ['candelabra', 18.2, 45.0], ['candelabra', 24.8, 45.0], ['plant', 4.6, 45.7], ['plant', 38.8, 45.7],
+      // the hall of heroes: candles either side of the runner, plants in the far corners
+      ['candelabra', 28.2, 45.0], ['candelabra', 34.8, 45.0], ['plant', 14.6, HERO_HALL.bottom + 0.7], ['plant', 48.8, HERO_HALL.bottom + 0.7],
       // great hall: two feast tables either side of the runner, set between the side doorways (rows 12-17)
       // so nobody walks out of a doorway into a bench; benches round them,
       // candelabras flanking the gate, plants in the corners, benches by the south door
-      ['bench', 17.4, 13.5], ['bench', 18.65, 13.5], ['bench', 25.35, 13.5], ['bench', 26.6, 13.5],
-      ['table', 17.3, 14.8], ['table', 18.75, 14.8], ['table', 25.25, 14.8], ['table', 26.7, 14.8],
-      ['bench', 17.4, 16.4], ['bench', 18.65, 16.4], ['bench', 25.35, 16.4], ['bench', 26.6, 16.4],
-      ['candelabra', 19.6, 5.9], ['candelabra', 24.4, 5.9],
-      ['plant', 14.6, 6.1], ['plant', 29.4, 6.1], ['plant', 15.5, 19.8], ['plant', 28.5, 19.8],
-      ['bench', 17.6, 19.4], ['bench', 26.4, 19.4], ['barrel', 14.6, 15.4], ['barrel', 29.4, 15.4],
+      ['bench', 27.4, 13.5], ['bench', 28.65, 13.5], ['bench', 35.35, 13.5], ['bench', 36.6, 13.5],
+      ['table', 27.3, 14.8], ['table', 28.75, 14.8], ['table', 35.25, 14.8], ['table', 36.7, 14.8],
+      ['bench', 27.4, 16.4], ['bench', 28.65, 16.4], ['bench', 35.35, 16.4], ['bench', 36.6, 16.4],
+      ['candelabra', 29.6, 5.9], ['candelabra', 34.4, 5.9],
+      ['plant', 24.6, 6.1], ['plant', 39.4, 6.1], ['plant', 25.5, 19.8], ['plant', 38.5, 19.8],
+      ['bench', 27.6, 19.4], ['bench', 36.4, 19.4], ['barrel', 24.6, 15.4], ['barrel', 39.4, 15.4],
       // library: shelves and a scroll rack along the walls, Elowen's front desk by the hall door,
       // a reading table with chairs, a reading armchair, a globe, books stacked about
-      ['bookshelf', 2.8, 16.55], ['bookshelf', 4.15, 16.55], ['bookshelf', 8.85, 16.55], ['bookshelf', 10.2, 16.55],
-      ['scrollRack', 2.75, 20.3], ['desk', 9.6, 19.6], ['globe', 2.8, 23.6], ['armchair', 2.7, 26.6],
-      ['chair', 4.75, 27.9], ['readingTable', 6.55, 28.0], ['chair', 8.35, 27.9, true],
-      ['bookStack', 4.9, 17.5], ['bookStack', 3.6, 28.85], ['candelabra', 11.5, 28.85], ['candelabra', 2.4, 28.9],
+      ['bookshelf', 12.8, 16.55], ['bookshelf', 14.15, 16.55], ['bookshelf', 18.85, 16.55], ['bookshelf', 20.2, 16.55],
+      ['scrollRack', 12.75, 20.3], ['desk', 19.6, 19.6], ['globe', 12.8, 23.6], ['armchair', 12.7, 26.6],
+      ['chair', 14.75, 27.9], ['readingTable', 16.55, 28.0], ['chair', 18.35, 27.9, true],
+      ['bookStack', 14.9, 17.5], ['bookStack', 13.6, 28.85], ['candelabra', 21.5, 28.85], ['candelabra', 12.4, 28.9],
       // workshop: supplies along the south wall
-      ['crate', 33.9, 12.8], ['sacks', 39.6, 12.8], ['barrel', 40.9, 12.6],
+      ['crate', 43.9, 12.8], ['sacks', 49.6, 12.8], ['barrel', 50.9, 12.6],
       // the training grounds: weapon racks on the keep wall; a sparring pit of beaten dummies and
       // pells; an archery lane of arrow-studded targets; a scorched corner for spell practice;
       // hay bales, lantern posts and a bench to rest on
-      ['weaponRack', 33.2, 16.75], ['weaponRack', 40.4, 16.75], ['bannerGreen', 35.0, 16.9],
-      ['dummy', 33.7, 23.8], ['dummyBroken', 39.4, 23.4], ['pell', 33.5, 27.3], ['pell', 39.6, 27.6],
-      ['barrel', 44.3, 17.4], ['crate', 44.4, 28.4],
-      ['dummyBurnt', 43.3, 26.8], ['hayBale', 32.9, 29.6], ['hayBale', 48.6, 29.5], ['hayBale', 50.9, 29.4],
-      ['lampPost', 33.3, 20.6], ['lampPost', 44.2, 22.4], ['bench', 41.4, 29.6],
+      ['weaponRack', 43.2, 16.75], ['weaponRack', 50.4, 16.75], ['bannerGreen', 45.0, 16.9],
+      ['dummy', 43.7, 23.8], ['dummyBroken', 49.4, 23.4], ['pell', 43.5, 27.3], ['pell', 49.6, 27.6],
+      ['barrel', 54.3, 17.4], ['crate', 54.4, 28.4],
+      ['dummyBurnt', 53.3, 26.8], ['hayBale', 42.9, 29.6], ['hayBale', 58.6, 29.5], ['hayBale', 60.9, 29.4],
+      ['lampPost', 43.3, 20.6], ['lampPost', 54.2, 22.4], ['bench', 51.4, 29.6],
       // the garden corner beside the workshop: an apple tree, the well, flowers and a bench in the shade
-      ['tree', 46.2, 9.6], ['well', 50.0, 13.6], ['bench', 46.4, 11.8], ['flowers', 44.2, 14.6], ['flowers', 49.6, 6.4],
-      ['flowers', 44.6, 6.2], ['lampPost', 43.6, 15.6], ['trough', 50.2, 15.4],
+      ['tree', 56.2, 9.6], ['well', 60.0, 13.6], ['bench', 56.4, 11.8], ['flowers', 54.2, 14.6], ['flowers', 59.6, 6.4],
+      ['flowers', 54.6, 6.2], ['lampPost', 53.6, 15.6], ['trough', 60.2, 15.4],
       // quarters: beds along the wall, the hearth with armchairs on a rug, a shelf by the door
-      ['bedRed', 15.3, 24.9], ['bedBlue', 16.75, 24.9], ['bedGreen', 18.2, 24.9], ['chest', 16.75, 26.6],
-      ['bookshelf', 19.7, 23.7], ['hearth', 25.5, 23.95], ['rugRound', 25.5, 26.5],
-      ['armchair', 23.7, 26.2], ['armchair', 27.3, 26.2, true], ['plant', 29.4, 28.8], ['candelabra', 14.5, 28.8],
+      ['bedRed', 25.3, 24.9], ['bedBlue', 26.75, 24.9], ['bedGreen', 28.2, 24.9], ['chest', 26.75, 26.6],
+      ['bookshelf', 29.7, 23.7], ['hearth', 35.5, 23.95], ['rugRound', 35.5, 26.5],
+      ['armchair', 33.7, 26.2], ['armchair', 37.3, 26.2, true], ['plant', 39.4, 28.8], ['candelabra', 24.5, 28.8],
     ].map(([name, tx, ty, flip]) => ({ name, x: tx * T, y: ty * T, flip: !!flip }));
-    this.decor.push(...HeroNooks.decor(T));
+    this.decor.push(...HeroNooks.decor(T), ...PetShop.decor(T));
 
-    // furniture is solid, and stations stand on solid bases
-    for (const o of this.decor) {
-      const fp = PROP_FOOTPRINT[o.name];
-      if (fp) d.addObstacle?.(o.x - fp[0] / 2, o.y - fp[1], fp[0], fp[1]);
-    }
     for (const o of HeroNooks.solids(T)) d.addObstacle?.(o.x, o.y, o.w, o.h);
     // the archery lane's targets are live (TrainingTarget, made by the game): hit them like the dummy
-    this.targets = [[50.4, 18.6], [50.4, 21.8], [50.4, 25.0]].map(([tx, ty]) => ({ x: tx * T, y: ty * T }));
-    for (const t of this.targets) d.addObstacle?.(t.x - 13, t.y - 8, 26, 8);
-    const base = { hero: [16, 8], pets: [36, 6], tome: [30, 8], bestiary: [24, 6], legend: [44, 5], potions: [48, 10], practice: [26, 6], clock: [24, 10], hourglass: [34, 10] };
-    for (const s of this.stations) {
-      const fp = base[s.kind];
-      if (fp) d.addObstacle?.(s.x - fp[0] / 2, s.y - fp[1] + 4, fp[0], fp[1]);
-    }
-    // every place to sit: { x, y (where the sitter is drawn), facing, prop, by (who's sitting) }
-    this.seats = [];
-    for (const o of this.decor) {
-      const kind = PROP_SEATS[o.name];
-      for (const off of kind ? kind.at : []) {
-        const facing = o.name === 'bench' ? (o.x < 22 * T || o.x > 32 * T ? 1 : -1) : (o.flip ? -1 : 1);
-        this.seats.push({ x: o.x + (o.flip ? -off : off), y: o.y + (kind.behind ? -1 : 1), lift: kind.lift, bed: !!kind.bed, facing, prop: o, by: null });
-      }
-    }
-
+    this.targets = [[60.4, 18.6], [60.4, 21.8], [60.4, 25.0]].map(([tx, ty]) => ({ x: tx * T, y: ty * T }));
+    // a dummy in the sparring ring to try abilities on
+    this.dummySpots = [{ x: 46.5 * T, y: 24.8 * T }];
+    this.placeSolids(d);
+    this.placeSeats((x) => (x < 32 * T || x > 42 * T ? 1 : -1));
     // Elowen the librarian behind her front desk, and enchanted books flying about
     const desk = this.decor.find((o) => o.name === 'desk');
     this.librarian = { x: desk.x + 4, y: desk.y - 10 };
     const lectern = this.stations.find((s) => s.kind === 'bestiary');
     // the wanderers each live in a slot on one of the library shelves: they wriggle loose,
     // fly a lap of the library, then come home and slide back in (see drawBooks)
-    const shelves = this.decor.filter((o) => o.name === 'bookshelf');
     this.books = [
       ...[0, 1, 2, 3].map((i) => ({ orbit: lectern, r: 34, h: 50, phase: (i * TAU) / 4, speed: 0.9, color: ['#7a2a3a', '#2a4a7a', '#3a6a3a', '#5a2a7a'][i] })),
-      ...shelves.map((s, i) => ({
-        wander: true, phase: i * 2.1, speed: 0.35 + (i % 3) * 0.07, offset: i * 4.3, color: ['#7a5a24', '#2a6a6a', '#8a3a2a', '#4a3a7a'][i % 4],
-        home: { x: s.x - 21 + [9, 27, 15, 31][i % 4], y: s.y - 54 + [5, 18, 31, 18][i % 4] + 5 },
-      })),
+      ...this.shelfBooks(),
     ];
+    this.bookLap = { x: 16.6, y: 21.5 };   // the middle of their lap round the library, in tiles
     // wooden signs naming the rooms: [text, x, y (board centre), sort y]
     this.signs = [
-      ['PETS', 6.75, 3.75, 5], ['HALL OF HEROES', 18.6, 31.75, 33],['LIBRARY', 9.55, 14.3, 16], ['WORKSHOP', 36.6, 3.75, 5], ['QUARTERS', 16.9, 21.6, 23],
+      ["HAZEL'S PETS", 12, 3.7, 5], ['HALL OF HEROES', 28.6, 31.75, 33], ['LIBRARY', 19.55, 14.3, 16], ['WORKSHOP', 46.6, 3.75, 5], ['QUARTERS', 26.9, 21.6, 23],
     ].map(([text, tx, ty, sy]) => ({ text, x: tx * T, y: ty * T, sortY: sy * T }));
-    this.signposts = [{ text: 'TRAINING GROUNDS', x: 34.6 * T, y: 19.0 * T }];
+    this.signposts = [{ text: 'TRAINING GROUNDS', x: 44.6 * T, y: 19.0 * T }];
 
     // the keep's cats, each with its own haunts: it sits a while at each spot, then trots to the next.
     // Walk up and press E to pet one: it stops, leans into it and purrs
     this.cats = [
-      ['ginger', [[17.5, 18.4], [22, 17], [22, 24.5], [25.5, 26.4], [22, 21.5], [26.5, 18.2], [22.5, 8.5]], 6],
-      ['black', [[4.2, 19.2], [7.4, 21.6], [5.2, 25.2], [9.4, 25.6], [7.2, 18.6]], 7],
-      ['grey', [[36.2, 21.2], [42.5, 20.4], [46.4, 24.2], [38.6, 26.8], [45.2, 28.2]], 5],
-      ['white', [[25.5, 25.3], [21.8, 27.6], [21.6, 36.4], [21.5, 42.2], [17.8, 38.6], [26.4, 38.8], [21.9, 34.0], [28.4, 27.4]], 9],
-      ['cream', [[45.2, 13.1], [48.2, 11.2], [47.6, 7.6], [44.6, 8.6]], 8],
+      ['ginger', [[27.5, 18.4], [32, 17], [32, 24.5], [35.5, 26.4], [32, 21.5], [36.5, 18.2], [32.5, 8.5]], 6],
+      ['black', [[14.2, 19.2], [17.4, 21.6], [15.2, 25.2], [19.4, 25.6], [17.2, 18.6]], 7],
+      ['grey', [[46.2, 21.2], [52.5, 20.4], [56.4, 24.2], [48.6, 26.8], [55.2, 28.2]], 5],
+      ['white', [[35.5, 25.3], [31.8, 27.6], [31.6, 36.4], [31.5, 42.2], [27.8, 38.6], [36.4, 38.8], [31.9, 34.0], [38.4, 27.4]], 9],
+      ['cream', [[55.2, 13.1], [58.2, 11.2], [57.6, 7.6], [54.6, 8.6]], 8],
     ].map(([coat, path, sit], i) => ({ coat, name: CAT_COATS[coat].name, sit, t: i * 7.3, pet: 0, path: path.map(([tx, ty]) => ({ x: tx * T, y: ty * T })) }));
     // fireflies drifting through the keep and the yard
     this.motes = Array.from({ length: 44 }, (_, i) => ({
-      x: (2 + ((i * 0.618) % 1) * 50) * T, y: (5.5 + ((i * 0.382) % 1) * 24) * T, s: i * 1.7,
+      x: (2 + ((i * 0.618) % 1) * 60) * T, y: (5.5 + ((i * 0.382) % 1) * 24) * T, s: i * 1.7,
+    }));
+  }
+
+  /** Furniture is solid, and stations and targets stand on solid bases. */
+  placeSolids(d) {
+    for (const o of this.decor) {
+      const fp = PROP_FOOTPRINT[o.name];
+      if (fp) d.addObstacle(o.x - fp[0] / 2, o.y - fp[1], fp[0], fp[1]);
+    }
+    for (const t of this.targets) d.addObstacle(t.x - 13, t.y - 8, 26, 8);
+    const base = { hero: [16, 8], tome: [30, 8], bestiary: [24, 6], legend: [44, 5], potions: [48, 10], practice: [26, 6], clock: [24, 10], hourglass: [34, 10] };
+    for (const k of this.keepers) d.addObstacle(k.x - 9, k.y - 2, 18, 10);
+    for (const s of this.stations) {
+      const fp = base[s.kind];
+      if (fp) d.addObstacle(s.x - fp[0] / 2, s.y - fp[1] + 4, fp[0], fp[1]);
+      if (s.kind === 'smith') {   // the forge, the grindstone, Borin at his anvil (and the barrel by it), his table
+        for (const [x, y, w, h] of [[-60, -32, 48, 14], [-73, 4, 22, 6], [-10, -5, 68, 18], [-30, 34, 52, 12]]) d.addObstacle(s.x + x, s.y + y, w, h);
+      }
+    }
+  }
+
+  /** benchFacing(x): which way someone sitting on a bench there looks. */
+  placeSeats(benchFacing) {
+    // every place to sit: { x, y (where the sitter is drawn), facing, prop, by (who's sitting) }
+    this.seats = [];
+    for (const o of this.decor) {
+      const kind = PROP_SEATS[o.name];
+      for (const off of kind ? kind.at : []) {
+        const facing = o.name === 'bench' ? benchFacing(o.x) : (o.flip ? -1 : 1);
+        this.seats.push({ x: o.x + (o.flip ? -off : off), y: o.y + (kind.behind ? -1 : 1), lift: kind.lift, bed: !!kind.bed, facing, prop: o, by: null });
+      }
+    }
+  }
+
+  /** The enchanted books living on the shelves: one wanders off each (see drawBooks). */
+  shelfBooks() {
+    return this.decor.filter((o) => o.name === 'bookshelf').map((s, i) => ({
+      wander: true, phase: i * 2.1, speed: 0.35 + (i % 3) * 0.07, offset: i * 4.3, color: ['#7a5a24', '#2a6a6a', '#8a3a2a', '#4a3a7a'][i % 4],
+      home: { x: s.x - 21 + [9, 27, 15, 31][i % 4], y: s.y - 54 + [5, 18, 31, 18][i % 4] + 5 },
     }));
   }
 
@@ -277,7 +291,7 @@ class LobbyHub {
   buildDoors() {
     const T = CONFIG.tileSize;
     const d = this.world.dungeon;
-    return new SwingDoors((typeof KEEP_DOORS === 'undefined' ? [] : KEEP_DOORS).map(([x0, y0, x1, y1]) => {
+    return new SwingDoors(d.doorways.map(([x0, y0, x1, y1]) => {
       const ns = d.tileAt(x0 - 1, Math.floor((y0 + y1) / 2)) === TILE.FLOOR;
       // the doorway's tiles: solid while the door is shut
       const tiles = [];
@@ -443,8 +457,9 @@ class LobbyHub {
       if (s.kind === 'gate') this.drawGate(ctx, s);
       if (s.kind === 'practice') this.drawPracticePad(ctx, s);
       if (s.kind === 'hero') this.drawNookRing(ctx, s);
-      if (s.kind !== 'workshop' && s.kind !== 'hero') drawShadow(ctx, s.x, s.y + 4, s.kind === 'hero' ? 18 : 26, 6);
+      if (s.kind !== 'workshop' && s.kind !== 'pets' && s.kind !== 'smith' && s.kind !== 'hero') drawShadow(ctx, s.x, s.y + 4, s.kind === 'hero' ? 18 : 26, 6);
     }
+    PetShop.drawGround(ctx, this);
     // warm firelight spilling from the hearth across the quarters
     const h = this.decor.find((d) => d.name === 'hearth');
     if (h) drawGlow(ctx, h.x, h.y + 20, 110 + Math.sin(this.time * 9) * 4, '255, 150, 60', 0.22);
@@ -489,18 +504,15 @@ class LobbyHub {
   getDrawables() {
     const items = [];
     for (const s of this.stations) {
-      if (s.kind === 'gate') continue;
+      if (s.kind === 'gate' || s.kind === 'pets') continue;   // (the pet shop draws itself)
       // the workshop: a tinkerer welding gadgets among coils, gears and machines
       if (s.kind === 'workshop') items.push(...Scenes.drawables('workshop', s.x, s.y, this.time));
+      else if (s.kind === 'smith') items.push(...Scenes.drawables('blacksmith', s.x, s.y, this.time));
       // a hero at home in their nook, unless someone's out playing them
       else if (s.kind === 'hero') items.push(...HeroNooks.drawables(s.id, s.x, s.y, this.time, this.world.players.some((p) => p.classId === s.id)));
       else items.push({ y: s.y, draw: (ctx) => this.drawStation(ctx, s) });
     }
-    // the pets on show, each at its spot, unless it's out following someone around the keep
-    for (const [kind, at] of Object.entries(this.petSpots)) {
-      if (this.world.pets.some((pt) => pt.kind === kind)) continue;
-      items.push({ y: at.y + 2, draw: (ctx) => this.drawShowPet(ctx, kind, at) });
-    }
+    items.push(...PetShop.drawables(this));
     for (const d of this.decor) {
       if (d.name.startsWith('rug')) continue;   // flat on the floor (drawGround)
       items.push({
@@ -516,7 +528,7 @@ class LobbyHub {
     }
     // Elowen reads at her desk, turning a page now and then, and looks up when a hero comes near
     const L = this.librarian;
-    items.push({
+    if (L) items.push({
       y: L.y,
       draw: (ctx) => {
         const frames = Sprites.npcs.librarian;
@@ -527,6 +539,15 @@ class LobbyHub {
         drawSprite(ctx, frame.img, L.x, L.y, HERO_ANCHOR.x, HERO_ANCHOR.y, true);
       },
     });
+    for (const k of this.keepers) {
+      items.push({
+        y: k.y,
+        draw: (ctx) => {
+          drawShadow(ctx, k.x, k.y + 9, 12, 4, 0.3);
+          drawSprite(ctx, heroFrame(Sprites.npcs[k.sprite], false, this.time + k.x * 0.01).img, k.x, k.y, HERO_ANCHOR.x, HERO_ANCHOR.y, k.flip);
+        },
+      });
+    }
     items.push(...this.doorDrawables());
     for (const s of this.signs) items.push({ y: s.sortY, draw: (ctx) => this.drawSign(ctx, s.text, s.x, s.y) });
     for (const s of this.signposts) items.push({ y: s.y, draw: (ctx) => this.drawSignpost(ctx, s) });
@@ -549,7 +570,7 @@ class LobbyHub {
   /** Where a cat is on its rounds: it sits a while at each spot, then trots to the next. */
   catState(c) {
     const sit = c.sit;
-    const walkSpeed = 34;
+    const walkSpeed = c.speed || 34;
     const path = c.path;
     const legs = path.map((a, i) => { const b = path[(i + 1) % path.length]; return dist(a.x, a.y, b.x, b.y) / walkSpeed; });
     const total = legs.reduce((s, l) => s + l + sit, 0);
@@ -596,97 +617,8 @@ class LobbyHub {
     }
   }
 
-  /**
-   * A pet on show in the pet room, sitting at its spot: it breathes, now and then looks about or
-   * hops (the cat and dog), and the bird flutters up off its perch and settles again.
-   */
-  drawShowPet(ctx, kind, at) {
-    const f = Sprites.pets[kind];
-    const seed = { cat: 0, dog: 2.3, bird: 4.1, pig: 6.7, fish: 1.2, butterfly: 3.3 }[kind];
-    const t = this.time + seed;
-    const cycle = t % 7;
-    let pose = f.sit;
-    let lift = 0;
-    let facing = Math.floor(t / 7) % 2 ? -1 : 1;   // turns to look the other way now and then
-    // the fish hovers over its pond, fins beating, and now and then leaps up in an arc
-    if (kind === 'fish') {
-      pose = f.walk[Math.floor(t * 10) % 2];
-      lift = 12 + Math.sin(t * 2.5) * 2 + (cycle > 5.8 ? Math.sin(((cycle - 5.8) / 1.2) * Math.PI) * 10 : 0);
-    } else if (kind === 'butterfly') {
-      // flutters about over its plant, settling on a leaf for a moment now and then
-      const settled = cycle > 4.5 && cycle < 6;
-      pose = settled ? f.sit : f.walk[Math.floor(t * 12) % 2];
-      lift = settled ? 22 : 30 + Math.sin(t * 1.7) * 5;
-    } else if (kind === 'bird' && cycle > 5.6) { pose = f.walk[Math.floor(t * 14) % 2]; lift = Math.sin(((cycle - 5.6) / 1.4) * Math.PI) * 10; }
-    else if (kind === 'pig' && cycle < 2) pose = f.rest;                       // a roll in the mud
-    else if (cycle > 6.4) { pose = f.walk[0]; lift = Math.sin(((cycle - 6.4) / 0.6) * Math.PI) * 4; }   // a happy hop
-    if (kind === 'pig' && cycle < 2) facing = 1;
-    drawShadow(ctx, at.x, at.y + 1, 8, 3, 0.25);
-    const breathe = Math.sin(t * 3) > 0.6 ? 1 : 0;
-    ctx.save();
-    ctx.translate(Math.round(at.x), Math.round(at.y - lift));
-    ctx.scale(facing, 1);
-    ctx.drawImage(pose.img, -pose.ax, -pose.ay - breathe);
-    ctx.restore();
-    // a heart now and then for the pets you own
-    if (Profiles.ownsPet(kind) && cycle > 3 && cycle < 3.8) {
-      const k = (cycle - 3) / 0.8;
-      ctx.save();
-      ctx.globalAlpha = 1 - k;
-      HUD.text(ctx, '♥', Math.round(at.x), Math.round(at.y - 26 - k * 10), { size: 7, align: 'center', color: '#ff7aa0' });
-      ctx.restore();
-    }
-  }
-
-  /**
-   * The pet keeper's signboard: a hanging board on two posts with a paw print and "PETS",
-   * a little bell on the corner, a pouch of treats hung from a peg.
-   */
-  drawPetBoard(ctx, s) {
-    const x = Math.round(s.x);
-    const y = Math.round(s.y);
-    for (const dx of [-20, 18]) {
-      ctx.fillStyle = OUTLINE;
-      ctx.fillRect(x + dx - 1, y - 34, 4, 35);
-      ctx.fillStyle = '#5b3922';
-      ctx.fillRect(x + dx, y - 34, 2, 34);
-      ctx.fillStyle = '#8c5e36';
-      ctx.fillRect(x + dx, y - 34, 1, 34);
-    }
-    // the board
-    ctx.fillStyle = OUTLINE;
-    ctx.fillRect(x - 25, y - 50, 50, 22);
-    ctx.fillStyle = '#a07a24';
-    ctx.fillRect(x - 24, y - 49, 48, 20);
-    ctx.fillStyle = '#3b2416';
-    ctx.fillRect(x - 22, y - 47, 44, 16);
-    ctx.fillStyle = '#4e301c';
-    ctx.fillRect(x - 22, y - 47, 44, 2);
-    // a paw print, then the word
-    ctx.fillStyle = '#ffb0c8';
-    ctx.fillRect(x - 18, y - 39, 5, 4);
-    for (const [px, py] of [[-19, -43], [-16, -44], [-13, -43]]) ctx.fillRect(x + px, y + py, 2, 2);
-    HUD.text(ctx, 'PETS', x + 4, y - 44, { size: 8, align: 'center', color: '#ffe9a8' });
-    // the bell, swinging
-    const sw = Math.round(Math.sin(this.time * 2.5) * 1.5);
-    ctx.fillStyle = OUTLINE;
-    ctx.fillRect(x + 21 + sw, y - 30, 6, 6);
-    ctx.fillStyle = '#e0b84a';
-    ctx.fillRect(x + 22 + sw, y - 29, 4, 4);
-    ctx.fillStyle = '#fff2a0';
-    ctx.fillRect(x + 22 + sw, y - 29, 1, 2);
-    // a pouch of treats on the left post
-    ctx.fillStyle = OUTLINE;
-    ctx.fillRect(x - 27, y - 26, 8, 9);
-    ctx.fillStyle = '#c8a070';
-    ctx.fillRect(x - 26, y - 25, 6, 7);
-    ctx.fillStyle = '#e8c890';
-    ctx.fillRect(x - 26, y - 25, 2, 3);
-  }
-
   drawStation(ctx, s) {
-    if (s.kind === 'pets') this.drawPetBoard(ctx, s);
-    else if (s.kind === 'practice') this.drawPractice(ctx, s);
+    if (s.kind === 'practice') this.drawPractice(ctx, s);
     else if (s.kind === 'legend') this.drawLegendBoard(ctx, s);
     else if (s.kind === 'bestiary') this.drawLectern(ctx, s);
     else if (s.kind === 'potions') this.drawAlchemyTable(ctx, s);
@@ -715,8 +647,8 @@ class LobbyHub {
         y = b.orbit.y - b.h + Math.sin(a) * b.r * 0.4 + Math.sin(t * 2 + b.phase) * 3;
       } else {
         const u = t * b.speed + b.phase;
-        const fx = (6.6 + Math.sin(u) * 3.4 + Math.sin(u * 2.3) * 0.6) * T;
-        const fy = (21.5 + Math.sin(u * 1.4 + 1) * 3 + Math.cos(u * 0.7) * 1) * T - 40;
+        const fx = (this.bookLap.x + Math.sin(u) * 3.4 + Math.sin(u * 2.3) * 0.6) * T;
+        const fy = (this.bookLap.y + Math.sin(u * 1.4 + 1) * 3 + Math.cos(u * 0.7) * 1) * T - 40;
         // its 18 second round: 0.9 wriggling loose, 1.5 out to the lap, ~10 flying,
         // 1.6 back home, 0.6 sliding in, then a rest on the shelf
         const k = (t + b.offset) % 18;
@@ -804,31 +736,37 @@ class LobbyHub {
     ctx.fillRect(bx - 1, by + 2, 3, 1);
   }
 
-  /** Elowen's word bubble when a hero comes up to her desk. */
-  drawLibrarianTalk(ctx) {
-    const L = this.librarian;
+  /** Elowen's word bubble when a hero comes up to her desk, and the keepers' by their tables. */
+  drawTalk(ctx) {
+    if (this.librarian) {
+      this.drawBubble(ctx, this.librarian, 'ELOWEN', '#e8c8ff', ['Shh... welcome, hero.', 'The bestiary is on the lectern.', 'Mind the flying books!', 'Return what you borrow.']);
+    }
+    for (const k of this.keepers) this.drawBubble(ctx, k, k.name, k.color, k.lines, 98);   // (high enough to clear their table's prompt)
+  }
+
+  /** What L ({ x, y }) says when this screen's hero is close, a new line every few seconds, and their name at their feet. */
+  drawBubble(ctx, L, name, color, lines, up = 74) {
     const hero = this.world.localPlayer;
     if (dist(hero.x, hero.y, L.x, L.y) > 90) return;
-    const lines = ['Shh... welcome, hero.', 'The bestiary is on the lectern.', 'Mind the flying books!', 'Return what you borrow.'];
     const text = lines[Math.floor(this.time / 4) % lines.length];
     ctx.font = uiFont(7);
     const w = Math.ceil(ctx.measureText(text).width) + 12;
     const x = Math.round(L.x - w / 2);
-    const y = Math.round(L.y - 74);
+    const y = Math.round(L.y - up);
     ctx.fillStyle = OUTLINE;
     ctx.fillRect(x - 1, y - 1, w + 2, 16);
     ctx.fillStyle = '#f4ead7';
     ctx.fillRect(x, y, w, 14);
     ctx.fillRect(Math.round(L.x) - 2, y + 14, 5, 3);
     HUD.text(ctx, text, Math.round(L.x), y + 3, { size: 7, align: 'center', color: '#3b2416', shadow: false });
-    HUD.text(ctx, 'ELOWEN', Math.round(L.x), Math.round(L.y + 12), { size: 6, align: 'center', color: '#e8c8ff' });
+    HUD.text(ctx, name, Math.round(L.x), Math.round(L.y + 12), { size: 6, align: 'center', color });
   }
 
   /** "[E] ..." (the interact key) over the station the hero is at, plus names under the statues. Drawn on top. */
   drawPrompts(ctx) {
     this.drawMotes(ctx);
     this.drawBooks(ctx);
-    this.drawLibrarianTalk(ctx);
+    this.drawTalk(ctx);
     // sitting down / getting up
     const me = this.world.localPlayer;
     const bob = Math.sin(this.time * 5) * 2;
@@ -843,12 +781,12 @@ class LobbyHub {
     for (const s of this.stations) {
       if (s.kind === 'hero') {
         const current = this.world.localPlayer.classId === s.id;
-        HUD.text(ctx, current ? `${CONFIG.classes[s.id].name.toUpperCase()} (YOU)` : CONFIG.classes[s.id].name.toUpperCase(), s.x, s.y + 14, { size: 6, align: 'center', color: current ? '#ffe680' : '#d8c8a0' });
+        HUD.text(ctx, current ? `${CONFIG.classes[s.id].name.toUpperCase()} (YOU)` : CONFIG.classes[s.id].name.toUpperCase(), s.x, s.y + s.nameY, { size: 6, align: 'center', color: current ? '#ffe680' : '#d8c8a0' });
       }
     }
     const s = this.near;
     if (!s) return;
-    const h = { hero: 78, pets: 62, tome: 74, workshop: 80, practice: 70, gate: -6, legend: 74, bestiary: 54, potions: 58, clock: 86, hourglass: 72 }[s.kind];
+    const h = { hero: 78, tome: 74, workshop: 80, practice: 70, gate: -6, legend: 74, bestiary: 54, potions: 58, clock: 86, hourglass: 72, smith: 66 }[s.kind] ?? s.promptUp;
     HUD.text(ctx, `[${Settings.prompt('interact')}] ${s.prompt}`, s.x, s.y - h + bob, { size: 8, align: 'center', color: '#ffe680' });
   }
 
@@ -1289,7 +1227,7 @@ class LobbyHub {
       else if (s.kind === 'hourglass') out.push({ x: s.x, y: s.y - 34, r: 90, s: 0.8, rgb: '170, 180, 255' });
     }
     out.push({ x: this.librarian.x, y: this.librarian.y - 10, r: 70, s: 0.7, rgb: '255, 200, 120' });
-    out.push(...HeroNooks.lights(CONFIG.tileSize, t));
+    out.push(...HeroNooks.lights(CONFIG.tileSize, t), ...PetShop.lights(CONFIG.tileSize, t));
     // each hero carries a little light, so nobody is lost in the dark
     for (const p of this.world.players) if (!p.dead) out.push({ x: p.x, y: p.y - 16, r: 78, s: 0.55 });
     return out;

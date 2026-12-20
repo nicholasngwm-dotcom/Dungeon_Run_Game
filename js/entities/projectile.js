@@ -15,6 +15,7 @@ class Projectile {
       life: 2,
       friendly: true,      // true = hurts enemies, false = hurts the player
       pierce: 0,           // extra targets it can pass through
+      ghost: false,        // flies through walls
       bounces: 0,          // wall bounces before it breaks
       hitsPosts: false,    // stopped by posts too (furniture, braziers), which shots normally fly over
       knockback: 80,
@@ -27,6 +28,7 @@ class Projectile {
       onStrike: null,      // fn(projectile, world, target) each time it damages a target
       fx: null,            // fn(projectile, dt, world) each step, for extra trail effects (visual only)
       aura: null,          // fn(ctx, projectile) drawn under the sprite (flames, frost...)
+      offset: null,        // { x, y }: drawn this far from where it is at first, easing onto its path (looks only)
       upright: false,      // keep the sprite upright (music notes) instead of turning it to the flight
       scale: 1,            // draw the sprite this much bigger (the hitbox stays `radius`)
       hitSet: null,        // share one with sibling shots so each target is only hit once by the whole volley
@@ -55,7 +57,7 @@ class Projectile {
     this.x += this.vx * dt;
     this.y += this.vy * dt;
 
-    if (world.dungeon.blocksShotAt(this.x, this.y)) {
+    if (!this.ghost && world.dungeon.blocksShotAt(this.x, this.y)) {
       if (this.bounces > 0) {
         this.bounce(world, px, py);
       } else {
@@ -139,6 +141,15 @@ class Projectile {
   }
 
   draw(ctx) {
+    const k = this.offset ? 1 - this.age / 0.15 : 0;
+    if (k <= 0) return this.drawShot(ctx);
+    ctx.save();
+    ctx.translate(this.offset.x * k, this.offset.y * k);
+    this.drawShot(ctx);
+    ctx.restore();
+  }
+
+  drawShot(ctx) {
     if (this.glow) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';

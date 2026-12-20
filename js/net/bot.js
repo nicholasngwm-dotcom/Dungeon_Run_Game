@@ -7,7 +7,7 @@
 // Host only, outside the shared simulation (it reads the game, never changes it).
 
 // how close each hero likes to fight (melee wades in, casters keep their distance)
-const BOT_RANGE = { warrior: 50, rogue: 56, bard: 170, priestess: 200, mage: 230, ranger: 250, rocketeer: 210, baker: 190 };
+const BOT_RANGE = { warrior: 50, rogue: 56, bard: 170, priestess: 200, mage: 230, ranger: 250, rocketeer: 210, baker: 190, cardmaster: 170, paladin: 50 };
 
 const BotPilot = {
   /**
@@ -54,19 +54,19 @@ const BotPilot = {
         near: 6,
       };
       // attack while it's in reach; a click now and then answers "pick a spot" abilities
-      if (d < want * 1.6 + 60) inp.ml = 1;
+      if (d < want * 1.6 + 60 && !hero.lettingGo) inp.ml = 1;   // (the Paladin launches his mace by letting go)
       if (mem.click <= 0) { mem.click = 0.5; inp.lp = 1; }
       // abilities every few seconds, the ultimate when it's charged and a foe is close
       if (mem.ability <= 0 && d < want * 1.8 + 80) {
         mem.ability = 2.5 + nativeRandom() * 2.5;
-        const slot = ['e', 'f'].find((s) => hero.cooldowns[s] <= 0 && hero.canAfford(s));
+        const slot = ['e', 'f'].find((s) => hero.cooldowns[s] <= 0 && hero.canAfford(s) && !hero.botSkips?.includes(s));
         if (slot) inp.p.push(slot);
       }
       if (mem.secondary <= 0 && d < want * 1.8 + 80) {
         mem.secondary = 3.5 + nativeRandom() * 2.5;
         if (hero.cooldowns.secondary <= 0) inp.rp = 1;
       }
-      if (hero.ultReady && d < 320) inp.p.push('ult');
+      if (hero.ultReady && hero.canAfford('q') && !hero.choosingFlush && d < 320) inp.p.push('ult');
       // crowded: a dodge away now and then
       if (threatD < 55 && mem.dodge <= 0) {
         mem.dodge = 2.5 + nativeRandom() * 2;

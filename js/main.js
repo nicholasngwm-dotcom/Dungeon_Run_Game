@@ -28,6 +28,7 @@ const App = {
     this.canvas = document.getElementById('game');
     this.ctx = this.canvas.getContext('2d');
     this.stage = document.getElementById('stage');
+    Settings.heroNow = () => this.game?.localPlayer?.classId ?? null;   // (each hero can have their own keys)
     this.practicePanel = document.getElementById('practice-panel');
     // fit the stage to the window before anything else, so it's never shown small in a corner
     Display.init(this.stage, this.canvas);
@@ -41,7 +42,7 @@ const App = {
       ['Stoking the fortress...', buildFortressSprites],
       ['Waking the dragon...', buildDragonLordSprites],
       ['Furnishing the keep...', () => { buildNpcSprites(); buildPropSprites(); buildPetSprites(); buildObstacleSprites(); buildBarrelSprites(); }],   // obstacles after the cover (they add to Sprites.cover)
-      ['Brewing potions...', () => { buildPotionSprites(); buildIconSprites(); buildRocketeerSprites(); buildBakerSprites(); buildUpgradeSprites(); buildForgeSprites(); }],   // the rocketeer's and baker's gear add to the weapons, items and icons
+      ['Brewing potions...', () => { buildPotionSprites(); buildIconSprites(); buildRocketeerSprites(); buildBakerSprites(); buildCardMasterSprites(); buildPaladinSprites(); buildUpgradeSprites(); buildForgeSprites(); }],   // the rocketeer's, baker's, card master's and paladin's gear add to the weapons, items and icons
       ['Rehearsing the battles...', () => MenuShowcase.start(0)],
     ];
     const started = performance.now();
@@ -179,6 +180,7 @@ const App = {
       onNpc: (kind, run, hero, prop) => this.talkTo(kind, run, hero, prop),
       onPurchase: (hero, what, ok) => Shop.onPurchase(hero, what, ok),
       onSpecial: (hero, what, ok, info) => this.onSpecial(hero, what, ok, info),
+      onTable: () => { PotionGuide.refresh(); UpgradeGuide.refresh(); ForgeGuide.refresh(); },
       onStageStart: (run) => this.saveRun(run),
       // (in multiplayer every machine gets these; only the host moves the party)
       onBossArena: (boss) => (this.mp ? this.mp.startBossPractice(boss) : this.startBossPractice(boss)),
@@ -227,7 +229,7 @@ const App = {
     switch (station.kind) {
       case 'hero': this.openPanel(); Menus.showHero(station.id, this.game.localPlayer.classId); break;
       case 'workshop': this.openPanel('workshop'); break;
-      case 'pets': this.openPanel('pets'); Menus.showPets(); break;
+      case 'pets': this.openPanel('pets'); Menus.showPets(station.pet || null); break;   // (at a pet's pen: its card stands out)
       case 'practice':
         // multiplayer: the host takes the whole party there
         if (this.mp && !this.mp.isHost) Menus.toast('ONLY THE HOST CAN OPEN THE PRACTICE RANGE', '#ffe680');
@@ -238,6 +240,7 @@ const App = {
       case 'bestiary': this.openPanel(); Bestiary.open(); break;
       case 'potions': this.openPanel(); PotionGuide.open(); break;
       case 'tome': this.openPanel(); UpgradeGuide.open(); break;
+      case 'smith': this.openPanel(); ForgeGuide.open(); break;
     }
   },
 

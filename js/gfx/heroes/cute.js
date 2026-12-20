@@ -18,11 +18,18 @@ const CUTE = {
  *  sw hair sway (x)           cf cape flutter (x)   hs hat/plume tip sway (x)
  *  ba back arm swing (x)      eyes 'open' | 'blink'
  */
-const CUTE_POSES = (() => {
+const CUTE_POSES = cutePoses();
+
+/**
+ * A set of poses: { idle, walk, stop }. ib / wb (idle and walk bob) and stride are given per frame, so a hero can have a walk and
+ * stance of their own; lift is how high the feet come, trail how much further cloth streams behind.
+ */
+function cutePoses({
+  ib = [0, 0, 1, 1, 1, 1, 0, 0], wb = [1, 0, -1, 0, 1, 0, -1, 0], stride = [3, 2, 0, -2, -3, -2, 0, 2], lift = 2, trail = 0,
+} = {}) {
   const pose = (o) => ({ b: 0, hb: 0, s: 0, lb: 0, lf: 0, sw: 0, cf: 0, hs: 0, ba: 0, eyes: 'open', ...o });
   const lag = (arr, i) => arr[(i + arr.length - 1) % arr.length];
   // idle: soft breathing, hair and cloth a frame behind, one blink
-  const ib = [0, 0, 1, 1, 1, 1, 0, 0];
   const idle = ib.map((b, i) => pose({
     b, hb: lag(ib, i),
     sw: [0, 0, 0, -1, -1, -1, 0, 0][i],
@@ -31,28 +38,33 @@ const CUTE_POSES = (() => {
     eyes: i === 6 ? 'blink' : 'open',
   }));
   // walk: 8-frame stride with passing poses, hair and capes trailing
-  const wb = [1, 0, -1, 0, 1, 0, -1, 0];
-  const stride = [3, 2, 0, -2, -3, -2, 0, 2];
   const walk = wb.map((b, i) => pose({
     b, hb: lag(wb, i), s: stride[i],
-    lb: [0, 1, 2, 1, 0, 0, 0, 0][i],
-    lf: [0, 0, 0, 0, 0, 1, 2, 1][i],
+    lb: [0, lift - 1, lift, lift - 1, 0, 0, 0, 0][i],
+    lf: [0, 0, 0, 0, 0, lift - 1, lift, lift - 1][i],
     sw: [-1, -2, -2, -1, -1, -2, -2, -1][i],
-    cf: [-1, -2, -3, -2, -1, -2, -3, -2][i],
+    cf: [-1, -2, -3, -2, -1, -2, -3, -2][i] - trail,
     hs: [-1, -1, -2, -1, -1, -1, -2, -1][i],
     ba: -Math.round(stride[i] / 2),
   }));
-  return { idle, walk };
-})();
+  // stop: the feet are planted but cape, hair and plume swing on past, then fall back
+  const stop = [1, 2, 1, 0, 0].map((b, i) => pose({
+    b: ib[0] + b, hb: ib[0] + [0, 2, 2, 1, 0][i],
+    sw: [1, 2, 1, 0, 0][i],
+    cf: [1, 3, 2, 0, -1][i],
+    hs: [1, 2, 1, 0, -1][i],
+  }));
+  return { idle, walk, stop };
+}
 
 /**
- * Builds { idle: [frame x8], walk: [frame x8] } where frame = { img, flash }.
- * draw(p, P) paints one pose; post(p, P) runs after the outline (soft glows).
+ * Builds { idle: [frame x8], walk: [frame x8], stop: [frame x5], sit, poses, fps } where frame = { img, flash }.
+ * draw(p, P) paints one pose; post(p, P) runs after the outline (soft glows). poses, fps: the hero's own (see cutePoses).
  */
-function buildCuteHero(draw, post) {
-  const out = {};
-  for (const [name, poses] of Object.entries(CUTE_POSES)) {
-    out[name] = poses.map((P) => {
+function buildCuteHero(draw, post, poses = CUTE_POSES, fps = CUTE.fps) {
+  const out = { poses, fps };
+  for (const [name, list] of Object.entries(poses)) {
+    out[name] = list.map((P) => {
       const p = new PixelArt(64, 64);
       draw(p, P);
       p.outline(OUTLINE, 0.5);
@@ -62,7 +74,7 @@ function buildCuteHero(draw, post) {
   }
   // sitting: the whole body 6px lower with the legs bent, breathing gently (two frames)
   CUTE_SITTING = true;
-  out.sit = [CUTE_POSES.idle[0], CUTE_POSES.idle[3]].map((P) => {
+  out.sit = [poses.idle[0], poses.idle[3]].map((P) => {
     const p = new PixelArt(64, 64);
     p.ctx.translate(0, 6);
     draw(p, { ...P, s: 0, lb: 0, lf: 0, ba: 0 });
@@ -78,7 +90,7 @@ function buildCuteHero(draw, post) {
 /** The frame a hero (or anything using hero frames) shows at `time`. */
 function heroFrame(frames, moving, time) {
   const list = moving ? frames.walk : frames.idle;
-  return list[Math.floor(time * CUTE.fps[moving ? 'walk' : 'idle']) % list.length];
+  return list[Math.floor(time * (frames.fps || CUTE.fps)[moving ? 'walk' : 'idle']) % list.length];
 }
 
 /** Shifts polygon points by (dx, dy). */

@@ -1,5 +1,5 @@
 // Knight (class id 'warrior'): LMB side-to-side sword swings, RMB (hold) carried barrier shield
-// (also stops ground shockwaves), E spin attack, F stunning charge, Q world-cutting slash.
+// (also stops ground shockwaves), E piercing slash wave, F straight stunning charge, Q world-cutting slash.
 
 // pixel effect colours, outer edge first: steel and white with the knight's red and gold
 const KNIGHT_FX = {
@@ -13,6 +13,7 @@ const KNIGHT_FX = {
 };
 
 const SWING_TIME = 0.16;      // seconds the blade takes to sweep a combo slash
+const CHOP_TIME = 0.5;        // bringing the cleave down, and getting the blade back up
 const SLASH_FX_LIFE = 0.28;   // the slash effect lingers a little past the blade
 /** Ease-out shared by the blade and the slash effect, so they sweep together. */
 const swingEase = (u) => 1 - (1 - u) ** 3;
@@ -23,29 +24,28 @@ class Warrior extends Player {
     const c = this.cfg;
     this.weapon = Sprites.weapons.greatblade;
     this.maxCooldowns = {
-      primary: c.combo.cooldown, secondary: c.barrier.breakCooldown, e: c.spin.cooldown,
+      primary: c.combo.cooldown, secondary: c.barrier.breakCooldown, e: c.wave.cooldown,
       f: c.charge.cooldown, dodge: this.dodgeCooldown,
     };
-    this.icons = { primary: 'COMBO', secondary: 'SHIELD', e: 'SPIN', f: 'CHARGE', q: 'CLEAVE' };
-    this.swingTime = 0;
+    this.icons = { primary: 'COMBO', secondary: 'SHIELD', e: 'WAVE', f: 'CHARGE', q: 'CLEAVE' };
+    this.swingTime = -1;
     this.swingDir = 1;     // which way the next swing sweeps (flips every swing)
     this.bash = null;     // shield bash lunge in progress
     this.bashCooldown = 0;
     this.barrier = new KnightBarrier(this); // carried shield wall, raised with RMB
-    this.spin = null;
     this.charge = null;
     this.cleave = null;    // ult power-up
+    this.chop = 0;         // seconds left of bringing the cleave down (looks only)
     this.hitsTaken = 0;    // Tanker passive: hits since the last automatic block
     this.chargeCharges = c.charge.charges;  // F uses stored up
     this.chargeRecharge = 0;                // seconds until the next one refills
   }
 
-  get channeling() { return !!(this.spin || this.cleave); }
+  get channeling() { return !!this.cleave; }
   get ignoresContact() { return !!(this.charge || this.bash); }
 
   get moveMultiplier() {
     if (this.cleave) return this.cfg.ult.moveMultiplier;
-    if (this.spin) return this.cfg.spin.moveMultiplier;
     if (this.shielding) return this.cfg.barrier.moveMultiplier;
     return 1;
   }
@@ -210,71 +210,93 @@ class Warrior extends Player {
     if (b.t >= c.time) this.bash = null;
   }
 
-  // ---------- E: spin ----------
+  // ---------- E: slash wave ----------
 
-  abilityE() {
-    const c = this.cfg.spin;
+  /** One great swing throws a crescent of steel down the aim: it cuts through everything in its way and slows it. */
+  abilityE(world) {
+    const c = this.cfg.wave;
     this.cooldowns.e = c.cooldown;
-    this.spin = { t: 0, tick: 0 };
-    Sound.play('whirlwindStart');
+    this.cooldowns.primary = Math.max(this.cooldowns.primary, 0.25);
+    this.throwWave(world);
+    // Echoing Slash (an endless card): a smaller, weaker wave follows
+    if (Endless.level(this, 'echoingSlash')) this.echoAt = world.time + CONFIG.endless.echoingSlash.delay;
   }
 
-  /** While spinning, E cancels the spin (in updateSpin) rather than being refused as on cooldown. */
-  tryAbility(slot, world, fn) {
-    if (slot === 'e' && this.spin) return;
-    super.tryAbility(slot, world, fn);
+  /** Swings a wave off the blade towards the aim. damage, size: multipliers on the normal wave's. */
+  throwWave(world, { damage = 1, size = 1 } = {}) {
+    const c = this.cfg.wave;
+    this.swingTime = SWING_TIME;
+    this.swingDir *= -1;
+    const a = this.aim;
+    const life = c.range / c.speed;
+    const radius = c.radius * size;
+    world.playerProjectiles.push(new Projectile({
+      x: this.pivotX + Math.cos(a) * 8, y: this.pivotY + Math.sin(a) * 8,
+      vx: Math.cos(a) * c.speed, vy: Math.sin(a) * c.speed,
+      radius, damage: c.damage * damage, life, pierce: Infinity, knockback: c.knockback,
+      aura: (ctx, p) => Warrior.drawWave(ctx, p, life),
+      fx: (p, dt, w) => {
+        // sparks shed off both tips
+        for (const side of [-1, 1]) {
+          if (vrand(0, 1) > dt * 30) continue;
+          const t = Math.atan2(p.vy, p.vx) + side * 1.2;
+          w.effects.burst(p.x + Math.cos(t) * radius, p.y + Math.sin(t) * radius, { count: 1, colors: KNIGHT_FX.sparks, speed: [10, 50], life: [0.15, 0.35], size: [2, 3] });
+        }
+      },
+      onStrike: (p, w, t) => {
+        Warrior.cutFx(w, t.hx, t.hy, Math.atan2(p.vy, p.vx) + Math.PI / 2);
+        if (!t.dead) Forge.slow(t, c.slow, w, 'SLOWED');
+      },
+      onHit: (p, w) => w.effects.burst(p.x, p.y, { count: 14, colors: KNIGHT_FX.sparks, speed: [60, 180], life: [0.15, 0.35], size: [2, 3] }),
+    }));
+    if (this === world.localPlayer) world.shake(3, 0.12);
+    Sound.play('slashWave');
   }
 
-  updateSpin(dt, world) {
-    const s = this.spin;
-    const c = this.cfg.spin;
-    // the cooldown stays full while spinning, so it only starts once the spin ends or is cancelled
-    this.cooldowns.e = c.cooldown;
-    // press E again to stop spinning (ignoring the frame it started)
-    if (s.t > 0 && Input.pressed('e')) {
-      this.spin = null;
-      return;
+  /** The wave in flight: a bright crescent bowed forward, two fainter ones trailing it; it opens out as it leaves the blade and thins at the end. */
+  static drawWave(ctx, p, life) {
+    const a = Math.atan2(p.vy, p.vx);
+    const grow = Math.min(1, 0.45 + p.age / 0.12);
+    const fade = clamp((life - p.age) / 0.18, 0, 1);
+    const k = p.radius / CONFIG.classes.warrior.wave.radius;   // (Echoing Slash's is smaller)
+    const r = (p.radius + 8 * k) * grow;
+    const at = (back) => [p.x - Math.cos(a) * back * k, p.y - Math.sin(a) * back * k];
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const [back, alpha] of [[44, 0.18], [28, 0.35]]) {
+      ctx.globalAlpha = alpha * fade;
+      PFX.slash(ctx, ...at(back), r * 0.92, a - 1.1, a + 1.1, 14 * k, KNIGHT_FX.slashGlow, 2, true);
     }
-    s.t += dt;
-    s.tick -= dt;
-    if (s.tick <= 0) {
-      s.tick = c.tick;
-      this.hitCircle(world, this.x, this.hy, c.radius, c.damage, { knockback: c.knockback, sound: 'hit' });
-      Sound.play('whirlwindSpin', 0.15);
-    }
-    if (s.t >= c.duration) this.spin = null;
+    ctx.globalAlpha = 0.5 * fade;
+    PFX.slash(ctx, ...at(12), r + 4, a - 1.25, a + 1.25, 30 * k, KNIGHT_FX.slashGlow, 2, true);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = fade;
+    PFX.slash(ctx, ...at(12), r, a - 1.2, a + 1.2, 18 * k, KNIGHT_FX.slash, 2, true);
+    ctx.restore();
   }
 
   // ---------- F: charge ----------
 
-  abilityF() {
+  abilityF(world) {
     const c = this.cfg.charge;
     this.chargeCharges--;
     if (this.chargeRecharge <= 0) this.chargeRecharge = c.cooldown;
     this.cooldowns.f = this.chargeCharges > 0 ? 0 : this.chargeRecharge;
-    this.charge = { t: 0, angle: this.aim, dashing: false, hit: new Set(), pinned: [] };
-    this.busy = c.windup + c.time;
-    Sound.play('chargeWindup');
+    this.charge = { t: 0, angle: this.aim, hit: new Set(), pinned: [] };
+    world.effects.smoke(this.x, this.y + 4, { count: 7, radius: 14, life: 0.55, rise: 8, colors: ['#3a3028', '#6a5a48', '#9a8a72'] });
+    if (this === world.localPlayer) world.shake(4, 0.2);
+    Sound.play('chargeRush');
   }
 
+  /** Off at once, dead straight the way he was aiming, until it has run its distance, meets a wall head on, or F is pressed again. */
   updateCharge(dt, world) {
     const ch = this.charge;
     const c = this.cfg.charge;
     ch.t += dt;
-    if (!ch.dashing) {
-      ch.angle = this.aim;
-      this.facing = Math.cos(ch.angle) >= 0 ? 1 : -1;
-      if (Math.random() < 0.5) world.effects.burst(this.x, this.y, { count: 1, colors: ['#c9d3dd', '#8a7a6a'], speed: [20, 60], life: [0.2, 0.3] });
-      if (ch.t >= c.windup) {
-        ch.dashing = true;
-        world.effects.smoke(this.x, this.y + 4, { count: 7, radius: 14, life: 0.55, rise: 8, colors: ['#3a3028', '#6a5a48', '#9a8a72'] });
-        Sound.play('chargeRush');
-        world.shake(4, 0.2);
-      }
-      return;
-    }
-    const speed = c.distance / c.time;
-    const blocked = this.blockedAhead(world.dungeon.move(this, Math.cos(ch.angle) * speed * dt, Math.sin(ch.angle) * speed * dt), ch.angle);
+    this.busy = Math.max(this.busy, 0.05);   // (nothing else while he charges)
+    this.facing = Math.cos(ch.angle) >= 0 ? 1 : -1;
+    const hit = world.dungeon.move(this, Math.cos(ch.angle) * c.speed * dt, Math.sin(ch.angle) * c.speed * dt);
+    const blocked = this.blockedAhead(hit, ch.angle);
     const pin = Upgrades.has(this, 'pinningCharge') ? UPGRADE_BY_ID.pinningCharge : null;
     for (const t of world.getTargets()) {
       if (ch.hit.has(t)) continue;
@@ -296,7 +318,14 @@ class Warrior extends Player {
     }
     if (ch.pinned.length && this.carryPinned(world, blocked)) return;   // smashed into a wall: the charge stops dead
     this.afterimage(world, 0.2, 0.4);
-    if (ch.t >= c.windup + c.time) {
+    const bonk = this.blockedAhead(hit, ch.angle, 0.7);   // square into a wall: he pulls up short (at a slant he slides along it)
+    if (bonk) {
+      world.effects.smoke(this.x + Math.cos(ch.angle) * 14, this.y, { count: 5, radius: 10, life: 0.45, rise: 8, colors: ['#3a3028', '#6a5a48', '#9a8a72'] });
+      if (this === world.localPlayer) world.shake(3, 0.12);
+      Sound.play('shieldBash', 0.05);
+    }
+    if (bonk || ch.t >= c.distance / c.speed || (ch.t > 0.1 && Input.pressed('f'))) {
+      if (Input.pressed('f')) Input.consume('f');
       this.releasePinned(world);
       this.charge = null;
     }
@@ -304,9 +333,9 @@ class Warrior extends Player {
 
   // ---------- Pinning Charge (upgrade) ----------
 
-  /** True if a move's collision stopped it going the way it was headed (not just sliding along a wall). */
-  blockedAhead(hit, angle) {
-    return (hit.hitX && Math.abs(Math.cos(angle)) > 0.3) || (hit.hitY && Math.abs(Math.sin(angle)) > 0.3);
+  /** True if a move's collision stopped it going the way it was headed (not just sliding along a wall; `square`: how head on it has to be). */
+  blockedAhead(hit, angle, square = 0.3) {
+    return (hit.hitX && Math.abs(Math.cos(angle)) > square) || (hit.hitY && Math.abs(Math.sin(angle)) > square);
   }
 
   /**
@@ -427,6 +456,7 @@ class Warrior extends Player {
     if (cl.t < c.powerTime && !release) return;
     const power = this.cleavePower;
     this.cleave = null;
+    this.chop = CHOP_TIME;
     this.cooldowns.primary = 0.3; // so the releasing click doesn't also swing
     const mult = lerp(c.minPower, 1, power);
     const width = c.width * lerp(0.6, 1, power);
@@ -507,7 +537,11 @@ class Warrior extends Player {
   updateAbility(dt, world) {
     this.updateChargeCharges(dt);
     this.swingTime -= dt;
-    if (this.spin) this.updateSpin(dt, world);
+    this.chop -= dt;
+    if (this.echoAt && world.time >= this.echoAt) {
+      if (world.time < this.echoAt + 0.5) this.throwWave(world, CONFIG.endless.echoingSlash);   // (not if he fell in between)
+      this.echoAt = 0;
+    }
     if (this.charge) this.updateCharge(dt, world);
     if (this.cleave) this.updateCleave(dt, world);
     this.bashCooldown -= dt * this.abilityHaste;
@@ -525,15 +559,6 @@ class Warrior extends Player {
       PFX.ring(ctx, this.x, this.y - 2, 30, 16, `rgba(138, 184, 255, ${a})`, 2, { dash: [5, 3], spin: this.animTime * 1.5 });
       if (this.fieldFlash > 0) PFX.disc(ctx, this.x, this.y - 2, 30, 16, 'rgba(138, 184, 255, 0.18)', 2);
       ctx.restore();
-    }
-    if (this.spin) {
-      // the spin's reach: a dashed steel ring turning with the blade
-      PFX.ring(ctx, this.x, this.y, this.cfg.spin.radius, this.cfg.spin.radius, 'rgba(228, 231, 238, 0.45)', 2, { dash: [4, 3], spin: this.spin.t * 3 });
-    }
-    if (this.charge && !this.charge.dashing) {
-      const c = this.cfg.charge;
-      const end = { x: this.x + Math.cos(this.charge.angle) * c.distance, y: this.y + Math.sin(this.charge.angle) * c.distance };
-      PFX.lane(ctx, this.x, this.y, end.x, end.y, c.width, this.charge.t / c.windup, KNIGHT_FX.lane);
     }
     if (this.cleave) {
       const c = this.cfg.ult;
@@ -575,6 +600,7 @@ class Warrior extends Player {
   }
 
   onHitTaken() {
+    if (this.hitsTaken === this.cfg.passive.hits - 1) this.tankerAt = this.animTime;   // ready now: his barrier goes up
     this.hitsTaken = Math.min(this.cfg.passive.hits, this.hitsTaken + 1);
   }
 
@@ -584,16 +610,7 @@ class Warrior extends Player {
     this.hitsTaken = 0;
     this.invulnerable = CONFIG.player.hurtInvulnerability;
     world.effects.text(this.hx, this.hy - 30, 'BLOCKED!', { color: '#ffd34a', size: 10, life: 0.9 });
-    world.effects.burst(this.hx, this.hy - 6, { count: 18, colors: ['#ffd34a', '#fff2a0', '#c8c0b0'], speed: [60, 180], life: [0.2, 0.45] });
-    const x = this.hx;
-    const y = this.hy - 6;
-    world.effects.add(0.35, (ctx, t) => {
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      const r = 16 + t * 26;
-      PFX.ring(ctx, x, y, r, r, `rgba(255, 211, 74, ${1 - t})`, 2, { thick: Math.max(1, Math.round(3 * (1 - t))) });
-      ctx.restore();
-    });
+    burstBarrier(world, 'warrior', this.x, this.y);
     world.shake(3, 0.12);
     Sound.play('blockClang');
     return true;
@@ -607,9 +624,10 @@ class Warrior extends Player {
     };
   }
 
-  /** The knight's red kite shield, glowing gold over his head while the free block is ready. */
+  /** While the free block is ready: a barrier of steel plates round him, and his red kite shield glowing gold over his head. */
   drawPassive(ctx) {
     if (!this.tankerReady || this.dead) return;
+    if (!(this.spawnShield > 0)) drawBarrierRising(ctx, 'warrior', this.x, this.y, this.animTime, this.animTime - (this.tankerAt || 0));
     const x = Math.round(this.x);
     const y = Math.round(this.y - 54 + Math.sin(this.animTime * 4) * 2);
     ctx.save();
@@ -652,28 +670,15 @@ class Warrior extends Player {
       if (Math.floor(this.animTime * 12) % 2) PFX.star(ctx, this.pivotX + Math.cos(this.animTime * 9) * r * 0.7, this.pivotY - 6 + Math.sin(this.animTime * 9) * r * 0.4, 2, '#fbe796');
       ctx.restore();
     }
-    if (this.spin) {
-      // two crescents whirling with the blade, their edges tracing the spin's reach
-      const a = this.spin.t * 22;
-      const r = this.cfg.spin.radius;
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = 0.35;
-      for (const off of [0, Math.PI]) PFX.slash(ctx, this.x, this.hy, r + 2, a + off - 2, a + off, 22, KNIGHT_FX.slashGlow, 2, true);
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.globalAlpha = 0.85;
-      for (const off of [0, Math.PI]) {
-        PFX.slash(ctx, this.x, this.hy, r, a + off - 1.7, a + off, 14, KNIGHT_FX.slash, 2, true);
-        PFX.star(ctx, this.x + Math.cos(a + off) * (r - 3), this.hy + Math.sin(a + off) * (r - 3), 3, KNIGHT_FX.flare, '#ffffff', 2);
-      }
-      ctx.restore();
-    }
   }
 
-  /** Ability outlines while a key is held: the spin's reach, the charge's lane, the cleave's line. */
-  /** Spin: a steel ring round him. Charge: an orange dash. Cleave: a golden beam. */
+  /** Ability outlines while a key is held: the wave's and the charge's lanes, the cleave's line. */
+  /** Wave: a steel lane. Charge: an orange dash. Cleave: a golden beam. */
   abilityPreview(slot) {
-    if (slot === 'e') return { circle: { x: this.x, y: this.hy, r: this.cfg.spin.radius, self: true }, rgb: '228, 231, 238' };
+    if (slot === 'e') {
+      const c = this.cfg.wave;
+      return { lane: { x: this.pivotX, y: this.pivotY, angle: this.aim, length: c.range, width: c.radius * 2, arrow: true }, rgb: '228, 231, 238' };
+    }
     if (slot === 'f') {
       const c = this.cfg.charge;
       return { lane: { x: this.x, y: this.y, angle: this.aim, length: c.distance, width: c.width, arrow: true }, rgb: '255, 176, 96' };
@@ -685,17 +690,104 @@ class Warrior extends Player {
     return null;
   }
 
-  weaponAngle() {
-    if (this.spin) return this.spin.t * 22;
-    if (this.charge) return this.charge.angle;
-    if (this.cleave) return -Math.PI / 2 + 0.3 * this.facing;
-    if (this.swingTime > 0) {
-      // follows the slash effect across the same arc
-      const half = (this.cfg.combo.arcDegrees * DEG) / 2;
-      const t = 1 - this.swingTime / SWING_TIME;
-      return this.aim + lerp(-half, half, swingEase(t)) * this.swingDir;
+  // ---------- drawing: the raised shield ----------
+
+  /** Braced behind the shield (also for the moment it takes to lower). */
+  get guarding() { return !this.riding && !this.charge && !this.cleave && this.swingTime <= 0 && (this.barrier.raised || this.barrier.raise > 0.5); }
+
+  /** Shield out in front of him: guarding, or charging in behind it. */
+  get braced() { return this.guarding || (!!this.charge && !this.riding); }
+
+  get striding() { return super.striding || !!((this.charge || this.bash) && !this.riding); }
+  get armsLive() { return !this.braced && super.armsLive; }
+  get twoHanded() { return !!this.cleave || this.chop > 0; }
+
+  get weaponSpot() { return this.braced ? null : super.weaponSpot; }
+  get shieldAtSide() { return !this.braced && !this.twoHanded; }
+
+  currentFrame() {
+    return this.braced ? this.bodyFrame(this.frames.guard) : super.currentFrame();
+  }
+
+  /** The shield he holds up, out towards the aim; it comes up from his side, and a bash thrusts it forward. */
+  drawHeldShield(ctx) {
+    const sh = this.frames.shield;
+    const k = this.charge ? 1 : this.barrier.raise;
+    const aim = this.charge ? this.charge.angle : this.aim;
+    const reach = 13 + (this.bash ? 6 : 0);
+    const x = this.x + lerp(-8 * this.facing, this.facing * Math.max(Math.abs(Math.cos(aim)) * reach + 2, Math.sin(aim) < -0.8 ? 13 : 0), k);   // (aiming up, it shows past his side)
+    const y = this.y - lerp(14, 21, k) + Math.sin(aim) * reach * 0.5 * k;
+    drawRotated(ctx, this.barrier.flash > 0 ? sh.flash : sh.img, x, y, sh.pivotX, sh.pivotY, 0);
+  }
+
+  /** While guarding: the blade drawn back over his shoulder, and the shield behind him only when he faces away. */
+  drawFrame(ctx, frame, anchor, alpha) {
+    if (!this.braced || this.seat) return super.drawFrame(ctx, frame, anchor, alpha);
+    const away = Math.sin(this.charge ? this.charge.angle : this.aim) < -0.8;
+    const f = this.facing;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    drawRotated(ctx, this.weapon.img, this.x - f * 7, this.y - 14, this.weapon.pivotX, this.weapon.pivotY, -Math.PI / 2 - 0.75 * f, f < 0);
+    if (away) this.drawHeldShield(ctx);
+    ctx.restore();
+    super.drawFrame(ctx, frame, anchor, alpha);
+    if (away) return;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    this.drawHeldShield(ctx);
+    ctx.restore();
+  }
+
+  /** (The guard pose draws its own sword.) */
+  drawWeapon(ctx) {
+    if (this.braced) return;
+    super.drawWeapon(ctx);
+    const k = this.habit;
+    if (k === null || k < 0.3 || k > 0.7 || !this.armsLive) return;
+    // looking his blade over: a glint runs up it
+    const { hand: [hx, hy], angle } = this.armPose();
+    const along = lerp(10, 44, (k - 0.3) / 0.4);
+    PFX.star(ctx, this.x + this.facing * (hx + Math.cos(angle) * along), this.y + hy + this.bob + Math.sin(angle) * along, 3, '#9ad0ff', '#ffffff', 2);
+  }
+
+  /** (For drawing him without live arms: armPose moves the sword otherwise.) */
+  heldAngle() { return this.hold.rest; }
+
+  /** Swings from the shoulder, the arm sweeping round with the blade and on a little past it; the cleave goes up in both hands. */
+  armPose() {
+    const { rest: restAngle, attack, lean, arm } = this.hold;
+    const rest = this.restHand;
+    const [sx, sy] = arm.shoulder;
+    const aim = clamp(this.localAim, -Math.PI / 2, Math.PI / 2);
+    const out = (a, r) => [sx + Math.cos(a) * r, sy + Math.sin(a) * r];
+    const both = (hand, angle) => ({ hand, angle, off: [hand[0] - Math.cos(angle) * 5, hand[1] - Math.sin(angle) * 5], side: -1, offSide: -1 });
+    const over = [[6, -42], -2.3];   // up over his head, the blade hanging down his back
+    if (this.cleave) {
+      const k = easeInOut(this.cleave.t / 0.3);
+      const shake = this.cleavePower * Math.sin(this.animTime * 55) * 0.05;
+      return both(lerpPoint(rest, over[0], k), lerp(restAngle, over[1], k) + shake);
     }
-    return this.aim - 0.5 * this.facing;
+    if (this.chop > 0) {
+      const t = 1 - this.chop / CHOP_TIME;
+      const down = aim * 0.6 + 0.35;
+      const cut = 1 - (1 - clamp(t / 0.2, 0, 1)) ** 3;
+      const back = easeInOut((t - 0.6) / 0.4);
+      const hand = lerpPoint(over[0], out(down, 12), cut);
+      return both(lerpPoint(hand, rest, back), lerp(lerp(over[1], down, cut), restAngle, back));
+    }
+    const habit = this.habit;
+    if (habit !== null) {
+      const k = easeInOut(Math.min(habit, 1 - habit) / 0.25);
+      return { hand: lerpPoint(rest, [12, -19], k), angle: lerp(restAngle, -Math.PI / 2 + 0.12, k) };
+    }
+    const k = easeInOut((this.swingTime + 0.42) / 0.28);   // held out through the next swing's cooldown, then back to rest
+    if (k <= 0) return { hand: rest, angle: restAngle };
+    const half = (this.cfg.combo.arcDegrees * DEG) / 2;
+    const dir = this.swingDir * this.facing;
+    const through = easeInOut(-this.swingTime / 0.12) * 0.22;
+    const turn = (lerp(-half, half, swingEase(clamp(1 - this.swingTime / SWING_TIME, 0, 1))) + through) * dir;
+    const middle = attack + aim * lean;
+    return { hand: lerpPoint(rest, out(middle + turn * 0.75, 12), k), angle: lerp(restAngle, middle + turn, k), side: middle + turn > 0.9 ? -1 : 1 };
   }
 }
 
@@ -787,21 +879,27 @@ class KnightBarrier {
     const { ax, ay, bx, by } = this;
     const k = 2;
     const n = Math.max(2, Math.round(dist(ax, ay, bx, by) / k));
-    const seamEvery = Math.max(1, Math.round(n / 5));
+    const plate = Math.max(2, Math.round(n / 5));   // steel plates laid like bricks, as on his barrier: how wide (in steps)...
+    const course = 10;                              // ...and how tall
     const s = (this.age * 0.8) % 1;            // a band of light sweeping up the wall
     const h = PFX.snap(top + foot, k);
     ctx.save();
     ctx.globalAlpha = this.raise;
     ctx.globalCompositeOperation = 'lighter';
     const fill = this.flash > 0 ? 'rgba(235, 240, 255, 0.5)' : `rgba(150, 175, 225, ${0.12 + 0.18 * frac})`;
-    const seam = `rgba(228, 231, 238, ${0.25 + 0.3 * frac})`;
+    const seam = `rgba(226, 84, 76, ${0.3 + 0.35 * frac})`;
     const edge = `rgba(240, 244, 255, ${0.65 + Math.sin(this.age * 12) * 0.15})`;
     const band = `rgba(228, 231, 238, ${0.5 * (1 - s)})`;
     for (let i = 0; i <= n; i++) {
       const x = PFX.snap(lerp(ax, bx, i / n), k);
       const y0 = PFX.snap(lerp(ay, by, i / n) - top, k);
-      ctx.fillStyle = i % seamEvery === 0 ? seam : fill;
+      ctx.fillStyle = fill;
       ctx.fillRect(x, y0, k, h);
+      ctx.fillStyle = seam;
+      for (let r = 0; r * course < h; r++) {
+        const upright = (i + (r % 2) * Math.round(plate / 2)) % plate === 0;
+        ctx.fillRect(x, y0 + r * course, k, upright ? Math.min(course, h - r * course) : k);
+      }
       ctx.fillStyle = edge;
       ctx.fillRect(x, y0, k, k);
       ctx.fillRect(x, y0 + h, k, k);

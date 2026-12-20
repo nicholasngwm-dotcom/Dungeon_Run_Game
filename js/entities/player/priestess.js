@@ -443,8 +443,9 @@ class Priestess extends Player {
 
   // ---------- update & drawing ----------
 
-  get tipX() { return this.pivotX + Math.cos(this.aim) * 28; }
-  get tipY() { return this.pivotY + 4 + Math.sin(this.aim) * 20; }
+  /** The sun on the end of her scepter. */
+  get tipX() { return this.weaponPoint(23).x; }
+  get tipY() { return this.weaponPoint(23).y; }
 
   updateAbility(dt, world) {
     this.world = world; // for previews while drawing
@@ -611,6 +612,4 @@ class Priestess extends Player {
     }
     return null;
   }
-
-  get weaponReach() { return this.recoil > 0 ? 5 : 8; }
 }

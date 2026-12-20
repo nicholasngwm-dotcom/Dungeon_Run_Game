@@ -12,7 +12,7 @@ const SLIME_SMALL = { size: 32, ax: 16, ay: 26 };
 /** 8-frame idle + walk in the heroes' poses (CUTE_POSES); frames.cute makes Enemy play them at the heroes' speed. */
 function buildCuteEnemy(draw, size = 64) {
   const out = { cute: true };
-  for (const [name, poses] of Object.entries(CUTE_POSES)) {
+  for (const [name, poses] of [['idle', CUTE_POSES.idle], ['walk', CUTE_POSES.walk]]) {
     out[name] = poses.map((P) => {
       const img = PixelArt.make(size, size, (p) => draw(p, P), OUTLINE, 0.5);
       return { img, flash: PixelArt.silhouette(img) };

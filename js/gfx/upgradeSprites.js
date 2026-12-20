@@ -500,6 +500,43 @@ function buildUpgradeSprites() {
     upArrow(p, 17, 7, G[3]);
   });
 
+  U.magicReplenishment = icon((p) => {
+    // a magic card springing back to hand, a green plus beside it
+    for (let a = 0.6; a < 3.6; a += 0.3) p.rect(9 + Math.cos(a) * 8, 10 + Math.sin(a) * 8, 2, 2, a < 2 ? '#cc3a40' : '#7c1420');
+    p.poly([[0, 10], [2, 5], [6, 9]], '#cc3a40');
+    p.rect(5, 1, 10, 13, OUTLINE);
+    p.rect(6, 2, 8, 11, '#fffaf0');
+    paintPip(p, 'heart', 7, 4, '#c01c2c');
+    p.rect(15, 12, 2, 6, '#8cff9a'); p.rect(13, 14, 6, 2, '#8cff9a');
+  });
+  U.staffSlam = icon((p) => {
+    // the staff driven into the floor, the healing shockwave running out
+    p.ellipse(10, 16, 9.5, 3.5, '#6e121e');
+    p.ellipse(10, 16, 7, 2, '#cc3a40');
+    p.ellipse(10, 16, 3, 1, '#fbf4e6');
+    p.rect(9, 4, 2, 13, '#26212a');
+    p.rect(9, 4, 1, 13, '#5c505c');
+    p.circle(10, 4, 3.5, G[2]);
+    p.circle(10, 4, 2, '#fbf4e6');
+    p.rect(9, 3, 2, 2, '#c01c2c');
+    p.rect(8, 10, 4, 1, G[3]);
+  });
+
+  U.powerThrow = icon((p) => {
+    // the sun shield hurtling along, streaks of light behind it
+    for (const [y, w, c] of [[4, 7, G[3]], [8, 5, G[2]], [12, 5, G[3]], [16, 7, G[2]]]) p.rect(0, y, w, 2, c);
+    drawSunShield(p, 12, 10, 7);
+  });
+  U.followMe = icon((p) => {
+    // the dome on the move: an arrow under it, a healing cross inside
+    for (let y = 2; y <= 13; y++) { const w = 8 * Math.sqrt(1 - ((13 - y) / 12) ** 2); p.rect(10 - w, y, w * 2, 1, PALADIN_LOOK.blue[2]); }
+    for (let a = Math.PI; a < TAU; a += 0.1) p.rect(10 + Math.cos(a) * 8, 13 + Math.sin(a) * 11, 1, 1, G[3]);
+    p.rect(9, 5, 2, 7, '#8cff9a');
+    p.rect(7, 7, 6, 2, '#8cff9a');
+    p.rect(3, 15, 10, 2, G[2]);
+    p.poly([[12, 13], [17, 16], [12, 19]], G[3]);
+  });
+
   // ---------- the dark trader's ----------
   const SHADOW = ['#06040c', '#1e1430', '#342456', '#4a3478'];
   U.darkMinions = icon((p) => {
@@ -533,6 +570,327 @@ function buildUpgradeSprites() {
     p.line(2, 2, 18, 14, L[2], 1);
     p.poly([[2, 2], [9, 1], [14, 3], [8, 3.5], [3, 5]], S[4]);
     p.rect(3, 2, 8, 1, S[5]);
+  });
+
+  // ---------- the endless dungeon's own cards (js/game/endless.js) ----------
+  U.sharpenedEdge = icon((p) => {
+    // a sword drawn across a whetstone, sparks flying off the edge
+    p.poly([[1, 14], [14, 14], [18, 18], [5, 18]], S[2]);
+    p.poly([[1, 14], [14, 14], [15, 15], [2, 15]], S[3]);
+    p.line(5, 12, 16, 1, S[4], 2);
+    p.line(5, 12, 16, 1, S[5], 1);
+    p.line(3, 9, 8, 14, G[2], 2);
+    p.line(2, 15, 4, 13, R[3], 2);
+    for (const [x, y, c] of [[12, 11, FIRE[2]], [14, 9, FIRE[3]], [15, 12, FIRE[1]], [17, 10, FIRE[2]], [11, 13, FIRE[3]]]) p.px(x, y, c);
+  });
+  U.quickHands = icon((p) => {
+    // a gloved fist punching right, two fading after-images trailing behind it
+    for (const [x, c] of [[1, '#7a4a1e'], [4, '#b8742a']]) p.round(x, 6, 8, 8, c, 2);
+    p.rect(6, 7, 4, 7, R[3]);
+    p.rect(6, 7, 1, 7, G[2]);
+    p.round(9, 5, 9, 10, SK[2], 2);
+    for (const y of [7, 10, 12]) p.rect(13, y, 5, 1, SK[1]);
+    p.round(9, 4, 6, 4, SK[3], 1);
+    for (const [y, w] of [[2, 7], [17, 9]]) p.rect(2, y, w, 1, '#fff2a0');
+  });
+  U.ironSkin = icon((p) => {
+    // an iron chest, muscled like a breastplate and riveted, a bright heart-high gleam
+    p.poly([[2, 4], [7, 2], [8, 4], [12, 4], [13, 2], [18, 4], [18, 9], [15, 10], [14, 18], [6, 18], [5, 10], [2, 9]], S[3]);
+    p.round(5, 5, 5, 5, S[4], 1);
+    p.round(10, 5, 5, 5, S[4], 1);
+    p.rect(9, 5, 2, 13, S[2]);
+    p.rect(5, 10, 10, 1, S[1]);
+    p.rect(6, 13, 8, 1, S[2]);
+    p.rect(6, 16, 8, 1, S[2]);
+    p.rect(6, 6, 2, 1, '#ffffff');
+    p.px(6, 7, '#ffffff');
+    p.rect(8, 2, 4, 2, SK[2]);
+    for (const [x, y] of [[3, 6], [16, 6], [7, 12], [12, 12]]) p.px(x, y, S[0]);
+  });
+  U.keenEye = icon((p) => {
+    // a hawk's amber eye under a heavy brow, a glint on it
+    p.poly([[1, 10], [6, 5], [14, 5], [19, 10], [14, 15], [6, 15]], '#fff6e0');
+    p.circle(10, 10, 4, '#d87a1e');
+    p.circle(10, 10, 3, G[2]);
+    p.rect(9, 7, 2, 7, OUTLINE);
+    p.rect(11, 8, 2, 2, '#ffffff');
+    p.poly([[1, 7], [6, 2], [15, 2], [19, 6], [14, 5], [6, 5], [2, 9]], L[3]);
+    for (const x of [5, 10, 14]) p.rect(x, 16, 1, 2, L[4]);
+  });
+  U.quickFeet = icon((p) => {
+    // a winged boot
+    p.rect(8, 3, 6, 10, L[3]);
+    p.round(8, 11, 10, 5, L[3], 1);
+    p.rect(7, 2, 8, 2, G[2]);
+    p.rect(8, 16, 10, 2, L[1]);
+    p.rect(9, 5, 1, 7, L[4]);
+    p.rect(8, 11, 6, 1, G[2]);
+    p.poly([[9, 11], [1, 3], [1, 7], [3, 9], [3, 11], [6, 13], [9, 13]], '#f4f8ff');
+    p.line(2, 6, 7, 11, '#a8bcd8', 1);
+    p.line(4, 10, 7, 12, '#a8bcd8', 1);
+  });
+  U.bountyHunter = icon((p) => {
+    // a wanted poster with a skull on it, a gold coin for the reward
+    p.rect(2, 2, 13, 16, '#d8b880');
+    p.rect(3, 3, 11, 14, '#f0dcae');
+    p.rect(4, 4, 9, 1, R[3]);
+    p.round(5, 6, 7, 5, '#fffaf0', 1);
+    p.rect(6, 11, 5, 2, '#fffaf0');
+    p.rect(6, 8, 2, 2, OUTLINE);
+    p.rect(9, 8, 2, 2, OUTLINE);
+    p.px(7, 12, '#a89a88'); p.px(9, 12, '#a89a88');
+    p.rect(4, 15, 5, 1, L[3]);
+    p.px(8, 2, R[4]);
+    p.circle(14, 14, 5, OUTLINE);
+    p.circle(14, 14, 4, G[2]);
+    p.circle(14, 14, 2, G[1]);
+    p.rect(13, 12, 2, 4, G[3]);
+  });
+  U.brutalCrits = icon((p) => {
+    // a skull split by a red slash
+    p.round(3, 2, 14, 11, '#f4ead7', 3);
+    p.rect(6, 12, 8, 5, '#f4ead7');
+    p.rect(5, 7, 3, 4, OUTLINE);
+    p.rect(12, 7, 3, 4, OUTLINE);
+    p.px(6, 8, '#ff3a3a'); p.px(13, 8, '#ff3a3a');
+    p.rect(9, 11, 2, 1, OUTLINE);
+    for (const x of [8, 11]) p.rect(x, 14, 1, 3, '#8a7a68');
+    p.poly([[18, 1], [19, 3], [4, 18], [1, 18]], '#e0202a');
+    p.line(16, 4, 4, 16, '#ff9a8a', 1);
+  });
+  U.focus = icon((p) => {
+    // a head in profile, a spiral of calm in its mind
+    p.circle(9, 8, 7, '#5a7ad8');
+    p.rect(6, 12, 7, 7, '#5a7ad8');
+    p.poly([[14, 7], [18, 12], [14, 13]], '#5a7ad8');
+    p.rect(12, 12, 4, 3, '#5a7ad8');
+    p.circle(9, 8, 5, '#26305e');
+    for (let a = 0; a < TAU * 1.6; a += 0.15) p.px(9 + Math.cos(a) * (0.6 + a * 0.36), 8 + Math.sin(a) * (0.6 + a * 0.36), '#aef0ff');
+    p.px(9, 8, '#ffffff');
+  });
+  U.secondWind = icon((p) => {
+    // three curling gusts
+    const gust = (x0, x1, y, r, c) => {
+      p.rect(x0, y, x1 - x0, 2, c);
+      for (let a = Math.PI / 2; a > -Math.PI * 0.85; a -= 0.15) p.rect(x1 + Math.cos(a) * r, y - r + Math.sin(a) * r, 2, 2, c);
+    };
+    gust(2, 13, 9, 3, '#e6fbff');
+    gust(1, 8, 5, 1.5, '#8adcf0');
+    p.rect(1, 13, 13, 2, '#8adcf0');
+    for (let a = -Math.PI / 2; a < Math.PI * 0.8; a += 0.2) p.rect(13 + Math.cos(a) * 2, 15 + Math.sin(a) * 2, 2, 2, '#8adcf0');
+    p.rect(4, 17, 5, 1, '#4aa8d0');
+  });
+  U.firstStrike = icon((p) => {
+    // a blade stabbing in, a burst where it lands
+    star(p, 13, 6, 6, FIRE[1]);
+    p.poly([[9, 2], [13, 4], [17, 2], [15, 6], [17, 10], [13, 8], [9, 10], [11, 6]], FIRE[2]);
+    p.line(4, 15, 12, 7, S[4], 2);
+    p.line(4, 15, 12, 7, S[5], 1);
+    p.line(3, 11, 8, 16, G[2], 2);
+    p.line(1, 17, 4, 14, '#3a6ac8', 2);
+    p.rect(12, 6, 2, 2, '#ffffff');
+  });
+  U.waveBreaker = icon((p) => {
+    // a great curling wave, foam on its crest
+    p.poly([[1, 18], [1, 11], [4, 5], [9, 2], [14, 3], [17, 7], [13, 6], [10, 8], [10, 12], [13, 15], [19, 15], [19, 18]], '#2a6ac8');
+    p.poly([[3, 17], [3, 11], [6, 6], [9, 4], [8, 9], [9, 14], [13, 17]], '#4aa0f0');
+    p.line(5, 13, 7, 7, '#9ad8ff', 1);
+    p.line(5, 4, 9, 2, '#ffffff', 2);
+    p.line(9, 2, 14, 3, '#ffffff', 2);
+    p.line(14, 3, 17, 7, '#ffffff', 2);
+    for (const [x, y] of [[13, 8], [11, 14], [14, 15], [17, 15]]) p.rect(x, y, 2, 1, '#ffffff');
+    plus(p, 15, 11, '#6cff7a');
+  });
+  U.thickHide = icon((p) => {
+    // a stretched pelt, stitched round the edge
+    p.poly([[2, 2], [6, 4], [8, 1], [12, 1], [14, 4], [18, 2], [16, 8], [16, 12], [18, 18], [13, 16], [10, 19], [7, 16], [2, 18], [4, 12], [4, 8]], L[3]);
+    p.poly([[7, 5], [13, 5], [14, 9], [13, 14], [10, 16], [7, 14], [6, 9]], L[4]);
+    for (const [x, y] of [[5, 5], [14, 5], [5, 9], [14, 9], [5, 13], [14, 13], [9, 3], [8, 15], [11, 15]]) p.px(x, y, '#f0d8a8');
+    for (const [x, y] of [[8, 7], [11, 8], [9, 11], [12, 12]]) p.rect(x, y, 2, 1, L[2]);
+  });
+  U.premiumMilk = icon((p) => {
+    // a glass bottle of milk with a blue label and a gold cap
+    p.rect(7, 1, 6, 3, G[2]);
+    p.rect(8, 4, 4, 3, '#c8e0f0');
+    p.poly([[8, 6], [12, 6], [15, 9], [15, 18], [5, 18], [5, 9]], '#ffffff');
+    p.rect(13, 9, 2, 9, '#c8d8ec');
+    p.rect(5, 11, 10, 5, '#3a7ad8');
+    star(p, 10, 13, 2, G[3], '#ffffff');
+    p.rect(6, 9, 1, 2, '#e0f0ff');
+  });
+  U.radialBlast = icon((p) => {
+    // a blue shockwave: two ripples round a bright burst
+    ring(p, 10, 10, 8, '#2a6ae0', 1);
+    ring(p, 10, 10, 7.4, '#5aa8ff', 1);
+    star(p, 10, 10, 6, '#5aa8ff');
+    p.circle(10, 10, 3, '#9ad0ff');
+    p.circle(10, 10, 2, '#ffffff');
+    for (const [x, y] of [[6, 6], [14, 6], [6, 14], [14, 14]]) p.px(x, y, '#e6f6ff');
+  });
+  U.revitalize = icon((p) => {
+    // a sprout growing out of a glowing green field
+    p.ellipse(10, 16, 9, 2, '#2a8a3a');
+    p.ellipse(10, 16, 6, 1, '#8aff8a');
+    p.rect(9, 8, 2, 8, '#3a9a3a');
+    p.poly([[10, 10], [3, 9], [1, 3], [7, 4]], '#5ad85a');
+    p.poly([[10, 8], [12, 3], [18, 1], [17, 7]], '#8af07a');
+    p.line(3, 5, 8, 9, '#2a8a3a', 1);
+    p.line(16, 3, 11, 8, '#3a9a3a', 1);
+    plus(p, 15, 11, '#d8ffd0');
+  });
+  U.glassCannon = icon((p) => {
+    // a cannon of cracked blue glass on a wooden wheel, a glint at the muzzle
+    p.circle(5, 11, 4, '#5ab8dc');
+    p.poly([[3, 7], [14, 2], [18, 8], [7, 15]], '#8ad8f0');
+    p.poly([[4, 8], [14, 3], [15, 5], [5, 10]], '#e0faff');
+    p.line(13, 1, 17, 8, '#e0faff', 2);
+    p.rect(1, 13, 2, 2, '#e0faff');
+    p.line(9, 5, 11, 8, '#1a4a6a', 1);
+    p.line(11, 8, 9, 10, '#1a4a6a', 1);
+    p.line(11, 8, 14, 7, '#1a4a6a', 1);
+    p.circle(10, 14, 4, L[1]);
+    p.circle(10, 14, 3, L[4]);
+    p.rect(10, 11, 1, 7, L[2]);
+    p.rect(7, 14, 7, 1, L[2]);
+    p.px(10, 14, G[3]);
+  });
+  U.executionersMark = icon((p) => {
+    // a headsman's axe, blood on its edge
+    p.line(3, 17, 12, 2, L[3], 2);
+    p.line(3, 17, 12, 2, L[4], 1);
+    p.poly([[9, 5], [13, 3], [17, 1], [19, 7], [18, 13], [15, 17], [13, 12], [8, 10]], S[3]);
+    p.poly([[17, 1], [19, 7], [18, 13], [15, 17], [14, 14], [16, 11], [17, 7], [15, 3]], S[5]);
+    p.poly([[19, 7], [18, 13], [15, 17], [14, 14], [17, 11]], '#e0202a');
+    p.rect(10, 5, 2, 5, G[2]);
+    p.rect(2, 16, 3, 2, G[2]);
+    p.rect(12, 17, 1, 2, '#e0202a');
+  });
+  U.vampireFang = icon((p) => {
+    // a grinning mouth with two long fangs, blood on one
+    p.poly([[1, 5], [6, 2], [10, 4], [14, 2], [19, 5], [16, 14], [10, 17], [4, 14]], '#b81e38');
+    p.poly([[3, 6], [17, 6], [14, 13], [10, 15], [6, 13]], '#2a0814');
+    p.rect(4, 6, 12, 2, '#fffaf0');
+    p.poly([[4, 6], [8, 6], [6, 14]], '#fffaf0');
+    p.poly([[12, 6], [16, 6], [14, 14]], '#fffaf0');
+    p.rect(13, 11, 2, 2, '#ff3a4a');
+    p.rect(13, 15, 2, 3, '#ff3a4a');
+    p.rect(9, 6, 1, 2, '#c8b8a8');
+  });
+  U.phoenixFeather = icon((p) => {
+    // a burning tail feather, gold at the quill
+    p.poly([[3, 15], [3, 9], [8, 3], [18, 1], [17, 9], [12, 15], [6, 16]], FIRE[0]);
+    p.poly([[5, 14], [6, 9], [10, 5], [17, 2], [14, 9], [10, 13]], FIRE[1]);
+    p.poly([[8, 11], [10, 7], [15, 4], [12, 9]], FIRE[2]);
+    p.line(1, 18, 14, 5, FIRE[3], 1);
+    p.line(1, 17, 4, 14, G[2], 1);
+    for (const [x, y] of [[4, 6], [2, 7], [15, 14], [17, 12]]) p.px(x, y, FIRE[2]);
+  });
+  U.thunderGod = icon((p) => {
+    // a storm cloud throwing down a great bolt
+    p.poly([[10, 7], [15, 7], [12, 11], [16, 11], [7, 19], [9, 13], [6, 13]], G[3]);
+    p.line(11, 8, 9, 12, '#ffffff', 1);
+    for (const [x, y, r] of [[5, 6, 4], [10, 4, 3], [14, 6, 4]]) p.circle(x, y, r, '#5a5a90');
+    for (const [x, y, r] of [[5, 5, 2], [10, 3, 2], [14, 5, 2]]) p.circle(x, y, r, '#8c8cc4');
+    p.line(3, 12, 2, 15, '#8ad8ff', 1);
+    p.line(17, 13, 18, 16, '#8ad8ff', 1);
+  });
+  U.berserkersPact = icon((p) => {
+    // a horned helm, eyes burning red in its shadow
+    p.poly([[5, 9], [1, 6], [1, 1], [4, 4], [7, 5]], '#f4ead7');
+    p.poly([[14, 9], [18, 6], [18, 1], [15, 4], [12, 5]], '#f4ead7');
+    p.round(4, 4, 12, 13, S[2], 3);
+    p.round(5, 4, 10, 5, S[3], 2);
+    p.rect(5, 9, 10, 4, '#1a0408');
+    p.rect(9, 4, 2, 11, G[2]);
+    p.line(6, 10, 8, 11, '#ff3a2a', 1);
+    p.line(13, 10, 11, 11, '#ff3a2a', 1);
+    p.rect(6, 11, 2, 1, '#ffb04a'); p.rect(12, 11, 2, 1, '#ffb04a');
+    p.poly([[5, 14], [15, 14], [12, 19], [8, 19]], '#c8401e');
+    p.rect(9, 15, 2, 3, '#ff8a3a');
+  });
+  U.timeSlip = icon((p) => {
+    // a gold pocket watch, a blue arrow winding it back
+    p.rect(9, 1, 3, 3, G[1]);
+    p.circle(10, 11, 7, G[2]);
+    p.circle(10, 11, 5, '#fffaf0');
+    for (const [x, y] of [[10, 7], [14, 11], [10, 15], [6, 11]]) p.px(x, y, OUTLINE);
+    p.line(10, 11, 10, 8, '#26305e', 1);
+    p.line(10, 11, 12, 12, '#26305e', 1);
+    for (let a = Math.PI * 0.75; a < Math.PI * 1.4; a += 0.12) p.rect(10 + Math.cos(a) * 8, 11 + Math.sin(a) * 8, 2, 2, '#5ad0ff');
+    p.poly([[1, 12], [7, 15], [3, 19]], '#5ad0ff');
+  });
+  U.solarShield = icon((p) => {
+    // a round shield blazing like the sun
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * TAU;
+      p.poly([[10 + Math.cos(a - 0.35) * 6, 10 + Math.sin(a - 0.35) * 6], [10 + Math.cos(a) * 10, 10 + Math.sin(a) * 10], [10 + Math.cos(a + 0.35) * 6, 10 + Math.sin(a + 0.35) * 6]], i % 2 ? FIRE[1] : FIRE[0]);
+    }
+    p.circle(10, 10, 6, G[1]);
+    p.circle(10, 10, 5, FIRE[1]);
+    p.circle(10, 10, 4, FIRE[2]);
+    p.rect(9, 5, 2, 11, G[1]);
+    p.rect(5, 9, 11, 2, G[1]);
+    p.circle(10, 10, 2, FIRE[3]);
+  });
+  U.dragonsBreath = icon((p) => {
+    // a red dragon's head in profile, jaws wide, fire pouring out
+    p.poly([[9, 11], [14, 8], [19, 8], [17, 11], [19, 13], [17, 15], [18, 18], [12, 16]], FIRE[0]);
+    p.poly([[9, 11], [15, 10], [15, 13], [16, 16], [11, 14]], FIRE[1]);
+    p.poly([[8, 10], [13, 11], [13, 13], [9, 13]], FIRE[3]);
+    p.poly([[6, 5], [1, 4], [1, 1], [5, 2], [9, 4]], G[2]);
+    p.poly([[1, 18], [2, 10], [5, 5], [9, 3], [12, 5], [17, 5], [18, 8], [14, 9], [8, 10], [8, 13], [12, 16], [10, 18]], '#c8342a');
+    p.poly([[1, 18], [2, 12], [4, 12], [5, 18]], G[2]);
+    p.rect(8, 5, 3, 2, '#fff2a0');
+    p.px(10, 6, OUTLINE);
+    p.px(16, 6, OUTLINE);
+    for (const x of [11, 14]) p.rect(x, 9, 1, 2, '#ffffff');
+    p.px(10, 13, '#ffffff');
+  });
+  U.gambling = icon((p) => {
+    // a slot machine showing 7 7 7, its lever up
+    p.round(1, 2, 14, 17, R[3], 2);
+    p.rect(2, 3, 12, 2, G[2]);
+    for (const x of [3, 6, 9, 12]) p.px(x, 3, '#ffffff');
+    p.rect(2, 6, 12, 7, G[1]);
+    for (const x of [3, 7, 11]) {
+      p.rect(x - 1, 7, 4, 5, '#fffaf0');
+      p.rect(x - 1, 8, 3, 1, '#e0202a');
+      p.px(x + 1, 9, '#e0202a');
+      p.rect(x, 10, 1, 2, '#e0202a');
+    }
+    p.rect(5, 7, 1, 5, G[1]); p.rect(9, 7, 1, 5, G[1]);
+    p.rect(4, 15, 8, 2, OUTLINE);
+    p.rect(6, 16, 4, 1, G[3]);
+    p.rect(15, 11, 3, 2, S[3]);
+    p.rect(17, 5, 1, 7, S[4]);
+    p.circle(17, 4, 1, '#ff3a3a');
+  });
+  U.midasTouch = icon((p) => {
+    // a hand turning to gold from the fingertips, sparkling
+    for (const [x, y] of [[4, 4], [7, 2], [10, 2], [13, 4]]) p.rect(x, y, 2, 9, G[2]);
+    p.rect(4, 9, 11, 5, G[2]);
+    p.poly([[14, 12], [17, 8], [19, 9], [15, 15]], G[2]);
+    p.poly([[4, 13], [15, 13], [12, 17], [6, 17]], SK[2]);
+    for (const x of [5, 8, 11, 13]) p.px(x, 13, G[2]);
+    p.rect(6, 16, 7, 3, '#6a3aa0');
+    for (const x of [6, 9, 12]) p.rect(x, 6, 1, 4, OUTLINE);
+    p.rect(7, 2, 1, 3, G[3]);
+    star(p, 16, 3, 2, '#fff2a0', '#ffffff');
+    star(p, 2, 14, 1, '#fff2a0', '#ffffff');
+  });
+  U.echoingSlash = icon((p) => {
+    // a great steel crescent with a smaller red one following it
+    const crescent = (cx, cy, r, cut, cols) => {
+      for (let y = 0; y < N; y++) {
+        for (let x = 0; x < N; x++) {
+          const d = Math.hypot(x - cx, y - cy);
+          if (d > r || Math.hypot(x - cx + cut, y - cy) < r) continue;
+          p.px(x, y, d > r - 1.2 ? cols[2] : d > r - 2.6 ? cols[1] : cols[0]);
+        }
+      }
+    };
+    crescent(9, 9.5, 9.4, 5, [S[2], S[3], '#ffffff']);
+    crescent(2.5, 9.5, 6.2, 3.6, ['#7c1f2a', '#cc5046', '#ffb0a0']);
   });
 
   Sprites.upgrades = U;

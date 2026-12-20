@@ -96,13 +96,15 @@ function buildPoseFrames(drawFn, size, poses = HERO_POSES, tint = 0) {
 /** The playable heroes, each drawn in its own file under js/gfx/heroes/. */
 function buildHeroSprites() {
   Sprites.heroes = {
-    warrior: buildCuteHero(drawKnight),
-    ranger: buildCuteHero(drawArcher),
+    warrior: buildKnightFrames(),
+    ranger: buildArcherFrames(),
     mage: buildCuteHero(drawMage),
-    rogue: buildCuteHero(drawRogue, rogueEyeGlint),
+    rogue: buildRogueFrames(),
     priestess: buildCuteHero(drawPriestess, priestessHaloGlow),
     bard: buildCuteHero(drawBard),
     rocketeer: buildCuteHero(drawRocketeer),
     baker: buildCuteHero(drawBaker),
+    cardmaster: buildCardMasterFrames(),
+    paladin: buildPaladinFrames(),
   };
 }

@@ -9,23 +9,23 @@
 // castle: the boss whose room the scene is fought in (its boss only if `boss` is set), in that boss's theme.
 const SHOWCASE_SCENES = [
   { heroes: ['warrior', 'baker'], army: ['zombie', 'skeleton', 'zombie', 'skeletonWarrior', 'undeadKnight', 'zombie'], size: 8 },
-  { heroes: ['mage', 'rocketeer'], boss: 'golem' },
-  { heroes: ['ranger', 'bard'], army: ['wraith', 'ghost', 'wraith', 'skeleton', 'candlehead'], size: 8 },
+  { heroes: ['mage', 'rocketeer', 'paladin'], boss: 'golem' },
+  { heroes: ['ranger', 'bard', 'cardmaster'], army: ['wraith', 'ghost', 'wraith', 'skeleton', 'candlehead'], size: 8 },
   { heroes: ['rogue', 'priestess'], boss: 'phantom' },
   // the whole party in the Deathbringer's dark room
-  { heroes: ['warrior', 'ranger', 'mage', 'rogue', 'priestess', 'bard', 'rocketeer', 'baker'], castle: 'deathbringer', boss: 'deathbringer' },
-  { heroes: ['rocketeer', 'warrior', 'priestess'], castle: 'prince', army: ['squire', 'castleArcher', 'castleKnight', 'squire', 'maceSpinner', 'jester'], size: 9 },
-  { heroes: ['baker', 'mage', 'ranger'], castle: 'queen', boss: 'queen' },
-  { heroes: ['rogue', 'bard', 'baker'], castle: 'prince', boss: 'prince' },
-  { heroes: ['rocketeer', 'priestess', 'mage'], castle: 'princess', boss: 'princess' },
+  { heroes: ['warrior', 'ranger', 'mage', 'rogue', 'priestess', 'bard', 'rocketeer', 'baker', 'cardmaster', 'paladin'], castle: 'deathbringer', boss: 'deathbringer' },
+  { heroes: ['rocketeer', 'warrior', 'priestess', 'cardmaster'], castle: 'prince', army: ['squire', 'castleArcher', 'castleKnight', 'squire', 'maceSpinner', 'jester'], size: 9 },
+  { heroes: ['baker', 'mage', 'ranger', 'paladin'], castle: 'queen', boss: 'queen' },
+  { heroes: ['rogue', 'bard', 'baker', 'cardmaster'], castle: 'prince', boss: 'prince' },
+  { heroes: ['rocketeer', 'priestess', 'mage', 'paladin'], castle: 'princess', boss: 'princess' },
   { heroes: ['warrior', 'ranger', 'rogue', 'bard'], castle: 'king', boss: 'king' },
   // the finale: the whole party against the castle's garrison in the throne room
-  { heroes: ['warrior', 'ranger', 'mage', 'rogue', 'priestess', 'bard', 'rocketeer', 'baker'], castle: 'king',
+  { heroes: ['warrior', 'ranger', 'mage', 'rogue', 'priestess', 'bard', 'rocketeer', 'baker', 'cardmaster', 'paladin'], castle: 'king',
     army: ['squire', 'castleKnight', 'castleArcher', 'royalGuard', 'maceSpinner', 'jester', 'castleSorcerer', 'executioner'], size: 16 },
 ];
 
 // how close each hero likes to fight (melee heroes wade in, casters keep their distance)
-const SHOWCASE_RANGE = { warrior: 42, rogue: 48, bard: 170, priestess: 200, mage: 230, ranger: 260, rocketeer: 210, baker: 180 };
+const SHOWCASE_RANGE = { warrior: 42, rogue: 48, bard: 170, priestess: 200, mage: 230, ranger: 260, rocketeer: 210, baker: 180, cardmaster: 130, paladin: 44 };
 
 const MenuShowcase = {
   scene: -1,
@@ -165,13 +165,13 @@ const MenuShowcase = {
       if (p.y > bounds.bottom - T) vy -= 1;
       if (p.x < bounds.left + T) vx += 1;
       if (p.x > bounds.right - T) vx -= 1;
-      inp.ml = 1;
+      inp.ml = p.lettingGo ? 0 : 1;   // (the Paladin launches his mace by letting go)
       // a click now and then answers any "pick a spot" ability with the foe's position
       inp.lp = Math.floor(this.time * 4) !== Math.floor((this.time - dt) * 4) ? 1 : 0;
       bot.nextAbility -= dt;
       if (bot.nextAbility <= 0) {
         bot.nextAbility = 1.3 + Math.random() * 1.4;
-        inp.p.push(p.cooldowns.e <= 0 ? 'e' : 'f');
+        inp.p.push(p.cooldowns.e <= 0 || p.botSkips?.includes('f') ? 'e' : 'f');
       }
       bot.nextSecondary -= dt;
       if (bot.nextSecondary <= 0) {

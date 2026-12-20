@@ -48,7 +48,7 @@ class Game {
     this.players = [];
     // a run builds its own floors (FloorMap) and sets this.dungeon
     this.run = opts.run ? new DungeonRun(this, opts.run) : null;
-    if (!this.run) this.dungeon = opts.lobby ? new CastleKeep() : new Dungeon({});
+    if (!this.run) this.dungeon = opts.lobby ? new CastleKeep() : opts.practice ? new PracticeGrounds() : new Dungeon({});
     const s = this.dungeon.playerStart;
     this.roster.forEach((r, i) => {
       const off = Game.spawnOffset(i);
@@ -77,20 +77,18 @@ class Game {
     // practice cheats ({ god, infiniteMana, infiniteEnergy, noCooldowns }): the range's, or a boss arena's opened from it
     this.cheats = opts.cheats || opts.practice || null;
     this.dummies = [];
+    this.allyDummies = [];         // the practice range's straw teammate (AllyDummy)
     this.readyCheck = null;        // multiplayer lobby: { ready: { id: bool } } while the host waits at the gate
-    if (this.practice) {
-      const c = this.dungeon.center;
-      this.dummies.push(new TrainingDummy(c.x - 220, c.y + 40));
-      this.banner('PRACTICE RANGE', 'Use the panel to spawn enemies and toggle cheats', 2.6);
-    }
     this.lobby = opts.lobby ? new LobbyHub(this) : null;
-    if (this.lobby) {
-      // a dummy in the sparring ring out in the yard to try abilities on
-      const T = CONFIG.tileSize;
-      this.dummies.push(new TrainingDummy(36.5 * T, 24.8 * T));
-      for (const t of this.lobby.targets) this.dummies.push(new TrainingTarget(t.x, t.y));
-      if (opts.welcome) this.banner('THE LOBBY', 'Pick a hero, then head through the gate', 2.6);
+    this.hub = this.lobby || (this.practice ? new PracticeHub(this) : null);   // stations, furniture and dummies: the lobby's or the range's
+    if (this.hub) {
+      for (const t of this.hub.dummySpots) this.dummies.push(new TrainingDummy(t.x, t.y));
+      for (const t of this.hub.targets) this.dummies.push(new TrainingTarget(t.x, t.y));
+      for (const t of this.hub.allySpots) this.allyDummies.push(new AllyDummy(t.x, t.y));
+      if (this.practice) this.banner('PRACTICE RANGE', 'Spawn enemies from the panel, buff up at the library tables', 2.6);
+      else if (opts.welcome) this.banner('THE LOBBY', 'Pick a hero, then head through the gate', 2.6);
     }
+    if (this.practice) for (const p of this.players) p.spawnProtect();   // (a run's heroes get theirs in DungeonRun.start)
     if (this.run) {
       const resume = opts.run.resume;   // a multiplayer resync: the heroes take back what they had
       if (resume) this.run.restoreHeroes(resume);
@@ -146,7 +144,10 @@ class Game {
   }
 
   /** Living heroes, in roster order. */
-  get heroes() { return this.players.filter((p) => !p.dead); }
+  get heroes() { return this.party.filter((p) => !p.dead); }
+
+  /** Every hero, up or down, and the practice range's ally dummy (which no player controls, so it isn't in `players`). */
+  get party() { return [...this.players, ...this.allyDummies]; }
 
   /** The nearest living hero to a point (or the first hero if all are down). */
   nearestHero(x, y) {
@@ -279,6 +280,31 @@ class Game {
     t.stunTime = Math.max(t.stunTime, duration);
     t.zapped = Math.max(t.zapped || 0, duration);
     this.effects.text(t.hx, t.hy - 30, 'ZAPPED', { color: '#6ad8ff', size: 7 });
+  }
+
+  /**
+   * Knocked down and suppressed (the Paladin's Earthshaker) for `duration`s: past any stun resistance, and bosses
+   * are held too (then immune to it for suppressImmune s). Something mid-leap goes down as soon as it lands.
+   */
+  suppress(t, duration, tries = 8) {
+    if (!t || t.dead || t.prop) return;
+    if (this.isBossTarget(t)) {
+      const b = this.boss;
+      if (b.intro > 0 || b.dying > 0 || b.suppressImmuneUntil > this.time) return;
+      b.suppressedUntil = this.time + duration;
+      b.suppressImmuneUntil = b.suppressedUntil + CONFIG.bossDebuffs.suppressImmune;
+      this.effects.text(b.hx, b.hy - 60, 'SUPPRESSED', { color: '#ffd66e', size: 9 });
+      return;
+    }
+    if (!t.stun) return;
+    if (t.state === 'leap' || t.state === 'dash') {
+      if (tries > 0) this.after(0.1, () => this.suppress(t, duration, tries - 1));
+      return;
+    }
+    t.stun(duration);
+    t.stunTime = Math.max(t.stunTime || 0, duration);
+    if (t.speed > 0) t.floored = Math.max(t.floored || 0, duration);
+    this.effects.text(t.hx, t.hy - 30, 'SUPPRESSED', { color: '#ffd66e', size: 7 });
   }
 
   /** Damage over time (bleed etc.), ticking twice a second; it belongs to the hero who applied it. */
@@ -846,6 +872,10 @@ class Game {
       case 'dropItem':
         if (hero) hero.dropItem(cmd.slot, this);
         return;
+      // the enchanting and alchemy tables
+      case 'table':
+        if (this.hub && hero && !hero.dead) Tables.apply(this, hero, cmd);
+        return;
       case 'cheat':
         if (hero) Cheats.apply(this, cmd, hero);
         return;
@@ -930,6 +960,8 @@ class Game {
   swapHero(classId, old = this.localPlayer) {
     const p = createHero(classId, old.x, old.y, this.enhancementsOf(old.netId, classId));
     this.replaceHero(old, p);
+    Tables.carry(old, p);
+    p.brews = old.brews;
     this.clones = this.clones.filter((c) => c.owner !== old);
     this.barriers = this.barriers.filter((b) => b.owner !== old);
     this.effects.burst(old.hx, old.hy, { count: 30, colors: ['#ffe680', '#ffffff', '#b45aff'], speed: [40, 160], life: [0.3, 0.7], up: 40 });
@@ -1060,6 +1092,8 @@ class Game {
     const pr = this.practice;
     while (pr.log.length && pr.log[0].t < this.time - 5) pr.log.shift();
     for (const d of this.dummies) d.update(dt);
+    this.setActor(null);
+    for (const a of this.allyDummies) a.update(dt, this);
     this.updateBossPortal(dt);
 
     // no game over in practice: a downed hero gets back up at the start instead
@@ -1073,11 +1107,14 @@ class Game {
       pr.respawn[p.netId] -= dt;
       if (pr.respawn[p.netId] > 0) return;
       delete pr.respawn[p.netId];
+      HeroGrave.crumble(p, this);
       const s = this.dungeon.playerStart;
       const off = Game.spawnOffset(i);
       const fresh = createHero(p.classId, s.x + off.x, s.y + off.y, this.enhancementsOf(p.netId, p.classId));
       fresh.isBot = p.isBot;
+      fresh.spawnProtect();
       this.replaceHero(p, fresh);
+      Tables.carry(p, fresh);
       this.clones = this.clones.filter((c) => c.owner !== p);
       this.barriers = this.barriers.filter((b) => b.owner !== p);
     });
@@ -1107,7 +1144,7 @@ class Game {
     this.time += dt;
     if (!inputs) this.mouseWorld = this.camera.screenToWorld(Input.mouse.x, Input.mouse.y);
 
-    if (this.lobby) this.lobby.update(dt);
+    if (this.hub) this.hub.update(dt);
     for (const p of this.players.slice()) {
       if (inputs) {
         const inp = inputs[p.netId] || Session.idleInput;
@@ -1116,13 +1153,14 @@ class Game {
       }
       this.setActor(p);
       // stations / props get the interact key before the hero, so E there never casts an ability
-      if (this.lobby) this.lobby.interact(p);
+      if (this.hub && !p.dead) this.hub.interact(p);
       if (this.run && !this.finished) this.run.preUpdate(p);
       this.updateRevive(p, dt);
       if (!p.dead && !this.cutscene) p.update(dt, this);   // the heroes wait out a boss's entrance
     }
     Input.override = null;
     this.decayRevives(dt);
+    for (const p of this.party) HeroGrave.update(p, dt, this);
     for (const c of this.clones) { this.setActor(c.owner); c.update(dt, this); }
     this.syncPets();
     for (const pt of this.pets) { this.setActor(pt.owner); pt.update(dt, this); }
@@ -1167,7 +1205,8 @@ class Game {
       }
       if (this.cutscene) this.updateCutscene(dt);
       // pinned to a Knight's shield (Pinning Charge), it's held there, helpless
-      else if (!(this.boss.sleepUntil > this.time) && !frozen && !zapped && !(this.boss.pinnedUntil > this.time)) this.boss.update(dt, this);
+      // (nor while suppressed by an Earthshaker)
+      else if (!(this.boss.sleepUntil > this.time) && !frozen && !zapped && !(this.boss.suppressedUntil > this.time) && !(this.boss.pinnedUntil > this.time)) this.boss.update(dt, this);
       this.weakenScale = Projectile.enemyScale = 1;
       this.bossFocus = null;
       if (this.boss.dead) this.boss = null;
@@ -1195,6 +1234,7 @@ class Game {
 
     const dead = this.enemies.filter((e) => e.dead);
     if (this.run) for (const e of dead) this.run.onEnemyKilled(e);
+    else if (this.practice) for (const e of dead) Upgrades.onKill(null, e, this);
     this.kills += dead.length;
     for (const e of dead) if (this.players.includes(e.lastHitBy) && !e.exploded) Game.statsOf(e.lastHitBy).kills++;
     for (const e of dead) {
@@ -1257,11 +1297,11 @@ class Game {
    */
   updateRevive(p, dt) {
     p.reviveTarget = null;
-    if (!this.multiplayer || p.dead || this.finished) return;
+    if (!(this.multiplayer || this.allyDummies.length) || p.dead || this.finished) return;
     const c = CONFIG.multiplayer.revive;
     let body = null;
     let bestD = c.range;
-    for (const o of this.players) {
+    for (const o of this.party) {
       if (!o.dead || o === p) continue;
       const d = dist(p.x, p.y, o.x, o.y);
       if (d < bestD) { bestD = d; body = o; }
@@ -1272,6 +1312,7 @@ class Game {
     if (Input.pressed('interact') && Upgrades.canResurrect(p)) {
       Input.consume('interact');
       Upgrades.resurrect(p, body, this);
+      if (this.practice) Upgrades.state(p).resurrected = false;   // (no stages here to bring it back)
       return;
     }
     if (Input.pressed('interact')) Input.consume('interact');
@@ -1283,7 +1324,7 @@ class Game {
 
   /** Revive progress drains from bodies nobody held interact by this tick. */
   decayRevives(dt) {
-    for (const p of this.players) {
+    for (const p of this.party) {
       if (p.dead && !p.revivedBy) p.reviveProgress = Math.max(0, p.reviveProgress - dt * CONFIG.multiplayer.revive.decay);
       p.revivedBy = null;
     }
@@ -1295,11 +1336,23 @@ class Game {
     Projectile.actor = hero;
   }
 
+  /** Over a downed teammate (or the ally dummy) in reach: how to pick them up, or how far along it is. */
+  drawRevivePrompt(ctx) {
+    const me = this.localPlayer;
+    const body = !me.dead && me.reviveTarget;
+    if (body) {
+      const helping = body.reviveProgress > 0;
+      const text = helping ? `REVIVING ${body.name.toUpperCase()}... ${Math.floor((body.reviveProgress / CONFIG.multiplayer.revive.time) * 100)}%`
+        : Upgrades.canResurrect(me) ? `[${Settings.prompt('interact')}] RESURRECT` : `HOLD [${Settings.prompt('interact')}] TO REVIVE`;
+      HUD.text(ctx, text, Math.round(body.x), Math.round(body.y + 14), { size: 7, align: 'center', color: '#8cff9a' });
+    }
+  }
+
   /** Who the camera watches: this screen's hero, or a living teammate while they're down. */
   get cameraTarget() {
     const me = this.localPlayer;
     if (!me.dead || !this.multiplayer) return me;
-    return this.heroes[0] || me;
+    return this.players.find((p) => !p.dead) || me;
   }
 
   /** Stops enemies from stacking on top of each other. */
@@ -1334,7 +1387,7 @@ class Game {
     ctx.save();
     this.camera.apply(ctx);
     this.dungeon.draw(ctx, this.camera);
-    if (this.lobby) this.lobby.drawGround(ctx);
+    if (this.hub) this.hub.drawGround(ctx);
     if (this.practice) this.drawBossPortal(ctx);
     if (this.run) this.run.drawGround(ctx);
     this.effects.drawGround(ctx);
@@ -1350,7 +1403,8 @@ class Game {
     for (const m of this.minions) m.drawGround(ctx);
     for (const h of this.horses) if (!h.owner.riding) h.drawGround(ctx);
     for (const d of this.dummies) d.drawGround(ctx);
-    for (const p of this.players) if (p.dead && this.multiplayer) p.drawDowned(ctx, this.time);
+    const fallen = this.party.filter((p) => p.dead);
+    for (const p of fallen) HeroGrave.drawGround(ctx, p, this.time, this.multiplayer || this.allyDummies.includes(p));
     // aim previews (targeting rings, placement ghosts) are only drawn for this screen's hero
     for (const p of this.players) p.isLocal = !this.multiplayer || p === this.localPlayer;
     for (const p of this.heroes) p.drawGround(ctx);
@@ -1358,6 +1412,7 @@ class Game {
     // y-sorted characters
     const items = this.enemies.map((e) => ({ y: e.y, draw: (c) => Game.drawEnemy(c, e) }));
     for (const p of this.heroes) items.push({ y: p.y, draw: (c) => p.draw(c) });
+    for (const p of fallen) items.push({ y: p.y, draw: (c) => HeroGrave.draw(c, p, this.time) });
     for (const cl of this.clones) items.push({ y: cl.y, draw: (c) => cl.draw(c) });
     for (const pt of this.pets) items.push({ y: pt.y, draw: (c) => pt.draw(c) });
     for (const h of this.helpers) items.push({ y: h.y, draw: (c) => h.draw(c) });
@@ -1366,7 +1421,7 @@ class Game {
     for (const d of this.dummies) items.push({ y: d.y, draw: (c) => d.draw(c) });
     for (const b of this.barriers) items.push({ y: b.y, draw: (c) => b.draw(c) });
     if (this.boss) items.push(...this.boss.getDrawables());
-    if (this.lobby) items.push(...this.lobby.getDrawables());
+    if (this.hub) items.push(...this.hub.getDrawables());
     if (this.run) items.push(...this.run.getDrawables());
     items.sort((a, b) => a.y - b.y);
     for (const it of items) it.draw(ctx);
@@ -1375,17 +1430,20 @@ class Game {
       this.run.drawLighting(ctx, this.camera);
       this.run.drawFog(ctx, this.camera);
     }
+    for (const p of fallen) HeroGrave.drawLight(ctx, p, this.time);
 
     for (const p of this.playerProjectiles) p.draw(ctx);
     for (const p of this.enemyProjectiles) p.draw(ctx);
     if (this.boss) this.boss.drawOverlay(ctx);
     if (this.boss && this.boss.frozenUntil > this.time) this.drawBossFrozen(ctx);
     if (this.boss && this.boss.zappedUntil > this.time) this.drawBossZapped(ctx);
+    if (this.boss && this.boss.suppressedUntil > this.time) this.drawBossSuppressed(ctx);
     this.effects.draw(ctx);
     if (this.boss && !this.cutscene) HUD.drawBossBars(ctx, this.boss);
     this.dungeon.drawTorches(ctx, this.time, this.camera);
     if (this.lobby) this.lobby.drawLighting(ctx, this.camera);   // night falls over the keep (under the prompts and names)
-    if (this.lobby) this.lobby.drawPrompts(ctx);
+    if (this.hub) this.hub.drawPrompts(ctx);
+    this.drawRevivePrompt(ctx);
     if (this.multiplayer && !this.showcase) this.drawNameTags(ctx);
     if (this.boss) this.drawBossSleep(ctx);
     this.effects.drawTexts(ctx);
@@ -1403,6 +1461,19 @@ class Game {
       ctx.restore();
     }
     if (!this.showcase) HUD.draw(ctx, this);
+  }
+
+  /** A suppressed boss (Earthshaker): stars round its head, and bands of golden light holding it to the ground. */
+  drawBossSuppressed(ctx) {
+    const b = this.boss;
+    const h = Math.max(60, (b.y - b.hy) * 2 + 16);
+    const r = Math.max(34, (b.hw || 12) + 24);
+    ctx.save();
+    ctx.globalAlpha = clamp((b.suppressedUntil - this.time) * 3, 0, 1);
+    PFX.stunStars(ctx, b.x, b.y - h, this.time, Math.max(18, r * 0.6));
+    for (const [k, spin] of [[0, 1], [0.3, -1]]) PFX.ring(ctx, b.x, b.y - h * k, r, r * 0.36, '#ffd66e', 2, { thick: 2, dash: [6, 2], spin: this.time * spin, from: 0, to: k ? Math.PI : TAU });
+    HUD.text(ctx, 'SUPPRESSED', Math.round(b.x), Math.round(b.y - h - 22), { size: 6, align: 'center', color: '#ffe680' });
+    ctx.restore();
   }
 
   /** A zapped boss: Game.drawZapped over its body, sized to it. */
@@ -1546,13 +1617,6 @@ class Game {
   /** Multiplayer: every other hero's name and health over their head. */
   drawNameTags(ctx) {
     const me = this.localPlayer;
-    const body = !me.dead && me.reviveTarget;
-    if (body) {
-      const helping = body.reviveProgress > 0;
-      const text = helping ? `REVIVING ${body.name.toUpperCase()}... ${Math.floor((body.reviveProgress / CONFIG.multiplayer.revive.time) * 100)}%`
-        : Upgrades.canResurrect(me) ? `[${Settings.prompt('interact')}] RESURRECT` : `HOLD [${Settings.prompt('interact')}] TO REVIVE`;
-      HUD.text(ctx, text, Math.round(body.x), Math.round(body.y + 14), { size: 7, align: 'center', color: '#8cff9a' });
-    }
     for (const p of this.players) {
       if (p === me) continue;
       const x = Math.round(p.x);
@@ -1576,7 +1640,11 @@ class Game {
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(s * (2 - flat), s * flat);
+    // knocked down (Earthshaker): laid out on its back, getting up over the last 0.3s
+    const down = e.floored > 0 ? -e.facing * 1.35 * clamp(e.floored / 0.3, 0, 1) : 0;
+    if (down) ctx.rotate(down);
     ctx.translate(-x, -y);
+    e.lying = down;
     e.draw(ctx);
     ctx.restore();
     Upgrades.drawEnemy(ctx, e);

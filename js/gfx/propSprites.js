@@ -630,7 +630,129 @@ const PROP_DEFS = {
     });
   }],
 
-  // ---------- the pet room ----------
+  // ---------- the pet shop (see PetShop) ----------
+  // Hazel's counter: panelled oak; a ledger, brass scales, a jar of treats, a bell and a candle
+  petCounter: [124, 40, (p) => {
+    p.rect(3, 15, 118, 25, WOOD[2]);
+    for (const x of [7, 33, 79, 105]) { p.rect(x, 20, x === 33 || x === 79 ? 22 : 12, 16, WOOD[1]); p.rect(x + 1, 21, x === 33 || x === 79 ? 20 : 10, 1, WOOD[3]); }
+    p.rect(3, 37, 118, 3, WOOD[0]);
+    p.rect(0, 11, 124, 5, WOOD[3]); p.rect(0, 11, 124, 1, WOOD[4]); p.rect(0, 15, 124, 1, WOOD[1]);
+    p.rect(59, 20, 16, 16, WOOD[1]); p.rect(60, 21, 14, 1, WOOD[3]);
+    p.rect(9, 7, 18, 5, '#e8dcc0'); p.rect(17, 7, 1, 5, '#a89878');           // ledger
+    for (let i = 0; i < 2; i++) { p.rect(11, 8 + i * 2, 5, 1, '#8a7a5a'); p.rect(20, 8 + i * 2, 5, 1, '#8a7a5a'); }
+    p.rect(39, 1, 1, 10, '#a07a24'); p.rect(36, 10, 7, 1, '#dcb44c');         // scales
+    p.rect(32, 2, 15, 1, '#dcb44c'); p.rect(30, 7, 6, 1, '#fbe796'); p.rect(43, 6, 6, 1, '#fbe796');
+    p.px(33, 4, '#a07a24'); p.px(46, 4, '#a07a24');
+    p.round(81, 2, 10, 10, '#9ac4c8', 2); p.rect(82, 5, 8, 6, '#c08a4e'); p.px(84, 6, '#e8c890'); p.px(87, 8, '#e8c890'); p.rect(82, 1, 8, 2, WOOD[3]);   // treats
+    p.round(97, 6, 7, 5, '#dcb44c', 2); p.px(98, 7, '#fff6c8'); p.px(100, 5, '#a07a24');   // bell
+    p.rect(113, 4, 3, 7, '#f0e8d0'); p.rect(114, 1, 1, 3, '#ffb030'); p.px(114, 1, '#fff2a0'); p.rect(111, 10, 7, 1, '#a07a24');   // candle
+  }],
+  // the shop's shelves: jars of feed, collars on hooks, balls, brushes and folded blankets
+  petShelf: [108, 50, (p) => {
+    p.rect(1, 0, 106, 50, WOOD[1]);
+    p.rect(1, 0, 106, 3, WOOD[3]); p.rect(1, 0, 106, 1, WOOD[4]);
+    for (const x of [1, 35, 70, 104]) { p.rect(x, 0, 3, 50, WOOD[2]); p.rect(x, 0, 1, 50, WOOD[4]); }
+    for (const y of [17, 33, 47]) { p.rect(1, y, 106, 3, WOOD[3]); p.rect(1, y, 106, 1, WOOD[4]); }
+    const jar = (x, y, col) => { p.round(x, y, 7, 10, '#9ac4c8', 1); p.rect(x + 1, y + 4, 5, 5, col); p.rect(x + 1, y - 1, 5, 2, WOOD[3]); p.px(x + 1, y + 2, '#ffffff'); };
+    jar(6, 7, '#c08a4e'); jar(15, 7, '#e0c060'); jar(24, 7, '#a83040');
+    jar(40, 23, '#6a8a3a'); jar(49, 23, '#d87a3a'); jar(58, 23, '#e8dcc0');
+    for (const [x, col] of [[41, '#c03a44'], [50, '#3a6ab0'], [59, '#3e7a52']]) { p.ellipse(x + 3, 9, 4, 4, col); p.ellipse(x + 3, 9, 2, 2, WOOD[1]); p.rect(x + 2, 13, 2, 2, '#fbe796'); }   // collars, each with its bell
+    for (const [y, col, lit] of [[12, '#4a78c8', '#8ab0f0'], [8, '#d8505e', '#f08a90'], [4, '#e8dcc0', '#ffffff']]) { p.round(76, y, 24, 5, col, 1); p.rect(77, y, 22, 1, lit); }   // blankets
+    for (const [x, col, lit] of [[8, '#d8505e', '#ffb0b8'], [17, '#4a90c8', '#b0e0ff'], [26, '#e0b84a', '#fff2a0']]) { p.circle(x + 3, 28, 4, col); p.px(x + 1, 26, lit); p.px(x + 2, 25, lit); }   // balls
+    p.poly([[75, 26], [101, 26], [98, 33], [78, 33]], '#a8824e'); p.rect(75, 26, 26, 1, '#dcb87e');   // a basket of bones
+    for (const x of [79, 86, 93]) { p.rect(x, 23, 6, 2, '#f0e8d0'); p.px(x, 22, '#f0e8d0'); p.px(x + 5, 22, '#f0e8d0'); }
+    p.rect(7, 39, 24, 8, '#7a2a3a'); p.rect(7, 39, 24, 1, '#b05060'); p.rect(40, 37, 12, 10, '#c8a070'); p.rect(40, 37, 12, 1, '#e8c890'); p.rect(44, 41, 4, 3, '#7a5a34');
+    p.rect(55, 40, 12, 7, '#b8925e'); p.rect(55, 40, 12, 1, '#e8c890'); p.round(75, 36, 12, 11, '#8a5a3a', 2); p.round(90, 38, 12, 9, '#6a7a4a', 2);
+  }],
+  // the cat's tower: rope-wrapped posts, cushioned ledges and a little house on top
+  catTower: [38, 62, (p) => {
+    p.rect(2, 57, 34, 5, WOOD[2]); p.rect(2, 57, 34, 1, WOOD[4]);
+    for (const [x, y0] of [[8, 20], [26, 34]]) {
+      p.rect(x, y0, 5, 58 - y0, '#c8a870');
+      for (let y = y0; y < 57; y += 3) p.rect(x, y, 5, 1, '#8a6a3e');
+      p.rect(x, y0, 1, 58 - y0, '#ecd8a8');
+    }
+    p.rect(17, 33, 20, 3, WOOD[3]); p.round(18, 30, 18, 4, '#d8505e', 1); p.rect(19, 30, 14, 1, '#f08a90');
+    p.rect(0, 19, 22, 3, WOOD[3]);
+    p.rect(2, 8, 18, 11, '#7a5a8a'); p.rect(2, 8, 2, 11, '#a080b0');
+    p.poly([[-1, 9], [11, 0], [23, 9]], '#5a3a6a'); p.line(0, 8, 11, 0, '#a080b0');
+    p.round(7, 11, 8, 8, '#1a1018', 3);
+    p.line(31, 36, 32, 43, '#e8dcc0'); p.circle(32, 45, 2, '#e0b84a');        // a bauble on a string
+  }],
+  yarn: [12, 10, (p) => {
+    p.circle(5, 5, 4, '#d8505e'); p.line(2, 4, 7, 2, '#f08a90'); p.line(2, 7, 8, 5, '#a83040'); p.px(3, 3, '#ffc0c4');
+    p.line(8, 8, 11, 9, '#d8505e');
+  }],
+  // a gabled kennel with a bone over the door
+  kennel: [52, 44, (p) => {
+    p.rect(6, 18, 40, 26, WOOD[3]);
+    for (let x = 12; x < 46; x += 7) p.rect(x, 18, 1, 26, WOOD[1]);
+    p.rect(6, 18, 1, 26, WOOD[4]);
+    p.round(17, 23, 18, 22, '#1a1010', 7); p.rect(17, 38, 18, 6, '#1a1010'); p.rect(19, 41, 14, 3, '#c8a85a');
+    p.poly([[0, 21], [26, 0], [52, 21], [47, 23], [26, 7], [5, 23]], '#8a2f2a');
+    p.line(1, 20, 26, 0, '#d0604a'); p.line(26, 7, 46, 22, '#5a1a1a');
+    p.poly([[11, 18], [26, 7], [41, 18]], WOOD[2]);
+    p.rect(20, 14, 12, 3, '#f0e8d0'); p.rect(19, 13, 2, 2, '#f0e8d0'); p.rect(19, 16, 2, 2, '#f0e8d0'); p.rect(31, 13, 2, 2, '#f0e8d0'); p.rect(31, 16, 2, 2, '#f0e8d0');
+  }],
+  bone: [14, 7, (p) => {
+    p.rect(3, 2, 8, 3, '#f0e8d0'); p.rect(3, 4, 8, 1, '#b8ac90');
+    for (const x of [1, 10]) { p.rect(x, 0, 3, 3, '#f0e8d0'); p.rect(x, 4, 3, 3, '#d8ccb0'); }
+  }],
+  waterBowl: [14, 7, (p) => {
+    p.poly([[0, 2], [14, 2], [12, 7], [2, 7]], '#4a6ab0'); p.rect(1, 2, 12, 1, '#8ab0f0');
+    p.ellipse(7, 2, 5, 1, '#6ad0e8'); p.rect(4, 2, 3, 1, '#e0faff');
+  }],
+  // a painted nesting box on a post
+  birdhouse: [26, 60, (p) => {
+    p.rect(11, 26, 4, 34, WOOD[2]); p.rect(11, 26, 1, 34, WOOD[4]); p.rect(6, 57, 14, 3, WOOD[1]);
+    p.rect(4, 10, 18, 18, '#4a78a8'); p.rect(4, 10, 2, 18, '#8ab8e0'); p.rect(4, 26, 18, 2, '#2a4a70');
+    p.poly([[0, 12], [13, 0], [26, 12]], '#c87a3a'); p.line(0, 11, 13, 0, '#f0b070');
+    p.circle(13, 17, 3, '#1a1018'); p.rect(12, 22, 2, 3, WOOD[4]);
+    p.line(2, 29, 9, 29, '#c8a85a'); p.line(17, 28, 23, 30, '#c8a85a');
+  }],
+  // a low thatched sty
+  sty: [66, 42, (p) => {
+    p.rect(5, 16, 56, 26, '#8e8272');
+    for (let r = 0; r < 4; r++) for (let x = 6 + (r % 2) * 5; x < 58; x += 11) { p.rect(x, 17 + r * 6, 9, 5, '#a09280'); p.rect(x, 17 + r * 6, 9, 1, '#c0b29a'); }
+    p.round(20, 22, 26, 22, '#1a1010', 6); p.rect(20, 36, 26, 6, '#1a1010'); p.rect(22, 38, 22, 4, '#c8a85a'); p.rect(26, 37, 6, 1, '#e8cc80');
+    p.poly([[0, 20], [10, 2], [56, 2], [66, 20], [58, 22], [8, 22]], '#b08c48');
+    p.poly([[6, 10], [10, 2], [56, 2], [59, 8]], '#d0ac60');
+    for (let x = 4; x < 64; x += 5) p.line(x, 20, x < 33 ? x + 3 : x - 3, 8, '#8a6a30');
+    p.rect(9, 1, 48, 2, '#e8cc80');
+  }],
+  reeds: [18, 34, (p) => {
+    for (const [x, top, lean] of [[4, 8, -2], [8, 2, 0], [12, 10, 2], [15, 16, 3]]) p.line(x, 33, x + lean, top, '#527e3c');
+    p.line(6, 33, 2, 18, '#3e6a30'); p.line(10, 33, 14, 20, '#6a9a4a');
+    for (const [x, y] of [[1, 5], [7, 0], [13, 7]]) { p.rect(x, y, 3, 8, '#7a4a24'); p.rect(x, y, 1, 8, '#a87040'); }
+  }],
+  // a rose-covered trellis arch
+  roseArch: [70, 62, (p) => {
+    for (const x of [4, 12, 56, 64]) { p.rect(x, 18, 2, 44, '#c8baa0'); p.rect(x, 18, 1, 44, '#ece0c8'); }
+    for (let y = 24; y < 60; y += 8) { p.rect(4, y, 10, 1, '#a89878'); p.rect(56, y, 10, 1, '#a89878'); }
+    for (let i = 0; i <= 18; i++) {
+      const a = Math.PI + (i / 18) * Math.PI;
+      p.circle(35 + Math.cos(a) * 27, 23 + Math.sin(a) * 18, 5, i % 2 ? '#2e5226' : '#3e6a30');
+    }
+    for (let i = 0; i < 9; i++) for (const x of [8, 61]) p.circle(x + ((i * 7) % 5) - 2, 24 + i * 4, 4, i % 2 ? '#3e6a30' : '#2e5226');
+    for (let i = 0; i <= 12; i++) {
+      const a = Math.PI + (i / 12) * Math.PI;
+      const x = Math.round(35 + Math.cos(a) * 27);
+      const y = Math.round(22 + Math.sin(a) * 19);
+      p.circle(x, y, 2, i % 3 ? '#e07ab0' : '#c08aff'); p.px(x - 1, y - 1, '#ffe0f0');
+    }
+    for (const [x, y] of [[7, 30], [10, 41], [5, 50], [62, 34], [60, 45], [64, 54]]) { p.circle(x, y, 2, '#e07ab0'); p.px(x - 1, y - 1, '#ffe0f0'); }
+  }],
+  // wicker carriers stacked up, ready for pets going home
+  wickerCages: [38, 46, (p) => {
+    const basket = (x, y, w, h) => {
+      p.round(x, y, w, h, '#b8925e', 3); p.rect(x + 2, y, w - 4, 1, '#ecd09a');
+      for (let yy = y + 3; yy < y + h - 1; yy += 3) for (let xx = x + 1 + (yy % 2) * 2; xx < x + w - 2; xx += 5) p.rect(xx, yy, 3, 1, '#7a5a34');
+      p.round(x + w / 2 - 6, y + 4, 12, h - 7, '#1a1018', 2);
+      for (let xx = x + w / 2 - 4; xx < x + w / 2 + 6; xx += 3) p.rect(xx, y + 4, 1, h - 7, '#dcb87e');
+    };
+    basket(1, 25, 36, 21); basket(5, 7, 27, 18);
+    p.line(12, 7, 15, 2, '#7a5a34'); p.line(15, 2, 22, 2, '#b8925e'); p.line(22, 2, 25, 7, '#7a5a34');
+  }],
   // a plump round cushion for a pet to sit on (red / blue)
   petBedRed: [26, 11, (p) => petBed(p, ['#6a1a24', '#a83040', '#d8505e', '#f08a90'])],
   petBedBlue: [26, 11, (p) => petBed(p, ['#1a2a5a', '#2a4a90', '#4a78c8', '#8ab0f0'])],
