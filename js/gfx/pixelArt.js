@@ -14,7 +14,7 @@ class PixelArt {
     this.canvas = document.createElement('canvas');
     this.canvas.width = width;
     this.canvas.height = height;
-    this.ctx = this.canvas.getContext('2d');
+    this.ctx = this.canvas.getContext('2d', { willReadFrequently: true });   // (built in memory: outline and bevel read every pixel back, which from the graphics card is slow)
     this.ctx.imageSmoothingEnabled = false;
   }
 
@@ -110,33 +110,45 @@ class PixelArt {
     const img = this.ctx.getImageData(0, 0, w, h);
     const d = img.data;
     const [r, g, b] = hexToRgb(color);
-    const solid = (x, y) => x >= 0 && y >= 0 && x < w && y < h && d[(y * w + x) * 4 + 3] > 40;
-    const marks = [];
+    // which pixels were solid before any outline went on (outline pixels never count as solid themselves);
+    // a straight pass over typed arrays, no lists per pixel: this runs over every sprite as the game starts
+    const solid = new Uint8Array(w * h);
+    for (let i = 0, n = w * h; i < n; i++) solid[i] = d[i * 4 + 3] > 40 ? 1 : 0;
+    const soft = tint === 'soft';
+    const tinted = soft || tint > 0;
+    const nb = [0, 0, 0, 0];   // the solid neighbours' indices (left, right, up, down, in that order)
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
-        if (solid(x, y)) continue;
-        const n = [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]].filter(([nx, ny]) => solid(nx, ny));
-        if (!n.length) continue;
+        const i = y * w + x;
+        if (solid[i]) continue;
+        let n = 0;
+        if (x > 0 && solid[i - 1]) nb[n++] = i - 1;
+        if (x < w - 1 && solid[i + 1]) nb[n++] = i + 1;
+        if (y > 0 && solid[i - w]) nb[n++] = i - w;
+        if (y < h - 1 && solid[i + w]) nb[n++] = i + w;
+        if (!n) continue;
         let cr = r;
         let cg = g;
         let cb = b;
-        if (tint === 'soft') {
-          // set dressing: a deep, slightly warm shade of the colour it borders
-          const avg = [0, 1, 2].map((c) => n.reduce((s, [nx, ny]) => s + d[(ny * w + nx) * 4 + c], 0) / n.length);
-          cr = avg[0] * 0.4 + 14;
-          cg = avg[1] * 0.34 + 4;
-          cb = avg[2] * 0.36 + 10;
-        } else if (tint > 0) {
-          const avg = [0, 1, 2].map((c) => n.reduce((s, [nx, ny]) => s + d[(ny * w + nx) * 4 + c], 0) / n.length);
-          cr = r + (avg[0] * 0.3 - r) * tint;
-          cg = g + (avg[1] * 0.3 - g) * tint;
-          cb = b + (avg[2] * 0.3 - b) * tint;
+        if (tinted) {
+          // the average colour of the solid pixels it borders (solid pixels are never changed, so it reads them as they were)
+          let sr = 0, sg = 0, sb = 0;
+          for (let k = 0; k < n; k++) { const j = nb[k] * 4; sr += d[j]; sg += d[j + 1]; sb += d[j + 2]; }
+          sr /= n; sg /= n; sb /= n;
+          if (soft) {
+            // set dressing: a deep, slightly warm shade of the colour it borders
+            cr = sr * 0.4 + 14;
+            cg = sg * 0.34 + 4;
+            cb = sb * 0.36 + 10;
+          } else {
+            cr = r + (sr * 0.3 - r) * tint;
+            cg = g + (sg * 0.3 - g) * tint;
+            cb = b + (sb * 0.3 - b) * tint;
+          }
         }
-        marks.push([y * w + x, cr, cg, cb]);
+        const o = i * 4;
+        d[o] = cr; d[o + 1] = cg; d[o + 2] = cb; d[o + 3] = 255;
       }
-    }
-    for (const [i, cr, cg, cb] of marks) {
-      d[i * 4] = cr; d[i * 4 + 1] = cg; d[i * 4 + 2] = cb; d[i * 4 + 3] = 255;
     }
     this.ctx.putImageData(img, 0, 0);
     return this;

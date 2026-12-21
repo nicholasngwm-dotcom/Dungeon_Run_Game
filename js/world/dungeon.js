@@ -169,8 +169,10 @@ class Dungeon {
   }
 
   /** Animated torch flames + warm glow. Drawn after entities. */
-  drawTorches(ctx, time) {
+  drawTorches(ctx, time, camera = null) {
     for (const t of this.torches) {
+      // (only those near the view: their glow reaches about 76px)
+      if (camera && (t.x < camera.x - 90 || t.x > camera.x + camera.width + 90 || t.y < camera.y - 90 || t.y > camera.y + camera.height + 90)) continue;
       const f = Math.sin(time * 12 + t.seed) * 0.5 + Math.sin(time * 23 + t.seed * 2) * 0.5;
       if (Settings.gfx.glow) {
         ctx.save();

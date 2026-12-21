@@ -327,7 +327,7 @@ const Menus = {
       case 'forge': Shop.forge(); break;
       case 'forgeKeep': Shop.forgeKeep(arg === 'take'); break;
       case 'standTrade': Shop.standTrade(arg); break;
-      case 'multiplayer': this.showProfiles('mp'); break;
+      case 'multiplayer': Net.load(); this.showProfiles('mp'); break;   // (the multiplayer library starts loading now)
       case 'profileCreate': this.createProfile(); break;
       case 'profileSelect': {
         const p = Profiles.select(arg);

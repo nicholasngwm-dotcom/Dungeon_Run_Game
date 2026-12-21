@@ -7,8 +7,10 @@
 // It's a Dungeon (same collision API), with three differences:
 //   - door tiles can be locked (solid) while a room's objective runs
 //   - floorBounds is the active room while one is locked (boss, ghosts, spawns)
-//   - the background is painted in 512px chunks on demand, since a whole floor
-//     is far too big for one canvas
+//   - the background is painted in 512px chunks, since a whole floor is far too big
+//     for one canvas. One chunk can take tens of milliseconds (the Fiery Fortress's
+//     lava most of all), so the chunks around the view are painted ahead of time a few
+//     milliseconds a frame (see prewarm), rather than all at once the moment one shows
 
 const CHUNK = 16;                 // tiles per chunk side
 const ZONE = { WALL: 0, ROOM: 1, HALL: 2 };
@@ -20,6 +22,7 @@ const ROOM_SIZES = {
   combat: [[23, 29], [17, 19]], defend: [[27, 31], [19, 21]], survival: [[29, 31], [19, 21]],
 };
 const MAX_CHUNKS = 48;            // painted chunks kept around (the least recently drawn go first)
+const PREWARM_MS = 3;             // time per frame spent painting chunks ahead of the view
 
 class FloorMap extends Dungeon {
   /**
@@ -57,6 +60,7 @@ class FloorMap extends Dungeon {
     this.lava = new Set();        // the Fiery Fortress: floor tiles that are lava (pools, channels; see DungeonRun.addLava)
     this.bridges = new Map();     // ...and the lava tiles a stone bridge crosses: idx -> { across, side }
     this.chunks = new Map();
+    this.painting = null;         // a chunk being painted ahead of time: { key, steps (the painter, resumable) }
     this.generate();
     const s = this.startRoom || this.arenaRoom;
     this.center = { x: s.cx, y: s.cy };
@@ -432,14 +436,61 @@ class FloorMap extends Dungeon {
         let chunk = this.chunks.get(k);
         if (chunk) this.chunks.delete(k);   // re-inserted below: the Map keeps the most recently drawn last
         else chunk = this.renderChunk(cx, cy);
-        this.chunks.set(k, chunk);
-        if (this.chunks.size > MAX_CHUNKS) this.chunks.delete(this.chunks.keys().next().value);
+        this.keepChunk(k, chunk);
         ctx.drawImage(chunk, cx * size, cy * size);
+      }
+    }
+    if (camera) this.prewarm(x0, y0, x1, y1);
+  }
+
+  keepChunk(k, chunk) {
+    this.chunks.set(k, chunk);
+    if (this.chunks.size > MAX_CHUNKS) this.chunks.delete(this.chunks.keys().next().value);
+  }
+
+  /** Paints a chunk now, all of it (finishing it if it was already being painted ahead of time). */
+  renderChunk(cx, cy) {
+    const k = `${cx},${cy}`;
+    let steps = this.painting?.key === k ? this.painting.steps : this.paintChunk(cx, cy);
+    if (this.painting?.key === k) this.painting = null;
+    let r = steps.next();
+    while (!r.done) r = steps.next();
+    return r.value;
+  }
+
+  /**
+   * Paints the chunks just round the view (x0..x1, y0..y1: the chunks in it) ahead of time, PREWARM_MS a frame,
+   * nearest the middle first, so walking (or the camera gliding) into new ground never stops to paint it.
+   * Visual only, and called while drawing (never in the shared simulation).
+   */
+  prewarm(x0, y0, x1, y1) {
+    const size = CHUNK * this.T;
+    const end = performance.now() + PREWARM_MS;
+    while (performance.now() < end) {
+      if (!this.painting) {
+        const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+        let best = null, bd = Infinity;
+        for (let cy = y0 - 1; cy <= y1 + 1; cy++) {
+          for (let cx = x0 - 1; cx <= x1 + 1; cx++) {
+            if (cx < 0 || cy < 0 || cx * size >= this.width || cy * size >= this.height || this.chunks.has(`${cx},${cy}`)) continue;
+            const d = (cx - mx) ** 2 + (cy - my) ** 2;
+            if (d < bd) { bd = d; best = [cx, cy]; }
+          }
+        }
+        if (!best) return;   // everything round the view is painted
+        this.painting = { key: `${best[0]},${best[1]}`, steps: this.paintChunk(best[0], best[1]) };
+      }
+      const r = this.painting.steps.next();
+      if (r.done) {
+        // (the chunks on screen were just drawn, so the one this pushes out, if any, is the longest unseen)
+        this.keepChunk(this.painting.key, r.value);
+        this.painting = null;
       }
     }
   }
 
-  renderChunk(cx, cy) {
+  /** The chunk's painter: yields after each tile (so it can be spread over frames), returns the finished canvas. */
+  *paintChunk(cx, cy) {
     const T = this.T;
     const size = CHUNK * T;
     const p = new PixelArt(size, size);
@@ -454,6 +505,7 @@ class FloorMap extends Dungeon {
     const deep = grave && this.bossType === 'deathbringer';
     for (let ty = cy * CHUNK; ty < (cy + 1) * CHUNK && ty < this.rows; ty++) {
       for (let tx = cx * CHUNK; tx < (cx + 1) * CHUNK && tx < this.cols; tx++) {
+        yield;   // (a pause point before each tile: see prewarm)
         const x = tx * T;
         const y = ty * T;
         if (B(tx, ty) === TILE.FLOOR) {

@@ -514,11 +514,21 @@ class LobbyHub {
     hero.y = pt.y;
   }
 
+  /**
+   * True if something standing at (x, y) could show on screen: the keep is far bigger than the view, so only
+   * what's near it is drawn. pad: how far a thing reaches past its spot (sideways and down); up: how tall it stands.
+   */
+  seen(x, y, pad = 160, up = 240) {
+    const c = this.world.camera;
+    return x > c.x - pad && x < c.x + c.width + pad && y > c.y - pad && y < c.y + c.height + up;
+  }
+
   /** Floor-level art: rugs, the gate in the north wall, station footprints. */
   drawGround(ctx) {
     this.drawWindowsDaylight(ctx);
-    for (const d of this.decor) if (d.name.startsWith('rug')) drawProp(ctx, d.name, d.x, d.y, d.flip);
+    for (const d of this.decor) if (d.name.startsWith('rug') && this.seen(d.x, d.y, 220)) drawProp(ctx, d.name, d.x, d.y, d.flip);
     for (const s of this.stations) {
+      if (!this.seen(s.x, s.y, 200)) continue;
       if (s.kind === 'gate') this.drawGate(ctx, s);
       if (s.kind === 'muster' && this.musterOpen > 0.5) PortalArt.drawGround(ctx, s.x, s.bottom, 'dungeon', this.time, (this.musterOpen - 0.5) * 2);
       if (s.kind === 'musterExit') PortalArt.drawGround(ctx, s.x, s.bottom, 'practice', this.time, 0.6);
@@ -530,9 +540,9 @@ class LobbyHub {
     PetShop.drawGround(ctx, this);
     // warm firelight spilling from the hearth across the quarters
     const h = this.decor.find((d) => d.name === 'hearth');
-    if (h) drawGlow(ctx, h.x, h.y + 20, 110 + Math.sin(this.time * 9) * 4, '255, 150, 60', 0.22);
+    if (h && this.seen(h.x, h.y, 140)) drawGlow(ctx, h.x, h.y + 20, 110 + Math.sin(this.time * 9) * 4, '255, 150, 60', 0.22);
     // lantern light pooling under the yard's lamp posts
-    for (const l of this.decor) if (l.name === 'lampPost') drawGlow(ctx, l.x, l.y - 4, 46, '255, 210, 120', 0.16);
+    for (const l of this.decor) if (l.name === 'lampPost' && this.seen(l.x, l.y, 60)) drawGlow(ctx, l.x, l.y - 4, 46, '255, 210, 120', 0.16);
   }
 
   /** A wooden signboard hung on a wall: dark board, gold trim, bright lettering. */
@@ -579,14 +589,15 @@ class LobbyHub {
       // a hero at home in their nook, unless someone's out playing them
       else if (s.kind === 'hero') items.push(...HeroNooks.drawables(s.id, s.x, s.y, this.time, this.world.players.some((p) => p.classId === s.id)));
       // the ready room's portals stand on their feet
-      else if (s.kind === 'muster') items.push({ y: s.bottom, draw: (ctx) => PortalArt.draw(ctx, s.x, s.bottom, 'dungeon', this.time, { open: this.musterOpen }) });
-      else if (s.kind === 'musterExit') items.push({ y: s.bottom, draw: (ctx) => PortalArt.draw(ctx, s.x, s.bottom, 'practice', this.time, { scale: 0.6 }) });
-      else items.push({ y: s.y, draw: (ctx) => this.drawStation(ctx, s) });
+      else if (s.kind === 'muster') items.push({ x: s.x, y: s.bottom, draw: (ctx) => PortalArt.draw(ctx, s.x, s.bottom, 'dungeon', this.time, { open: this.musterOpen }) });
+      else if (s.kind === 'musterExit') items.push({ x: s.x, y: s.bottom, draw: (ctx) => PortalArt.draw(ctx, s.x, s.bottom, 'practice', this.time, { scale: 0.6 }) });
+      else items.push({ x: s.x, y: s.y, draw: (ctx) => this.drawStation(ctx, s) });
     }
     items.push(...PetShop.drawables(this));
     for (const d of this.decor) {
       if (d.name.startsWith('rug')) continue;   // flat on the floor (drawGround)
       items.push({
+        x: d.x,
         y: d.y,
         draw: (ctx) => {
           const pr = Sprites.props[d.name];
@@ -601,6 +612,7 @@ class LobbyHub {
     // Elowen reads at her desk, turning a page now and then, and looks up to wave when a hero comes near
     const L = this.librarian;
     if (L) items.push({
+      x: L.x,
       y: L.y,
       draw: (ctx) => {
         drawShadow(ctx, L.x, L.y + 9, 12, 4, 0.3);
@@ -609,6 +621,7 @@ class LobbyHub {
     });
     for (const k of this.keepers) {
       items.push({
+        x: k.x,
         y: k.y,
         draw: (ctx) => {
           drawShadow(ctx, k.x, k.y + 9, 12, 4, 0.3);
@@ -618,12 +631,13 @@ class LobbyHub {
     }
     items.push(...this.doorDrawables());
     if (this.readyBoard) items.push({ y: this.readyBoard.y, draw: (ctx) => this.drawReadyBoard(ctx) });
-    for (const s of this.signs) items.push({ y: s.sortY, draw: (ctx) => this.drawSign(ctx, s.text, s.x, s.y) });
-    for (const s of this.signposts) items.push({ y: s.y, draw: (ctx) => this.drawSignpost(ctx, s) });
+    for (const s of this.signs) items.push({ x: s.x, y: s.sortY, draw: (ctx) => this.drawSign(ctx, s.text, s.x, s.y) });
+    for (const s of this.signposts) items.push({ x: s.x, y: s.y, draw: (ctx) => this.drawSignpost(ctx, s) });
     for (const c of this.cats) {
       const s = this.catState(c);
       const pose = c.pet > 0 ? 'Happy' : s.walking ? (Math.floor(this.time * 8) % 2 ? 'Walk1' : 'Walk2') : 'Sit';
       items.push({
+        x: s.x,
         y: s.y,
         draw: (ctx) => {
           drawShadow(ctx, s.x, s.y, 6, 2, 0.3);
@@ -633,7 +647,9 @@ class LobbyHub {
         },
       });
     }
-    return items;
+    // only what's near the view (things without an x, like the hero nooks' pieces, by their height in the keep alone)
+    const c = this.world.camera;
+    return items.filter((it) => (it.x === undefined ? it.y > c.y - 160 && it.y < c.y + c.height + 240 : this.seen(it.x, it.y)));
   }
 
   /** Where a cat is on its rounds: it sits a while at each spot, then trots to the next. */
@@ -678,7 +694,7 @@ class LobbyHub {
       const t = this.time * 0.25 + m.s;
       const x = m.x + Math.sin(t * 1.3) * 40 + Math.sin(t * 0.7) * 20;
       const y = m.y + Math.cos(t) * 24;
-      if (d.isSolidAt(x, y + 20)) continue;
+      if (!this.seen(x, y, 16, 16) || d.isSolidAt(x, y + 20)) continue;
       const a = 0.35 + 0.35 * Math.sin(this.time * 2 + m.s * 3);
       ctx.fillStyle = `rgba(255, 236, 150, ${a})`;
       ctx.fillRect(Math.round(x), Math.round(y), 2, 2);
@@ -836,7 +852,7 @@ class LobbyHub {
   /** "[E] ..." (the interact key) over the station the hero is at, plus names under the statues. Drawn on top. */
   drawPrompts(ctx) {
     this.drawMotes(ctx);
-    this.drawBooks(ctx);
+    if (this.bookLap && this.seen(this.bookLap.x * CONFIG.tileSize, this.bookLap.y * CONFIG.tileSize, 400, 400)) this.drawBooks(ctx);   // (the library's)
     this.drawTalk(ctx);
     this.drawReadyMarks(ctx);
     // sitting down / getting up
@@ -851,7 +867,7 @@ class LobbyHub {
       HUD.text(ctx, `[${Settings.prompt('interact')}] ${me.nearSeat.bed ? 'SLEEP' : 'SIT'}`, me.nearSeat.x, me.nearSeat.y - (me.nearSeat.bed ? 56 : 30) + bob, { size: 7, align: 'center', color: '#ffe680' });
     }
     for (const s of this.stations) {
-      if (s.kind === 'hero') {
+      if (s.kind === 'hero' && this.seen(s.x, s.y, 80, 80)) {
         const current = this.world.localPlayer.classId === s.id;
         const by = !current && this.heroTakenBy(s.id);
         const name = CONFIG.classes[s.id].name.toUpperCase();

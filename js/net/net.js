@@ -14,6 +14,27 @@ const Net = {
   extraIce: null,      // ICE servers fetched from turnCredentialsUrl (once per page)
 
   get available() { return typeof Peer !== 'undefined'; },
+  loading: null,       // the PeerJS script on its way (see load)
+
+  /**
+   * Loads PeerJS the first time multiplayer is used, not with the page: as it loads it opens a test WebRTC
+   * connection, which held up every start by about a second. Resolves true once Peer is there (false if it
+   * couldn't load; asking again tries again). Same build version as the page's other scripts.
+   */
+  load() {
+    if (this.available) return Promise.resolve(true);
+    if (!this.loading) {
+      this.loading = new Promise((resolve) => {
+        const me = document.querySelector('script[src*="js/net/net.js"]');
+        const s = document.createElement('script');
+        s.src = `js/lib/peerjs.min.js${me ? new URL(me.src).search : ''}`;
+        s.onload = () => resolve(this.available);
+        s.onerror = () => { this.loading = null; s.remove(); resolve(false); };
+        document.head.appendChild(s);
+      });
+    }
+    return this.loading;
+  },
 
   /**
    * Errors that only mean the matchmaking server dropped out. Once players are connected
@@ -76,7 +97,7 @@ const Net = {
    * A taken code (very unlikely) just retries with a new one.
    */
   async host(h, tries = 0) {
-    if (!this.available) return h.onError('Could not load the multiplayer library. Check your internet connection.');
+    if (!(await this.load())) return h.onError('Could not load the multiplayer library. Check your internet connection.');
     if (!tries) this.close();   // never two rooms (or a room and a half-made join) at once
     const code = this.makeCode();
     const peer = new Peer(CONFIG.multiplayer.peerPrefix + code, await this.peerOptions());
@@ -112,7 +133,7 @@ const Net = {
 
   /** Joins a room by code. h: { onOpen(), onData(peer, msg), onClose(), onError(text) }. */
   async join(code, h) {
-    if (!this.available) return h.onError('Could not load the multiplayer library. Check your internet connection.');
+    if (!(await this.load())) return h.onError('Could not load the multiplayer library. Check your internet connection.');
     this.close();   // a new attempt replaces any earlier one (clicking Join again never makes a second player)
     const peer = new Peer(await this.peerOptions());
     this.peer = peer;
