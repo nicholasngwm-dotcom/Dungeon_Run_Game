@@ -766,6 +766,8 @@ class Horse extends Entity {
   }
 
   get resting() { return this.hp <= 0; }
+  /** How much faster its rider goes. */
+  get speedScale() { return CONFIG.run.mount.speed; }
 
   update(dt, world) {
     this.animTime += dt;
@@ -815,9 +817,9 @@ class Horse extends Entity {
     return amount - took;
   }
 
-  /** A new stage: it gets back on its feet (some of its health back). */
+  /** A new stage: it gets back on its feet (a little of its health back, not all of it). */
   stageHeal() {
-    this.hp = Math.min(this.maxHp, this.hp + CONFIG.run.mount.stageHeal);
+    this.hp = Math.min(this.maxHp, this.hp + this.maxHp * CONFIG.run.mount.stageHeal);
   }
 
   /** The pony's frame now: walking, standing or lying down to rest. */
@@ -869,7 +871,7 @@ class Horse extends Entity {
 
 /** Getting on and off the horse (the mount key), and being thrown off it. */
 const Mounts = {
-  /** The mount key: on, or off. In a locked room you can get off, but not back on. */
+  /** The mount key: on, or off, as often as you like (in a fight too). */
   toggle(p, world) {
     const h = p.horse;
     if (!h || p.dead) return;
@@ -884,7 +886,6 @@ const Mounts = {
       return;
     }
     if (h.resting) return say('YOUR HORSE IS RESTING');
-    if (world.run?.active) return say("CAN'T MOUNT IN BATTLE", '#ff8a6a');
     p.riding = true;
     world.effects.smoke(p.x, p.y + 10, { count: 6, radius: 12, life: 0.5, rise: 12 });
     world.effects.burst(p.x, p.y + 4, { count: 10, colors: ['#e0b080', '#ffffff'], speed: [30, 90], life: [0.2, 0.4], up: 30 });

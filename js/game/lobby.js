@@ -53,7 +53,7 @@ class LobbyHub {
     // hall of heroes: each hero in their own nook
     for (const id of Object.keys(CONFIG.classes)) {
       const n = HERO_NOOKS[id];
-      if (n) this.stations.push({ kind: 'hero', id, x: n.at[0] * T, y: n.at[1] * T, r: n.reach || 40, nameY: n.nameY || 14, prompt: `PICK ${CONFIG.classes[id].name.toUpperCase()}` });
+      if (n) this.stations.push({ kind: 'hero', id, x: n.at[0] * T, y: n.at[1] * T, r: n.reach || 40, nameY: n.nameY || 14, prompt: () => this.heroPrompt(id) });
     }
     this.stations.push({ kind: 'workshop', x: 46.6 * T, y: 9.6 * T, r: 56, prompt: 'WORKSHOP' });
     PetShop.furnish(this, T, d);   // Hazel's pet shop: the counter and a pen for each pet
@@ -66,7 +66,17 @@ class LobbyHub {
     // the enchanting table by the west shelves: the tome of every upgrade
     this.stations.push({ kind: 'tome', x: 14.9 * T, y: 19.9 * T, r: 44, prompt: 'ENCHANTING TABLE' });
     // the gate stands in the portal room's north wall; bottom = the floor line
-    this.stations.push({ kind: 'gate', x: 32 * T, y: 5 * T + 18, bottom: 5 * T, r: 54, prompt: 'CHOOSE A DUNGEON' });
+    // (multiplayer: it takes you into the ready room instead)
+    this.stations.push({ kind: 'gate', x: 32 * T, y: 5 * T + 18, bottom: 5 * T, r: 54, prompt: () => (this.world.multiplayer ? 'ENTER THE READY ROOM' : 'CHOOSE A DUNGEON') });
+    // the ready room (multiplayer): the war gong to ready up on, the board of who's ready, the leader's portal on to
+    // the game modes (dark until everyone is ready) and a little portal back out to the keep. bottom: a portal's feet
+    const M = KEEP_ROOMS.muster;
+    const mx = (M.x0 + M.x1 + 1) / 2;   // (the room's middle, in tiles)
+    this.stations.push({ kind: 'muster', x: mx * T, y: (M.y0 + 1.5) * T + 20, bottom: (M.y0 + 1.5) * T, r: 46, promptUp: 128, prompt: () => this.musterPrompt() });
+    this.stations.push({ kind: 'readyGong', x: (mx + 3.6) * T, y: (M.y0 + 3.3) * T, r: 38, promptUp: 64, prompt: () => (this.isReady(this.world.localPlayer) ? 'NOT READY' : 'READY UP') });
+    this.stations.push({ kind: 'musterExit', x: mx * T, y: (M.y1 + 0.75) * T - 22, bottom: (M.y1 + 0.75) * T, r: 36, promptUp: 84, prompt: 'BACK TO THE KEEP' });
+    this.readyBoard = { x: (mx - 3.6) * T, y: (M.y0 + 1.4) * T };
+    this.musterOpen = 0.5;   // how far the leader's portal has opened (0.5: just its stones, dark; 1: the whirlpool)
     // the grandfather clock against the dining hall's west wall: tells the time of day
     this.stations.push({ kind: 'clock', x: 24.75 * T, y: 16.5 * T, r: 44, prompt: 'CHECK THE TIME' });
     // the celestial hourglass in the portal room: turn it to bring on night or day
@@ -113,6 +123,9 @@ class LobbyHub {
       ['hearth', 35.5, 24.95], ['rugRound', 35.5, 27.6], ['armchair', 33.7, 27.3], ['armchair', 37.3, 27.3, true],
       ['chair', 34.2, 30.9], ['readingTable', 36.0, 31.0], ['chair', 37.8, 30.9, true], ['bookStack', 39.3, 29.6],
       ['plant', 39.4, 32.8], ['plant', 34.0, 32.8], ['candelabra', 24.5, 32.8], ['candelabra', 30.0, 32.8],
+      // the ready room: candles either side of the leader's portal, benches to wait on, a plant
+      ['candelabra', mx - 1.6, M.y0 + 1.0], ['candelabra', mx + 1.6, M.y0 + 1.0], ['bench', mx - 3.6, M.y1 + 0.7], ['bench', mx + 3.6, M.y1 + 0.7],
+      ['plant', M.x0 + 0.6, M.y0 + 1.0], ['plant', M.x1 + 0.4, M.y0 + 1.0], ['plant', M.x0 + 0.6, M.y1 + 0.8], ['plant', M.x1 + 0.4, M.y1 + 0.8],
     ].map(([name, tx, ty, flip]) => ({ name, x: tx * T, y: ty * T, flip: !!flip }));
     this.decor.push(...HeroNooks.decor(T), ...PetShop.decor(T));
 
@@ -136,7 +149,7 @@ class LobbyHub {
     this.bookLap = { x: 16.6, y: 21.5 };   // the middle of their lap round the library, in tiles
     // wooden signs naming the rooms: [text, x, y (board centre), sort y]
     this.signs = [
-      ["HAZEL'S PETS", 12, 3.7, 5], ['HALL OF HEROES', 28.6, HERO_HALL.top - 1.25, HERO_HALL.top], ['LIBRARY', 19.55, 14.3, 16], ['WORKSHOP', 46.6, 3.75, 5], ['DINING HALL', 35.0, 12.65, 15], ['QUARTERS', 26.8, 22.6, 24],
+      ["HAZEL'S PETS", 12, 3.7, 5], ['HALL OF HEROES', 28.6, HERO_HALL.top - 1.25, HERO_HALL.top], ['LIBRARY', 19.55, 14.3, 16], ['WORKSHOP', 46.6, 3.75, 5], ['DINING HALL', 35.0, 12.65, 15], ['QUARTERS', 26.8, 22.6, 24], ['READY ROOM', mx + 3.6, M.y0 - 1.0, M.y0],
     ].map(([text, tx, ty, sy]) => ({ text, x: tx * T, y: ty * T, sortY: sy * T }));
     this.signposts = [{ text: 'TRAINING GROUNDS', x: 44.6 * T, y: 19.0 * T }];
 
@@ -216,6 +229,53 @@ class LobbyHub {
       } else c.t += dt;
     }
     this.updateDoors(dt);
+    // the ready room: walking (or teleporting) out of it un-readies you; the leader's portal opens once everyone is ready
+    const ready = this.world.ready;
+    if (ready) for (const p of this.world.players) if (ready[p.netId] && !this.inMuster(p)) ready[p.netId] = false;
+    const open = this.world.allReady ? 1 : 0.5;
+    this.musterOpen += (open - this.musterOpen) * Math.min(1, dt * 2.5);
+    if (Math.abs(open - this.musterOpen) < 0.01) this.musterOpen = open;
+  }
+
+  // ---------- the ready room (multiplayer) ----------
+
+  /** True while a hero (or a point) is inside the ready room. */
+  inMuster(p) {
+    const r = KEEP_ROOMS.muster;
+    const T = CONFIG.tileSize;
+    return p.x >= r.x0 * T && p.x < (r.x1 + 1) * T && p.y >= r.y0 * T && p.y < (r.y1 + 1) * T;
+  }
+
+  isReady(p) { return !!(p && this.world.ready?.[p.netId] && this.inMuster(p)); }
+
+  /** Where a hero arriving in the ready room appears: a spot of their own on the floor (up to 8, two rows). */
+  musterSpot(i) {
+    const T = CONFIG.tileSize;
+    const M = KEEP_ROOMS.muster;
+    const mx = (M.x0 + M.x1 + 1) / 2;
+    return { x: (mx - 2.4 + (i % 4) * 1.6) * T, y: (M.y0 + 5.2 + (Math.floor(i / 4) % 2) * 1.5) * T };
+  }
+
+  /** The leader's portal's prompt: what's needed before it can be used, and who uses it. */
+  musterPrompt() {
+    const w = this.world;
+    const n = w.players.filter((p) => this.isReady(p)).length;
+    const leader = w.roster[0]?.id === w.localId;
+    if (!w.allReady) return `WAITING FOR EVERYONE: ${n}/${w.players.length} READY`;
+    return leader ? 'CHOOSE THE GAME MODE' : 'THE LEADER CHOOSES THE MODE';
+  }
+
+  /** Multiplayer: the teammate playing a hero already (each hero can only be one player's), or null. */
+  heroTakenBy(id) {
+    const w = this.world;
+    if (!w.multiplayer) return null;
+    const takers = w.players.filter((p) => p.classId === id && p !== w.localPlayer);
+    return takers.length >= CONFIG.multiplayer.maxDuplicates ? takers[0] : null;
+  }
+
+  heroPrompt(id) {
+    const by = this.heroTakenBy(id);
+    return by ? `TAKEN BY ${by.name.toUpperCase()}` : `PICK ${CONFIG.classes[id].name.toUpperCase()}`;
   }
 
   // ---------- the time of day ----------
@@ -460,6 +520,9 @@ class LobbyHub {
     for (const d of this.decor) if (d.name.startsWith('rug')) drawProp(ctx, d.name, d.x, d.y, d.flip);
     for (const s of this.stations) {
       if (s.kind === 'gate') this.drawGate(ctx, s);
+      if (s.kind === 'muster' && this.musterOpen > 0.5) PortalArt.drawGround(ctx, s.x, s.bottom, 'dungeon', this.time, (this.musterOpen - 0.5) * 2);
+      if (s.kind === 'musterExit') PortalArt.drawGround(ctx, s.x, s.bottom, 'practice', this.time, 0.6);
+      if (s.kind === 'muster' || s.kind === 'musterExit') continue;
       if (s.kind === 'practice') this.drawPracticePad(ctx, s);
       if (s.kind === 'hero') this.drawNookRing(ctx, s);
       if (s.kind !== 'workshop' && s.kind !== 'pets' && s.kind !== 'smith' && s.kind !== 'hero' && s.kind !== 'gate') drawShadow(ctx, s.x, s.y + 4, s.kind === 'hero' ? 18 : 26, 6);
@@ -515,6 +578,9 @@ class LobbyHub {
       else if (s.kind === 'smith') items.push(...Scenes.drawables('blacksmith', s.x, s.y, this.time));
       // a hero at home in their nook, unless someone's out playing them
       else if (s.kind === 'hero') items.push(...HeroNooks.drawables(s.id, s.x, s.y, this.time, this.world.players.some((p) => p.classId === s.id)));
+      // the ready room's portals stand on their feet
+      else if (s.kind === 'muster') items.push({ y: s.bottom, draw: (ctx) => PortalArt.draw(ctx, s.x, s.bottom, 'dungeon', this.time, { open: this.musterOpen }) });
+      else if (s.kind === 'musterExit') items.push({ y: s.bottom, draw: (ctx) => PortalArt.draw(ctx, s.x, s.bottom, 'practice', this.time, { scale: 0.6 }) });
       else items.push({ y: s.y, draw: (ctx) => this.drawStation(ctx, s) });
     }
     items.push(...PetShop.drawables(this));
@@ -551,6 +617,7 @@ class LobbyHub {
       });
     }
     items.push(...this.doorDrawables());
+    if (this.readyBoard) items.push({ y: this.readyBoard.y, draw: (ctx) => this.drawReadyBoard(ctx) });
     for (const s of this.signs) items.push({ y: s.sortY, draw: (ctx) => this.drawSign(ctx, s.text, s.x, s.y) });
     for (const s of this.signposts) items.push({ y: s.y, draw: (ctx) => this.drawSignpost(ctx, s) });
     for (const c of this.cats) {
@@ -628,6 +695,7 @@ class LobbyHub {
     else if (s.kind === 'clock') this.drawClock(ctx, s);
     else if (s.kind === 'hourglass') this.drawHourglass(ctx, s);
     else if (s.kind === 'jukebox') Jukebox.draw(ctx, Math.round(s.x), Math.round(s.y), this.time);
+    else if (s.kind === 'readyGong') this.drawGong(ctx, s);
   }
 
   /**
@@ -770,6 +838,7 @@ class LobbyHub {
     this.drawMotes(ctx);
     this.drawBooks(ctx);
     this.drawTalk(ctx);
+    this.drawReadyMarks(ctx);
     // sitting down / getting up
     const me = this.world.localPlayer;
     const bob = Math.sin(this.time * 5) * 2;
@@ -784,13 +853,16 @@ class LobbyHub {
     for (const s of this.stations) {
       if (s.kind === 'hero') {
         const current = this.world.localPlayer.classId === s.id;
-        HUD.text(ctx, current ? `${CONFIG.classes[s.id].name.toUpperCase()} (YOU)` : CONFIG.classes[s.id].name.toUpperCase(), s.x, s.y + s.nameY, { size: 6, align: 'center', color: current ? '#ffe680' : '#d8c8a0' });
+        const by = !current && this.heroTakenBy(s.id);
+        const name = CONFIG.classes[s.id].name.toUpperCase();
+        HUD.text(ctx, current ? `${name} (YOU)` : by ? `${name} (${by.name.toUpperCase()})` : name, s.x, s.y + s.nameY, { size: 6, align: 'center', color: current ? '#ffe680' : by ? '#8a7a8e' : '#d8c8a0' });
       }
     }
     const s = this.near;
     if (!s) return;
     const h = { hero: 78, tome: 74, workshop: 80, practice: 70, gate: -6, legend: 74, bestiary: 54, potions: 58, clock: 86, hourglass: 72, jukebox: 72, smith: 66 }[s.kind] ?? s.promptUp;
-    HUD.text(ctx, `[${Settings.prompt('interact')}] ${s.prompt}`, s.x, s.y - h + bob, { size: 8, align: 'center', color: '#ffe680' });
+    const prompt = typeof s.prompt === 'function' ? s.prompt() : s.prompt;
+    HUD.text(ctx, `[${Settings.prompt('interact')}] ${prompt}`, s.x, s.y - h + bob, { size: 8, align: 'center', color: '#ffe680' });
   }
 
   // ---------- station art ----------
@@ -1229,6 +1301,8 @@ class LobbyHub {
       else if (s.kind === 'tome') out.push({ x: s.x, y: s.y - 40, r: 90, s: 0.85, rgb: '190, 140, 255' });
       else if (s.kind === 'hourglass') out.push({ x: s.x, y: s.y - 34, r: 90, s: 0.8, rgb: '170, 180, 255' });
       else if (s.kind === 'jukebox') out.push({ x: s.x, y: s.y - 28, r: 90, s: 0.8, rgb: '255, 150, 90' });
+      else if (s.kind === 'muster') out.push({ x: s.x, y: s.bottom - 50, r: 90 + 70 * (this.musterOpen - 0.5) * 2, s: 0.9, rgb: '180, 90, 255' });
+      else if (s.kind === 'musterExit') out.push({ x: s.x, y: s.bottom - 30, r: 80, s: 0.8, rgb: '80, 160, 255' });
     }
     out.push({ x: this.librarian.x, y: this.librarian.y - 10, r: 70, s: 0.7, rgb: '255, 200, 120' });
     out.push(...HeroNooks.lights(CONFIG.tileSize, t), ...PetShop.lights(CONFIG.tileSize, t));
@@ -1256,6 +1330,143 @@ class LobbyHub {
     ctx.fillRect(x + 3, y - 31, 10, 2);
     ctx.fillStyle = '#efe6d2';
     ctx.fillRect(x + 12, y - 33, 3, 6);
+  }
+
+  // ---------- the ready room's art ----------
+
+  /** The war gong to ready up on: a brass disc hung in a wooden frame, swinging a moment after it's struck. */
+  drawGong(ctx, s) {
+    const x = Math.round(s.x);
+    const y = Math.round(s.y);
+    const swing = Math.sin(this.time * 9) * Math.max(0, (this.gongT || 0) - this.time) * 2;
+    // the frame: two posts and a crossbeam
+    for (const px of [x - 16, x + 13]) {
+      ctx.fillStyle = OUTLINE;
+      ctx.fillRect(px - 1, y - 50, 5, 51);
+      ctx.fillStyle = '#6b4426';
+      ctx.fillRect(px, y - 49, 3, 49);
+      ctx.fillStyle = '#8c5e36';
+      ctx.fillRect(px, y - 49, 1, 49);
+    }
+    ctx.fillStyle = OUTLINE;
+    ctx.fillRect(x - 20, y - 54, 41, 6);
+    ctx.fillStyle = '#7d532f';
+    ctx.fillRect(x - 19, y - 53, 39, 4);
+    ctx.fillStyle = '#a8784a';
+    ctx.fillRect(x - 19, y - 53, 39, 1);
+    // the cords and the disc
+    const cx = x + Math.round(swing);
+    ctx.fillStyle = '#3b2416';
+    ctx.fillRect(x - 6, y - 49, 1, 6);
+    ctx.fillRect(x + 6, y - 49, 1, 6);
+    const ready = this.isReady(this.world.localPlayer);
+    for (const [r, c] of [[12, OUTLINE], [11, '#8a5a1c'], [10, '#d49a3a'], [7, '#e8b850'], [3, '#b07a28']]) {
+      ctx.fillStyle = c;
+      ctx.beginPath();
+      ctx.ellipse(cx, y - 30, r, r, 0, 0, TAU);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#fff2c0';
+    ctx.fillRect(cx - 6, y - 36, 3, 2);
+    // a ring of green light round it while you're ready
+    if (ready) {
+      ctx.save();
+      ctx.globalAlpha = 0.6 + Math.sin(this.time * 4) * 0.25;
+      PFX.ring(ctx, cx, y - 30, 15, 15, '#6cff7a', 1);
+      ctx.restore();
+    }
+    // the mallet leaning on the post
+    ctx.fillStyle = '#5b3922';
+    ctx.fillRect(x + 17, y - 22, 2, 22);
+    ctx.fillStyle = '#c8b89a';
+    ctx.fillRect(x + 15, y - 26, 6, 5);
+  }
+
+  /** The board by the leader's portal: everyone in the party, the leader crowned, and who is ready. */
+  drawReadyBoard(ctx) {
+    const b = this.readyBoard;
+    const w = this.world;
+    const list = w.players;
+    const x = Math.round(b.x);
+    const bottom = Math.round(b.y);
+    const bw = 92;
+    const bh = 18 + Math.max(1, list.length) * 9;
+    const top = bottom - 10 - bh;
+    const left = x - bw / 2;
+    // legs, then the board
+    ctx.fillStyle = '#3b2416';
+    ctx.fillRect(left + 8, top + bh - 2, 3, 12);
+    ctx.fillRect(left + bw - 11, top + bh - 2, 3, 12);
+    ctx.fillStyle = OUTLINE;
+    ctx.fillRect(left - 1, top - 1, bw + 2, bh + 2);
+    ctx.fillStyle = '#5b3922';
+    ctx.fillRect(left, top, bw, bh);
+    ctx.fillStyle = '#2a1a12';
+    ctx.fillRect(left + 3, top + 3, bw - 6, bh - 6);
+    ctx.fillStyle = '#c89a3c';
+    ctx.fillRect(left, top, bw, 1);
+    const n = list.filter((p) => this.isReady(p)).length;
+    HUD.text(ctx, `READY ${n}/${list.length}`, x, top + 5, { size: 6, align: 'center', color: n === list.length && n ? '#8cff9a' : '#ffe680' });
+    list.forEach((p, i) => {
+      const y = top + 15 + i * 9;
+      const leader = w.roster[0]?.id === p.netId;
+      if (leader) this.drawCrown(ctx, left + 7, y + 1);
+      const name = p.name.length > 11 ? `${p.name.slice(0, 10)}.` : p.name;
+      HUD.text(ctx, name, left + 13, y, { size: 6, color: p === w.localPlayer ? '#ffe680' : '#f4ead7', shadow: false });
+      this.drawReadyIcon(ctx, left + bw - 10, y + 3, this.isReady(p), !this.inMuster(p));
+    });
+  }
+
+  /** A tiny gold crown (the leader), its middle at x, top at y. */
+  drawCrown(ctx, x, y) {
+    ctx.fillStyle = '#ffd34a';
+    ctx.fillRect(x - 3, y + 2, 7, 3);
+    ctx.fillRect(x - 3, y, 1, 2);
+    ctx.fillRect(x, y, 1, 2);
+    ctx.fillRect(x + 3, y, 1, 2);
+    ctx.fillStyle = '#c8901c';
+    ctx.fillRect(x - 3, y + 4, 7, 1);
+  }
+
+  /**
+   * Ready or not, centred on (x, y): a green tick; an amber hourglass while they're in the room but not ready;
+   * a grey dot while they haven't come through the gate yet.
+   */
+  drawReadyIcon(ctx, x, y, ready, away = false) {
+    x = Math.round(x);
+    y = Math.round(y);
+    if (ready) {
+      ctx.fillStyle = OUTLINE;
+      for (const [dx, dy] of [[-3, 0], [-2, 1], [-1, 2], [0, 1], [1, 0], [2, -1], [3, -2]]) ctx.fillRect(x + dx - 1, y + dy - 1, 3, 3);
+      ctx.fillStyle = '#6cff7a';
+      for (const [dx, dy] of [[-3, 0], [-2, 1], [-1, 2], [0, 1], [1, 0], [2, -1], [3, -2]]) ctx.fillRect(x + dx, y + dy, 1, 1);
+      return;
+    }
+    if (away) {
+      ctx.fillStyle = OUTLINE;
+      ctx.fillRect(x - 2, y - 2, 4, 4);
+      ctx.fillStyle = '#8a7a90';
+      ctx.fillRect(x - 1, y - 1, 2, 2);
+      return;
+    }
+    ctx.fillStyle = OUTLINE;
+    ctx.fillRect(x - 3, y - 4, 7, 9);
+    ctx.fillStyle = '#ffd34a';
+    ctx.fillRect(x - 2, y - 3, 5, 1);
+    ctx.fillRect(x - 2, y + 3, 5, 1);
+    ctx.fillRect(x - 1, y - 2, 3, 1);
+    ctx.fillRect(x - 1, y + 2, 3, 1);
+    ctx.fillRect(x, y - 1, 1, 3);
+  }
+
+  /** Over each hero in the ready room: ready or not (above other heroes' name tags). */
+  drawReadyMarks(ctx) {
+    if (!this.world.multiplayer || !this.world.ready) return;
+    for (const p of this.world.players) {
+      if (p.dead || !this.inMuster(p)) continue;
+      const up = p === this.world.localPlayer ? 66 : 74;
+      this.drawReadyIcon(ctx, p.x, p.y - up + Math.sin(this.time * 4) * 1, this.isReady(p));
+    }
   }
 
   /** The dungeon gate in the back wall (GreatGate, the biggest of the game's portals). */

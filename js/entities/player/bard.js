@@ -40,7 +40,7 @@ class Bard extends Player {
     const tone = BARD_FX[this.tune];
     const speed = c.speed * (song.noteSpeed || 1);       // energetic notes fly faster, calming ones drift slower
     const damage = c.damage * (song.noteDamage || 1);    // calming notes hit softer
-    const life = c.life * Math.max(1, 1 / (song.noteSpeed || 1));   // slow notes fly longer, so they reach as far
+    const life = c.life * (song.noteLife || Math.max(1, 1 / (song.noteSpeed || 1)));   // slow notes fly longer, so they reach as far
     const spread = c.spreadDegrees * DEG;
     for (let i = 0; i < c.count; i++) {
       const a = this.aim + (i - (c.count - 1) / 2) * spread;
@@ -69,7 +69,6 @@ class Bard extends Player {
     this.cooldowns.secondary = this.cfg.tunes.cooldown;
     this.tune = this.tune === 'energetic' ? 'calming' : 'energetic';
     const tone = BARD_FX[this.tune];
-    world.effects.text(this.hx, this.hy - 34, tone.label, { color: tone.color, size: 8 });
     // a ring of the new tune's colour racing out to the edge of the ensemble
     const r = this.cfg.passive.radius;
     const { x, y } = this;
@@ -120,7 +119,6 @@ class Bard extends Player {
       if (dist(a.x, a.y, this.x, this.y) > r) continue;
       a.inspired = c.duration;
       Upgrades.warSong(this, a, world);
-      world.effects.text(a.hx, a.hy - 36, 'INSPIRED!', { color: '#ffd34a', size: 8 });
       world.effects.burst(a.hx, a.hy, { count: 14, colors: ['#ffffff', '#fff2a0', '#ffd34a'], speed: [50, 150], life: [0.3, 0.6], up: 50 });
       // a column of golden light rising over each hero as the inspiration lands
       const hx = a.x;
@@ -149,7 +147,6 @@ class Bard extends Player {
       }
       ctx.restore();
     }, true);
-    world.effects.text(this.hx, this.hy - 46, 'ENCORE!', { color: '#fff2a0', size: 9 });
     Bardsong.fanfare();
   }
 
@@ -159,14 +156,12 @@ class Bard extends Player {
     const c = this.cfg.lullaby;
     this.cooldowns.f = c.cooldown;
     this.lullaby = { t: 0 };
-    world.effects.text(this.hx, this.hy - 34, 'LULLABY...', { color: '#c8b8ff', size: 8 });
     Bardsong.lullaby(c.duration);
   }
 
   /** F again while the lullaby plays ends it early (the music fades out). */
   stopLullaby(world) {
     this.lullaby = null;
-    world.effects.text(this.hx, this.hy - 34, 'SONG ENDED', { color: '#a99bbd', size: 7 });
     Bardsong.stopLullaby();
   }
 

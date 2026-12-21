@@ -379,7 +379,7 @@ class Session {
     else this.transport.send('host', { t: 'cmd', c: cmd });
   }
 
-  /** A hero class for a newcomer: their pick if it isn't already taken twice, otherwise the first that isn't. */
+  /** A hero class for a newcomer: their pick if it isn't already taken (CONFIG.multiplayer.maxDuplicates), otherwise the first that isn't. */
   freeClass(want) {
     const roster = this.currentRoster();
     const count = (id) => roster.filter((r) => r.classId === id).length;

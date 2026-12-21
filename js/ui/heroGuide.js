@@ -14,7 +14,7 @@ const HERO_GUIDE = {
     blurb: 'A sturdy front-liner who soaks hits, blocks shots with a shield and stuns crowds.',
     abilities: [
       { key: 'PASSIVE', name: c.passive.name, tags: [],
-        desc: `After you take ${c.passive.hits} hits, a barrier of steel goes up round you and the next hit is blocked completely. The bar under your health shows the count. Touching enemies also does ${pct(c.passive.contactReduction)} less damage.` },
+        desc: `After you take ${c.passive.hits} hits, a barrier of steel goes up round you and the next hit, or the next poison, burn, melting or bleed, is blocked completely. The bar under your health shows the count. Touching enemies also does ${pct(c.passive.contactReduction)} less damage.` },
       { key: 'LMB', icon: 'primary', name: 'Sword Swings', tags: [`${c.combo.damage} dmg`, `every ${sec(c.combo.cooldown)}`],
         desc: 'Hold to keep swinging your sword in wide arcs, sweeping from left to right and back again, hitting everything in front of you.' },
       { key: 'RMB', icon: 'secondary', name: 'Barrier Shield', tags: [`${c.barrier.hp} shield hp`],
@@ -104,7 +104,7 @@ const HERO_GUIDE = {
       { key: 'E', icon: 'e', name: 'Healing Rune', tags: [`${c.rune.cost} light`, `${sec(c.rune.cooldown)} cd`],
         desc: `Press E and a healing rune appears at your feet straight away. Allies standing in it heal ${c.rune.heal} hp per second for ${sec(c.rune.duration)}.` },
       { key: 'F', icon: 'f', name: 'Guardian Aegis', tags: [`${c.aegis.cost} light`, `${sec(c.aegis.cooldown)} cd`],
-        desc: `Press F, then LMB to shield the ally nearest the cursor or RMB to shield yourself. On a teammate the shield absorbs ${c.aegis.allyHp} damage, on yourself ${c.aegis.selfHp}; it lasts ${sec(c.aegis.duration)}.` },
+        desc: `Press F, then LMB to shield the ally nearest the cursor or RMB to shield yourself. On a teammate the shield absorbs ${c.aegis.allyHp} damage, on yourself ${c.aegis.selfHp}; it lasts ${sec(c.aegis.duration)}. It also soaks poison, burning, melting and bleeding ticks.` },
       { key: 'Q', icon: 'q', name: 'Light Bomb', tags: [`${c.ult.cost} light`, `charge: deal ${c.ult.charge} dmg`, `up to ${c.ult.damage} dmg`],
         desc: `Charge for up to ${sec(c.ult.powerTime)} (LMB throws early), then hurl a bomb at the cursor. The longer you charge, the bigger the blast, the damage and the stun (up to ${sec(c.ult.stun)}).` },
     ],
@@ -183,7 +183,7 @@ HERO_GUIDE.paladin = (c) => ({
   blurb: 'A holy champion who shields his whole team. Spin and launch his mace, ricochet his shield through a crowd, and crack the earth open under a boss.',
   abilities: [
     { key: 'PASSIVE', name: c.passive.name, tags: [],
-      desc: 'Using any ability (RMB, E, F or Q) raises a radiant shield around you that blocks the next hit completely. You can hold one at a time.' },
+      desc: 'Using any ability (RMB, E, F or Q) raises a radiant shield around you that blocks the next hit, or the next poison, burn, melting or bleed, completely. You can hold one at a time.' },
     { key: 'LMB', icon: 'primary', name: 'Mace Spin', tags: [`${c.mace.damage} dmg a turn`, `launch ${c.mace.launch[0]}-${c.mace.launch[1]} dmg`],
       desc: `Hold to swing your mace around you on its chain, hitting everything near you. Let go to launch it at the cursor; a tap is a short throw. The longer you spin (up to ${sec(c.mace.chargeTime)}), the faster it whirls, and the further, faster and harder it flies. Its chain then pulls it back, hitting everyone in the way again for ${pct(c.mace.returnDamage)} of the launch's damage.` },
     { key: 'RMB', icon: 'secondary', name: 'Shield Throw', tags: [`${c.shield.damage} dmg`, `${sec(c.shield.stun)} stun`, `${sec(c.shield.cooldown)} cd`],
@@ -194,6 +194,34 @@ HERO_GUIDE.paladin = (c) => ({
       desc: `You and nearby allies move ${pct(CONFIG.buffs.shout.speed - 1)} faster for ${sec(CONFIG.buffs.shout.duration)} and gain ${c.shout.overhealth} overhealth, which takes hits before your health does. It starts to drain away after ${sec(c.shout.hold)}.` },
     { key: 'Q', icon: 'q', name: 'Earthshaker', tags: [`charge: deal ${c.ult.charge} dmg`, `${c.ult.direct} direct`, `${c.ult.damage} cracks`],
       desc: `Slam your mace down in front of you. Whatever it lands on takes ${c.ult.direct} damage, and the ground cracks open in a wide fan for ${c.ult.damage}. Every enemy hit is knocked down and suppressed for ${sec(c.ult.suppress)}: they can't move or attack. It works on bosses.` },
+  ],
+});
+
+HERO_GUIDE.gunslinger = (c) => ({
+  role: 'Damage - Marksman',
+  difficulty: 3,
+  blurb: 'A gunslinger girl with three guns, an ultimate for each, and a paint mare of her own. Fan the six-shooter, blast up close, pick enemies off down a line, reload on the move, and ride Dahlia through the crowd.',
+  abilities: [
+    { key: 'PASSIVE', name: c.passive.name, tags: ['3 ults', `charge: deal ${c.ult.charge} dmg each`],
+      desc: 'Each gun charges its own ultimate with the damage it deals. Q fires the ultimate of the gun in your hand.' },
+    { key: 'LMB', icon: 'gun_pistol', name: 'Six Shooter', tags: [`${c.pistol.shots} x ${c.pistol.damage} dmg`, `${sec(c.pistol.reload)} reload`],
+      desc: `LMB fires the gun in your hand. Fan the six-shooter's hammer and every bullet left in it flies out in a quick burst, then it reloads itself in ${sec(c.pistol.reload)}. A dodge loads the gun in your hand to the full.` },
+    { key: 'LMB', icon: 'gun_shotgun', name: 'Shotgun', tags: [`${c.shotgun.pellets} x ${c.shotgun.damage} dmg`, `${c.shotgun.shells} shells`, `${sec(c.shotgun.reload)} reload`],
+      desc: `Blast a spray of ${c.shotgun.pellets} pellets, one shell a click, that knocks enemies back. Deadly up close. Holds ${c.shotgun.shells} shells.` },
+    { key: 'LMB', icon: 'gun_rifle', name: 'Lever-Action Rifle', tags: [`${c.rifle.damage} dmg`, 'pierces all', `${c.rifle.shots} shots`, `${sec(c.rifle.reload)} reload`],
+      desc: `One long shot a click that goes straight through every enemy in its line. Holds ${c.rifle.shots}. With the rifle in hand your view pulls back, so you can pick enemies off from further away.` },
+    { key: 'RMB', icon: 'secondary', name: 'Swap', tags: ['six shooter > shotgun > rifle'],
+      desc: 'Swap to your next gun: six shooter, shotgun, rifle, and round again. Swapping drops a reload you were in the middle of. The RMB slot shows the gun you\'d swap to and its rounds.' },
+    { key: 'E', icon: 'e', name: 'Dahlia', tags: [`${c.steed.damage} trample`, `${c.steed.launchDamage} launch`, `${sec(c.steed.ride)} ride`, `${c.steed.hp} HP`, `${sec(c.steed.cooldown)} cd`],
+      desc: `Whistle for your paint mare. She canters in from the side your cursor is on, in a straight line through where you stood, running down every enemy in her way for ${c.steed.damage} damage. She doesn't turn: be in her path as she passes to swing up, or she runs on without you. In the saddle for up to ${sec(c.steed.ride)} you move faster, can still shoot and use your ultimates, and she takes your hits on her own ${c.steed.hp} HP. Press E again to launch her: you jump down and she charges toward your cursor, ramming everything in her way for ${c.steed.launchDamage} damage and throwing them aside. Her cooldown starts when she leaves.` },
+    { key: 'F', icon: 'f', name: 'Bounty Hunt', tags: [`+${pct(c.bounty.damage)} your dmg`, `+${pct(c.bounty.gold)} gold`, sec(c.bounty.time), `${sec(c.bounty.cooldown)} cd`],
+      desc: `Mark the enemy closest to you for ${sec(c.bounty.time)}. It takes ${pct(c.bounty.damage)} more damage from you (only you), and if it dies while marked it drops ${pct(c.bounty.gold)} more gold.` },
+    { key: 'Q', icon: 'q_pistol', name: 'Burning Onslaught', tags: ['six shooter', `${c.ult.onslaught.waves} waves`, 'burns'],
+      desc: `Fire ${c.ult.onslaught.waves} waves of your Six Shooter. The bullets fly so fast they catch fire: they deal ${c.ult.onslaught.damage}x damage, pierce ${c.ult.onslaught.pierce} enemies and set everything they hit burning.` },
+    { key: 'Q', icon: 'q_shotgun', name: 'TNT Blast', tags: ['shotgun', `${c.ult.tnt.damage} fan blast`, `${c.ult.tnt.pellets} x ${c.ult.tnt.shellDamage} shells`, 'breaks cover'],
+      desc: `Your shotgun goes off with dynamite: a fan-shaped blast in front of you for ${c.ult.tnt.damage} damage hurls enemies away and you back, and ${c.ult.tnt.pellets} explosive shells fan out twice as far as buckshot. Each one blows up where it stops, on an enemy, a wall or at the end of its flight, for ${c.ult.tnt.shellDamage} damage around it, knocking down the obstacles nearby.` },
+    { key: 'Q', icon: 'q_rifle', name: 'Deadeye', tags: ['rifle', `${c.ult.deadeye.shots} x ${c.ult.deadeye.damage} dmg`, `executes < ${pct(c.ult.deadeye.executeBelow)}`],
+      desc: `Plant your feet and line up ${c.ult.deadeye.shots} enhanced rifle shots, fired with LMB (up to ${sec(c.ult.deadeye.time)}). They reach much further, go through everything and execute enemies left below ${pct(c.ult.deadeye.executeBelow)} HP. Bosses aren't executed: below ${pct(c.ult.deadeye.executeBelow)} they take ${c.ult.deadeye.bossLowScale}x damage instead. Your view pulls back further still while you aim. Press Q again (or dodge) to stop early and move again: the shots you didn't fire are lost.` },
   ],
 });
 
@@ -293,6 +321,17 @@ const HERO_TIPS = {
     e: 'Dome: everyone inside takes half damage.',
     f: 'Team speed boost and 50 overhealth.',
     q: 'Slam: cracks knock down and hold all enemies, even bosses.',
+  },
+  gunslinger: {
+    gun_pistol: 'Fans every bullet in the six-shooter, then reloads itself.',
+    gun_shotgun: 'Close-range buckshot. Reloads a shell at a time.',
+    gun_rifle: 'Pierces every enemy in its line. Reloads a round at a time.',
+    secondary: 'Swap to the next gun. Holstered guns reload in 5s.',
+    e: 'Dahlia runs in a straight line: step in her path to ride. E again launches her.',
+    f: 'Nearest enemy takes more from you, drops more gold.',
+    q_pistol: 'Six shooter ult: 3 waves of fast burning bullets.',
+    q_shotgun: 'Shotgun ult: a fan blast, then explosive shells that fly twice as far.',
+    q_rifle: 'Rifle ult: stand still, 3 huge shots that execute below half HP. Q again to stop.',
   },
 };
 

@@ -141,12 +141,13 @@ const HUD = {
 
   /**
    * Where the keep's map is drawn when open: right of the hero panel, the gems and the chat
-   * (x < 354), left of the room code and the ready-check panel (x > 742), above the ability bar.
+   * (x < 354), left of the room code (x > 742), above the ability bar.
    */
   teleportMapRect(game) {
     const d = game.dungeon;
     const h = Math.min(330, this.H - 120);
-    return { x: 362, y: 66, w: Math.round((h * d.width) / d.height), h, s: h / d.height };
+    const kh = d.keepHeight || d.height;   // (the keep only: the ready room is a place of its own)
+    return { x: 362, y: 66, w: Math.round((h * d.width) / kh), h, s: h / kh };
   },
 
   /** The world point under a screen point on the map, if it's the keep's floor; else null. */
@@ -156,7 +157,7 @@ const HUD = {
     const x = (sx - r.x) / r.s;
     const y = (sy - r.y) / r.s;
     const T = CONFIG.tileSize;
-    if (x < 0 || y < 0 || x >= d.width || y >= d.height) return null;
+    if (x < 0 || y < 0 || x >= d.width || y >= (d.keepHeight || d.height)) return null;
     return d.tileAt(Math.floor(x / T), Math.floor(y / T)) === TILE.FLOOR ? { x, y } : null;
   },
 
@@ -223,11 +224,13 @@ const HUD = {
     this.text(ctx, 'RIGHT CLICK: CLOSE', r.x + r.w, r.y - 15, { size: 6, align: 'right', color: '#d8c8a0' });
     ctx.save();
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(d.background, r.x, r.y, r.w, r.h);
+    const kh = d.keepHeight || d.height;
+    ctx.drawImage(d.background, 0, 0, d.width, kh, r.x, r.y, r.w, r.h);
     ctx.restore();
     const at = (x, y) => [Math.round(r.x + x * r.s), Math.round(r.y + y * r.s)];
     // the stations, as little gold diamonds (the gate in violet)
     for (const s of game.lobby.stations) {
+      if (s.y >= kh) continue;   // (the ready room's)
       const [x, y] = at(s.x, s.kind === 'gate' ? s.bottom + 8 : s.y);
       ctx.fillStyle = OUTLINE;
       ctx.fillRect(x - 3, y - 2, 6, 4);
@@ -238,7 +241,7 @@ const HUD = {
     }
     // the rooms' names
     const T = CONFIG.tileSize;
-    const names = { portal: 'PORTAL ROOM', dining: 'DINING HALL', pets: 'PET SHOP', heroes: 'HALL OF HEROES', library: 'LIBRARY', workshop: 'WORKSHOP', quarters: 'QUARTERS', yard: 'TRAINING GROUNDS', garden: 'GARDEN' };
+    const names = { portal: 'PORTAL ROOM', dining: 'DINING HALL', pets: 'PET SHOP', heroes: 'HALL OF HEROES', library: 'LIBRARY', workshop: 'WORKSHOP', quarters: 'QUARTERS', yard: 'TRAINING GROUNDS', garden: 'GARDEN', };
     for (const [id, room] of Object.entries(d.rooms || {})) {
       if (!names[id]) continue;
       const [x, y] = at(((room.x0 + room.x1 + 1) / 2) * T, (room.y0 + 0.4) * T);
@@ -246,7 +249,7 @@ const HUD = {
     }
     // the heroes: you in blue (blinking), everyone else in white
     for (const p of game.players) {
-      if (p.dead) continue;
+      if (p.dead || p.y >= kh) continue;
       const me = p === game.localPlayer;
       if (me && Math.floor(performance.now() / 300) % 2) continue;
       const [x, y] = at(p.x, p.y);
@@ -495,7 +498,7 @@ const HUD = {
     this.text(ctx, this.statusText(p), 148, y, { size: 7, color: '#d8c8a0' });
     const info = p.passiveInfo;
     this.drawPassive(ctx, info, 12, y + 16);
-    this.drawBuffs(ctx, p, 12, y + 16 + (info ? (info.maxPips || info.bar != null ? 26 : 15) + 8 : 0));
+    this.drawBuffs(ctx, p, 12, y + 16 + (info ? (info.maxPips || info.bar != null || info.meters ? 26 : 15) + 8 : 0));
 
     // abilities (the touch controls draw their own buttons)
     const icons = Sprites.icons[p.classId];
@@ -520,6 +523,7 @@ const HUD = {
     // in a dungeon run or the practice range: the weapon's attachment slot over the basic attack's button (the touch controls draw their own)
     if (!Touch.enabled && Forge.usedIn(p.lastWorld)) this.drawForgeSlot(ctx, p, this.forgeSlotRect(p), this.forgeDrag ? Input._mouse : null);
     this.drawInventory(ctx, p);
+    this.drawUpgradeTracker(ctx, p);
   },
 
   /** A hero statue's badge on the corner of the slot its blessing is bound to (with its cooldown). */
@@ -632,61 +636,100 @@ const HUD = {
    * the mouse ({ u, x, y, s, cd }) or null.
    */
   drawUpgradeTiles(ctx, p, x0, y0, perRow) {
-    // the endless dungeon: its own cards (rarity-coloured frames, copies in the corner); a carried-over card
-    // shows its main-game upgrade's cooldown, stacks and flashes
+    const m = Input._mouse;
+    const s = 22;
+    let hover = null;
+    this.upgradeEntries(p).forEach((e, i) => {
+      const x = x0 + (i % perRow) * UPGRADE_TILE;
+      const y = y0 + Math.floor(i / perRow) * UPGRADE_TILE;
+      const cd = this.upgradeTile(ctx, p, e, x, y, s, true);
+      if (m.x >= x && m.x < x + s && m.y >= y && m.y < y + s) hover = { u: e.u, n: e.n, x, y, s, cd };
+    });
+    return hover;
+  },
+
+  /**
+   * A hero's upgrades as [{ u, n, main, img, frame, info }]. The endless dungeon: its own cards
+   * (rarity-coloured frames, copies); a carried-over card shows its main-game upgrade's cooldown,
+   * stacks and flashes. info is the upgrade's hud(p): { cd, max, count, active }.
+   */
+  upgradeEntries(p) {
     const endless = !!p.lastWorld?.run?.endless;
     const owned = endless
       ? Endless.owned(p).map(({ u, n }) => ({ u, n, main: u.carry ? UPGRADE_BY_ID[u.carry] : null, img: Endless.iconOf(u), frame: ENDLESS_RARITIES[u.rarity].color }))
       : SHOP_UPGRADES.filter((u) => p.upgradeLevels[u.id]).map((u) => ({ u, n: 1, main: u, img: Sprites.upgrades[u.id], frame: u.hero ? '#ffd34a' : null }));
-    const now = p.lastWorld?.time ?? 0;
-    const flash = p.upg?.flash || {};
+    for (const e of owned) {
+      const hud = e.main?.hud || e.u.hud;
+      e.info = hud ? hud(p) : {};
+    }
+    return owned;
+  },
+
+  /**
+   * One upgrade tile, s px square at (x, y): a cooldown darkens it from the top with the
+   * time left; stacks in the corner; a pulsing rim in the upgrade's colour while it's active;
+   * a white flash whenever it goes off; copies (badge) only when `copies`. Returns the cooldown.
+   */
+  upgradeTile(ctx, p, { u, n, main, img, frame, info }, x, y, s, copies) {
+    this.panel(ctx, x, y, s, s);
+    if (frame) {
+      ctx.fillStyle = frame;
+      ctx.fillRect(x - 1, y - 1, s + 2, 1);
+      ctx.fillRect(x - 1, y + s, s + 2, 1);
+      ctx.fillRect(x - 1, y, 1, s);
+      ctx.fillRect(x + s, y, 1, s);
+    }
+    ctx.drawImage(img, x + 1, y + 1, s - 2, s - 2);
+    const cd = info.cd || 0;
+    if (cd > 0) {
+      const r = clamp(cd / (info.max || 1), 0, 1);
+      ctx.fillStyle = 'rgba(10, 6, 18, 0.7)';
+      ctx.fillRect(x, y, s, Math.ceil(s * r));
+      this.text(ctx, cd >= 60 ? `${Math.ceil(cd / 60)}m` : `${Math.ceil(cd)}`, x + s / 2, y + Math.round(s / 2) - 4, { size: 5, align: 'center', color: '#ffffff' });
+    } else if (info.active) {
+      ctx.save();
+      ctx.globalAlpha = 0.55 + Math.sin(performance.now() / 120) * 0.35;
+      ctx.strokeStyle = u.color;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x + 1, y + 1, s - 2, s - 2);
+      ctx.restore();
+    }
+    if (info.count) this.text(ctx, `${info.count}`, x + s - 1, y + s - 7, { size: 5, align: 'right', color: '#ffe680' });
+    if (copies && n > 1) {
+      // copies owned: a little badge on the top-right corner
+      const label = `x${n}`;
+      const bw = label.length * 4 + 3;
+      ctx.fillStyle = 'rgba(10, 6, 18, 0.85)';
+      ctx.fillRect(x + s - bw, y - 3, bw + 2, 8);
+      this.text(ctx, label, x + s + 1, y - 2, { size: 5, align: 'right', color: '#ffffff' });
+    }
+    const since = (p.lastWorld?.time ?? 0) - ((p.upg?.flash || {})[main?.id ?? u.id] ?? -99);
+    if (since >= 0 && since < 0.5) {
+      ctx.fillStyle = `rgba(255, 255, 240, ${0.8 * (1 - since / 0.5)})`;
+      ctx.fillRect(x, y, s, s);
+    }
+    return cd;
+  },
+
+  /**
+   * Bottom-left, over the bag: a small strip of just the upgrades that have a cooldown or
+   * stacks (their tile as on the scoreboard), so they can be read mid-fight. Hover: tooltip.
+   */
+  drawUpgradeTracker(ctx, p) {
+    const list = this.upgradeEntries(p).filter((e) => 'cd' in e.info || 'count' in e.info);
+    if (!list.length) return;
+    const s = 18;
+    const gap = 3;
+    const bag = this.bagSlotRect(0);
+    const y = bag.y - 19 - 6 - s;
     const m = Input._mouse;
-    const s = 22;
     let hover = null;
-    owned.forEach(({ u, n, main, img, frame }, i) => {
-      const x = x0 + (i % perRow) * UPGRADE_TILE;
-      const y = y0 + Math.floor(i / perRow) * UPGRADE_TILE;
-      const info = main?.hud ? main.hud(p) : {};
-      this.panel(ctx, x, y, s, s);
-      if (frame) {
-        ctx.fillStyle = frame;
-        ctx.fillRect(x - 1, y - 1, s + 2, 1);
-        ctx.fillRect(x - 1, y + s, s + 2, 1);
-        ctx.fillRect(x - 1, y, 1, s);
-        ctx.fillRect(x + s, y, 1, s);
-      }
-      ctx.drawImage(img, x + 1, y + 1);
-      const cd = info.cd || 0;
-      if (cd > 0) {
-        const r = clamp(cd / (info.max || 1), 0, 1);
-        ctx.fillStyle = 'rgba(10, 6, 18, 0.7)';
-        ctx.fillRect(x, y, s, Math.ceil(s * r));
-        this.text(ctx, cd >= 60 ? `${Math.ceil(cd / 60)}m` : `${Math.ceil(cd)}`, x + s / 2, y + 7, { size: 5, align: 'center', color: '#ffffff' });
-      } else if (info.active) {
-        ctx.save();
-        ctx.globalAlpha = 0.55 + Math.sin(performance.now() / 120) * 0.35;
-        ctx.strokeStyle = u.color;
-        ctx.lineWidth = 2;
-        ctx.strokeRect(x + 1, y + 1, s - 2, s - 2);
-        ctx.restore();
-      }
-      if (info.count) this.text(ctx, `${info.count}`, x + s - 1, y + s - 7, { size: 5, align: 'right', color: '#ffe680' });
-      if (n > 1) {
-        // copies owned: a little badge on the top-right corner
-        const label = `x${n}`;
-        const bw = label.length * 4 + 3;
-        ctx.fillStyle = 'rgba(10, 6, 18, 0.85)';
-        ctx.fillRect(x + s - bw, y - 3, bw + 2, 8);
-        this.text(ctx, label, x + s + 1, y - 2, { size: 5, align: 'right', color: '#ffffff' });
-      }
-      const since = now - (flash[main?.id ?? u.id] ?? -99);
-      if (since >= 0 && since < 0.5) {
-        ctx.fillStyle = `rgba(255, 255, 240, ${0.8 * (1 - since / 0.5)})`;
-        ctx.fillRect(x, y, s, s);
-      }
-      if (m.x >= x && m.x < x + s && m.y >= y && m.y < y + s) hover = { u, n, x, y, s, cd };
+    list.forEach((e, i) => {
+      const x = bag.x + i * (s + gap);
+      const cd = this.upgradeTile(ctx, p, e, x, y, s, false);
+      if (!Touch.enabled && m.x >= x && m.x < x + s && m.y >= y && m.y < y + s) hover = { u: e.u, n: e.n, x, y, s, cd };
     });
-    return hover;
+    if (hover) this.upgradeTooltip(ctx, hover);
   },
 
   /** What an upgrade tile under the mouse does (and its cooldown). */
@@ -893,7 +936,7 @@ const HUD = {
   drawPassive(ctx, info, x, y) {
     if (!info) return;
     const w = 218;
-    const hasRow = info.maxPips || info.bar != null;
+    const hasRow = info.maxPips || info.bar != null || info.meters;
     const h = hasRow ? 26 : 15;
     this.panel(ctx, x, y, w, h);
     if (info.ready) {
@@ -906,6 +949,23 @@ const HUD = {
     if (!hasRow) return;
     const rowY = y + 14;
     let barX = x + 4;
+    if (info.meters) {
+      // several meters side by side (the Gunslinger's three ults): the one in use lit up and framed
+      const n = info.meters.length;
+      const mw = Math.floor((w - 8 - (n - 1) * 4) / n);
+      info.meters.forEach((m, i) => {
+        const mx = x + 4 + i * (mw + 4);
+        const full = m.fill >= 1;
+        if (m.on) {
+          ctx.fillStyle = m.color;
+          ctx.fillRect(mx - 3, rowY - 3, mw + 6, 11);   // (just outside the bar's own outline)
+        }
+        ctx.globalAlpha = m.on ? 1 : 0.6;
+        this.bar(ctx, mx, rowY, mw, 5, clamp(m.fill, 0, 1), full ? '#ffe680' : m.color, '#1c1410');
+        ctx.globalAlpha = 1;
+      });
+      return;
+    }
     if (info.maxPips) {
       const n = info.maxPips;
       const pw = n <= 5 ? 22 : 12;
@@ -1083,7 +1143,7 @@ const HUD = {
       this.text(ctx, `NO ${short}`, x + w / 2, y + 39, { size: 5, align: 'center', color: '#ff4a4a' });
     }
     if (charges) {
-      this.text(ctx, `x${charges.count}`, x + w - 4, y + 4, { size: 7, align: 'right', color: charges.count ? '#ffe680' : '#8a7660' });
+      this.text(ctx, charges.label || `x${charges.count}`, x + w - 4, y + 4, { size: 7, align: 'right', color: charges.count ? '#ffe680' : '#8a7660' });
       // the next charge filling up
       if (charges.count < charges.max) {
         ctx.fillStyle = OUTLINE;
@@ -1139,7 +1199,7 @@ const HUD = {
     ctx.fillStyle = ready ? `rgba(255, 200, 60, ${0.35 + Math.sin(performance.now() / 150) * 0.15})` : 'rgba(255, 180, 60, 0.25)';
     ctx.fillRect(x, y + h * (1 - r), w, h * r);
     this.socket(ctx, x + w / 2, y + 7, 30, ready ? '255, 200, 60' : null);
-    const icon = Sprites.icons[p.classId].q;
+    const icon = p.slotIcon?.('q') || Sprites.icons[p.classId].q;   // (the Gunslinger: the gun in hand's ult)
     ctx.globalAlpha = ready ? 1 : 0.55;
     ctx.drawImage(icon, x + w / 2 - icon.width / 2, y + 8);
     ctx.globalAlpha = 1;
@@ -1158,6 +1218,35 @@ const HUD = {
     }
     // flash the moment it fills (treated as a cooldown of "how much is left to charge")
     this.readyFlash(ctx, 'ult', ready ? 0 : Math.max(1, (1 - r) * 10), x, y, w, h);
+    if (p.miniUlts) this.miniUlts(ctx, x, y, w, p.miniUlts);
+  },
+
+  /**
+   * A hero's other ultimates, small over the ult slot (the Gunslinger's two guns not in hand):
+   * just each one's icon, how charged it is and the percentage. minis: [{ icon, fill, color }].
+   */
+  miniUlts(ctx, x, y, w, minis) {
+    const gap = 2;
+    const mw = Math.floor((w - gap * (minis.length - 1)) / minis.length);
+    const mh = 20;
+    const my = y - mh - 3;
+    minis.forEach((m, i) => {
+      const mx = x + i * (mw + gap);
+      const r = clamp(m.fill, 0, 1);
+      const ready = r >= 1;
+      this.panel(ctx, mx, my, mw, mh);
+      ctx.fillStyle = ready ? `rgba(255, 200, 60, ${0.35 + Math.sin(performance.now() / 150) * 0.15})` : 'rgba(255, 180, 60, 0.22)';
+      ctx.fillRect(mx, my + mh * (1 - r), mw, mh * r);
+      ctx.globalAlpha = ready ? 1 : 0.6;
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(m.icon, mx + 2, my + 3, m.icon.width / 2, m.icon.height / 2);
+      ctx.globalAlpha = 1;
+      this.text(ctx, ready ? 'RDY' : `${Math.floor(r * 100)}%`, mx + mw - 3, my + 7, { size: 5, align: 'right', color: ready ? '#ffe680' : '#f4ead7' });
+      if (m.color) {
+        ctx.fillStyle = m.color;
+        ctx.fillRect(mx + 2, my + mh - 3, Math.round((mw - 4) * r), 1);
+      }
+    });
   },
 
   drawWave(ctx, game) {

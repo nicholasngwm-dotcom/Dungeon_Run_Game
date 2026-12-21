@@ -159,7 +159,7 @@ const Specials = {
     const w = run.world;
     const pr = this.propHere(run, hero, 'mountTrader');
     const price = this.price(run, hero, c.price);
-    const ok = !!pr && !hero.dead && !hero.horse && hero.coins >= price;
+    const ok = !!pr && !hero.dead && !hero.horse && hero.classId !== 'gunslinger' && hero.coins >= price;   // (she has her own mare)
     if (ok) {
       hero.coins -= price;
       const h = new Horse(hero);

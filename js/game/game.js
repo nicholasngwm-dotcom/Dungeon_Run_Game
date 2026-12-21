@@ -21,6 +21,7 @@ class Game {
   constructor(classId, events, opts = {}) {
     this.events = events;          // { onGameOver(stats), onVictory(stats), onInteract(station, hero), onToast(text), onNpc(kind, run, hero), onGems(n) }
     this.camera = new Camera(CONFIG.screen.width, CONFIG.screen.height);
+    this.camera.regionOf = (x, y) => this.dungeon?.viewRegion?.(x, y);   // (the lobby's ready room is a page of its own)
     this.effects = new Effects();
     this.timers = [];
     this.roster = opts.roster || [{ id: 'local', name: '', classId }];
@@ -78,7 +79,7 @@ class Game {
     this.cheats = opts.cheats || opts.practice || null;
     this.dummies = [];
     this.allyDummies = [];         // the practice range's straw teammate (AllyDummy)
-    this.readyCheck = null;        // multiplayer lobby: { ready: { id: bool } } while the host waits at the gate
+    this.ready = {};               // multiplayer lobby: { id: true } for each player ready in the ready room (see LobbyHub)
     this.lobby = opts.lobby ? new LobbyHub(this) : null;
     this.hub = this.lobby || (this.practice ? new PracticeHub(this) : null);   // stations, furniture and dummies: the lobby's or the range's
     if (this.hub) {
@@ -192,7 +193,7 @@ class Game {
    * charge and kill credit. sound: null for silent ticks. fromUlt: damage from
    * an ultimate doesn't charge the ultimate. Returns the damage dealt (0 if none).
    */
-  damageTarget(target, amount, { angle = 0, knockback = 0, sound = 'hit', noCrit = false, crit: forced = null, color = '#ffffff', fromUlt = false, source = null, fire = false, arrow = false } = {}) {
+  damageTarget(target, amount, { angle = 0, knockback = 0, sound = 'hit', noCrit = false, crit: forced = null, color = '#ffffff', fromUlt = false, source = null, fire = false, arrow = false, gun = null } = {}) {
     const src = source || this.actor || this.players[0];
     // a basic attack's hit: the forge's Sharpening Stone adds to it, the mythical Quiver's side shots are weaker
     const basic = this.basicHit && this.basicHit.owner === src ? this.basicHit : null;
@@ -203,7 +204,7 @@ class Game {
     this.lastCrit = crit;   // (Piercing Crit reads it straight after)
     // a Bard-weakened target takes extra damage
     const weak = target.weakenUntil > this.time ? 1 + CONFIG.classes.bard.ult.weakenTaken : 1;
-    let dmg = Math.max(1, Math.round(amount * weak * (crit ? src.critMultiplier ?? CONFIG.player.critMultiplier : 1) * src.damageMultiplier * src.buffDamage * src.upgradeDamage * (fire ? Upgrades.fireScale(src) : 1) * Endless.damageScale(src, target)));
+    let dmg = Math.max(1, Math.round(amount * weak * (crit ? src.critMultiplier ?? CONFIG.player.critMultiplier : 1) * src.damageMultiplier * src.buffDamage * src.upgradeDamage * (fire ? Upgrades.fireScale(src) : 1) * Endless.damageScale(src, target) * (src.damageAgainst?.(target, this) ?? 1)));
     if (!target.takeDamage(dmg, this)) return 0;
     // a magic pillar's ward caps what actually landed (see MagicPillar): show and count that
     if (target.appliedDamage !== undefined) { dmg = target.appliedDamage; target.appliedDamage = undefined; }
@@ -228,7 +229,7 @@ class Game {
       }
     }
     if (this.players.includes(src)) Game.statsOf(src).damage += dmg;
-    if (!fromUlt && !src.dead) src.gainUlt(dmg);
+    if (!fromUlt && !src.dead) src.gainUlt(dmg, gun || undefined);   // (gun: which of the Gunslinger's ults it charges)
     src.onDamageDealt(target, dmg, this);
     Upgrades.onDealt(src, target, dmg, { crit, fire, arrow }, this);
     if (this.run?.endless) Endless.onDealt(src, target, dmg, this);
@@ -341,7 +342,7 @@ class Game {
         d.tick += 0.5;
         const flame = d.kind === 'burn' || d.kind === 'frostfire';
         this.rangedHit = true;   // a burn or bleed still reaches a flying elite demon
-        this.damageTarget(d.target, d.dps * 0.5, { sound: null, noCrit: true, color: d.color, source: d.source, fire: flame });
+        this.damageTarget(d.target, d.dps * 0.5, { sound: null, noCrit: true, color: d.color, source: d.source, fire: flame, fromUlt: !!d.fromUlt });
         this.rangedHit = false;
         const colors = d.kind === 'burn' ? ['#ffd34a', '#ff8a1e', '#e0461e'] : d.kind === 'frostfire' ? ['#9cf0d8', '#3fc2a8', '#e6f6ff'] : [d.color, '#7a1010'];
         this.effects.burst(d.target.hx, d.target.hy, { count: flame ? 5 : 2, colors, speed: [10, 40], life: [0.2, 0.4], up: flame ? 40 : 0 });
@@ -667,10 +668,11 @@ class Game {
 
   /**
    * Camera shake. A hero's own attacks only shake their own screen; the world (bosses, blasts) shakes everyone's.
-   * Scaled by the Screen shake setting (0 = off).
+   * Off with the Camera shake setting; scaled by its strength.
    */
   shake(magnitude, duration) {
     if (this.actor && this.actor !== this.localPlayer) return;
+    if (!Settings.data.shakeOn) return;
     const k = Settings.data.screenShake;
     if (k > 0) this.camera.shake(magnitude * k, duration);
   }
@@ -827,9 +829,9 @@ class Game {
     switch (cmd.type) {
       case 'hero': {
         if (!(this.lobby || this.practice) || !hero || hero.classId === cmd.classId) return;
-        const taken = this.players.filter((p) => p.classId === cmd.classId).length;
-        if (this.multiplayer && taken >= CONFIG.multiplayer.maxDuplicates) {
-          if (fromId === this.localId) this.events.onToast?.(`ONLY ${CONFIG.multiplayer.maxDuplicates} OF EACH HERO`);
+        const takers = this.players.filter((p) => p.classId === cmd.classId);
+        if (this.multiplayer && takers.length >= CONFIG.multiplayer.maxDuplicates) {
+          if (fromId === this.localId) this.events.onToast?.(CONFIG.multiplayer.maxDuplicates === 1 ? `${takers[0].name.toUpperCase()} IS ALREADY ${CONFIG.classes[cmd.classId].name.toUpperCase()}` : `ONLY ${CONFIG.multiplayer.maxDuplicates} OF EACH HERO`);
           return;
         }
         this.swapHero(cmd.classId, hero);
@@ -925,19 +927,33 @@ class Game {
         if (hero && this.cheats) this.practiceAction(cmd.action, cmd.arg, hero);
         return;
       case 'teleport':
-        if (this.lobby && hero && !hero.dead) this.lobby.teleport(hero, cmd.x, cmd.y);
+        // (the ready room is only reached through the gate)
+        if (this.lobby && hero && !hero.dead && !this.lobby.inMuster({ x: cmd.x, y: cmd.y })) this.lobby.teleport(hero, cmd.x, cmd.y);
         return;
-      case 'readyCheck':
-        if (this.lobby && fromId === this.roster[0].id && !this.readyCheck) {
-          this.readyCheck = { ready: {} };
-          for (const p of this.players) this.readyCheck.ready[p.netId] = p.netId === fromId;
+      case 'muster': {
+        // multiplayer: through the gate into the ready room, or out of it back to the gate
+        if (!this.lobby || !hero || hero.dead) return;
+        this.ready[fromId] = false;
+        if (cmd.go === 'in') {
+          const spot = this.lobby.musterSpot(this.players.indexOf(hero));
+          this.lobby.teleport(hero, spot.x, spot.y);
+        } else {
+          const T = CONFIG.tileSize;
+          this.lobby.teleport(hero, (31 + (this.players.indexOf(hero) % 4) * 0.7) * T, 7.4 * T);
         }
         return;
+      }
       case 'ready':
-        if (this.readyCheck && hero) this.readyCheck.ready[fromId] = !!cmd.value;
+        // struck the gong in the ready room: ready (or not any more)
+        if (!this.lobby || !hero || !this.lobby.inMuster(hero)) return;
+        this.ready[fromId] = !!cmd.value;
+        this.lobby.gongT = this.time + 0.8;
+        if (cmd.value) this.effects.burst(hero.hx, hero.hy - 20, { count: 12, colors: ['#6cff7a', '#d8ffd8', '#ffffff'], speed: [30, 90], life: [0.3, 0.6], up: 40 });
+        if (hero === this.localPlayer) Sound.play(cmd.value ? 'holyChime' : 'uiClick');
         return;
-      case 'cancelReady':
-        if (fromId === this.roster[0].id) this.readyCheck = null;
+      case 'emote':
+        // an emoji over the hero's head (see Emotes)
+        Emotes.start(this, hero, cmd.id);
         return;
       case 'leave':
         this.removeHero(cmd.id);
@@ -957,8 +973,9 @@ class Game {
     }
   }
 
+  /** Multiplayer lobby: every player is in the ready room and has struck the gong. */
   get allReady() {
-    return !!this.readyCheck && this.players.every((p) => this.readyCheck.ready[p.netId]);
+    return !!this.lobby && this.players.length > 0 && this.players.every((p) => this.lobby.isReady(p));
   }
 
   /**
@@ -991,7 +1008,7 @@ class Game {
     this.helpers = this.helpers.filter((h) => h.owner !== p);
     this.minions = this.minions.filter((m) => m.owner !== p);
     this.horses = this.horses.filter((h) => h.owner !== p);
-    if (this.readyCheck) delete this.readyCheck.ready[id];
+    delete this.ready[id];
   }
 
   // ---------------------------------------------------------
@@ -1022,7 +1039,7 @@ class Game {
     const pr = this.practice;
     switch (action) {
       case 'toggle': if (arg in this.cheats) this.cheats[arg] = !this.cheats[arg]; return;
-      case 'ult': hero.ult = hero.ultMax; return;
+      case 'ult': hero.ult = hero.ultMax; if (hero.ults) for (const g of Object.keys(hero.ults)) hero.ults[g] = hero.ultMax; return;   // (all three of the Gunslinger's)
     }
     // the test dungeon: swap the hero statues' blessings round, and set its fights going again
     if (this.run?.testBoss) {
@@ -1301,6 +1318,8 @@ class Game {
     } else {
       const view = this.cameraTarget;
       this.cameraEase = Math.max(0, (this.cameraEase || 0) - dt);
+      // this screen's hero can pull the view back (the Gunslinger's rifle and Deadeye)
+      this.camera.want = view === this.localPlayer ? view.viewScale ?? 1 : 1;
       this.camera.follow(view.x, view.y - 16, dt, this.dungeon.width, this.dungeon.height, false, this.cameraEase > 0 ? 0.01 : 0.0001);
     }
     if (this.cutscene && !this.boss) this.cutscene = null;
@@ -1425,6 +1444,9 @@ class Game {
 
     ctx.save();
     this.camera.apply(ctx);
+    // nothing past the part of the map in view's own bounds (the lobby: the keep, or the ready room on its own)
+    const vr = this.dungeon.viewRegion && this.camera.region;
+    if (vr) { ctx.beginPath(); ctx.rect(vr.x0, vr.y0, vr.x1 - vr.x0, vr.y1 - vr.y0); ctx.clip(); }
     this.dungeon.draw(ctx, this.camera);
     if (this.hub) this.hub.drawGround(ctx);
     const bossPortal = this.practice?.portal;
@@ -1452,6 +1474,7 @@ class Game {
     // y-sorted characters
     const items = this.enemies.map((e) => ({ y: e.y, draw: (c) => Game.drawEnemy(c, e) }));
     for (const p of this.heroes) items.push({ y: p.y, draw: (c) => p.draw(c) });
+    for (const p of this.heroes) if (p.drawables) items.push(...p.drawables());   // (the Gunslinger's mare on her own)
     for (const p of fallen) items.push({ y: p.y, draw: (c) => HeroGrave.draw(c, p, this.time) });
     for (const cl of this.clones) items.push({ y: cl.y, draw: (c) => cl.draw(c) });
     for (const pt of this.pets) items.push({ y: pt.y, draw: (c) => pt.draw(c) });
@@ -1486,6 +1509,7 @@ class Game {
     if (this.hub) this.hub.drawPrompts(ctx);
     this.drawRevivePrompt(ctx);
     if (this.multiplayer) this.drawNameTags(ctx);
+    Emotes.drawBubbles(ctx, this);
     if (this.boss) this.drawBossSleep(ctx);
     this.effects.drawTexts(ctx);
     ctx.restore();

@@ -24,6 +24,7 @@ const WEAPON_HOLDS = {
   rocketeer: { hand: [8, -15], grip: [13, 14], rest: -0.15, attack: 0, lean: 0.6, glove: ['#e0a584', '#f7d3b6'] },
   baker: { hand: [8, -16], grip: [4, 5], rest: -0.9, attack: 0.2, lean: 0.3, glove: ['#e0a584', '#f7d3b6'] },
   paladin: { hand: [10, -13], grip: [6, 4], rest: -1, attack: 0, lean: 0.7, glove: ['#5c626d', '#abb0b7'] },
+  gunslinger: { hand: [8, -15], grip: [4, 6], rest: -0.45, attack: 0, lean: 0.8, glove: ['#7d532f', '#9c6c3e'] },   // (the revolver's; each gun has its own, GUN_HOLDS)
 };
 
 class Player extends Entity {
@@ -113,11 +114,13 @@ class Player extends Entity {
 
   /** Overridden by classes for spins, hastes, ult slowdowns... */
   get moveMultiplier() { return 1; }
+  /** The horse under them right now, or null (the mount trader's; the Gunslinger's own mare overrides this). */
+  get mount() { return this.riding ? this.horse : null; }
   get speedMultiplier() {
     return (this.slowTime > 0 ? CONFIG.golem.slowAmount : 1) * (this.chillTime > 0 ? this.chillAmount : 1)
       * (this.buffs.speed > 0 ? CONFIG.buffs.speed.multiplier : 1) * (this.buffs.shout > 0 ? CONFIG.buffs.shout.speed : 1) * this.moveMultiplier * (1 + this.brew('speed'))
       * (this.tuneSpeed > 0 ? 1 + this.tuneSpeedAmount : 1) * this.sugarScale('speed') * Upgrades.speedScale(this)
-      * (this.riding ? CONFIG.run.mount.speed : 1) * (this.buffs.sickness > 0 ? CONFIG.buffs.sickness.speed : 1);
+      * (this.mount ? this.mount.speedScale : 1) * (this.buffs.sickness > 0 ? CONFIG.buffs.sickness.speed : 1);
   }
 
   /** How much faster than normal the basic attack goes, all told. */
@@ -220,7 +223,7 @@ class Player extends Entity {
     this.updateConditions(dt, world);
     for (let i = 0; i < this.inventory.length; i++) if (Input.pressed(`item${i + 1}`)) this.useItem(i, world);
     if (Input.pressed('quickHeal')) this.quickHeal(world);
-    if (Input.pressed('mount')) Mounts.toggle(this, world);   // the mount trader's horse: on or off
+    if (Input.pressed('mount')) this.mountKey(world);
     this.busy -= dt;
     this.resourceShort = (this.resourceShort || 0) - dt;
     this.contactGrace = this.ignoresContact ? 0.3 : (this.contactGrace || 0) - dt;
@@ -310,7 +313,8 @@ class Player extends Entity {
     }
     for (const [key, slot] of [['ult', 'q'], ['e', 'e'], ['f', 'f']]) {
       if (!Input.pressed(key)) continue;
-      if (slot === 'q' && this.riding) { this.noUltRiding(world); return; }
+      // an ult that's still going can take the key itself (the Gunslinger's Deadeye: Q again stops it)
+      if (slot === 'q' && this.ultAgain(world)) return;
       if (slot === 'q' ? !this.ultReady : this.cooldowns[slot] > 0) {
         if (slot === 'q') Sound.play('denied');
         else this.tryAbility(slot, world, () => {});   // the class's own refusal (sound, or nothing)
@@ -324,16 +328,15 @@ class Player extends Entity {
     }
   }
 
-  /** No ultimates in the saddle. */
-  noUltRiding(world) {
-    Sound.play('denied');
-    world.effects.text(this.hx, this.hy - 40, 'GET OFF YOUR HORSE FIRST', { color: '#e0b080', size: 7 });
-  }
+  /** Q pressed while this hero's ult is still going: true if the ult took it (see the Gunslinger). */
+  ultAgain() { return false; }
+
+  /** The mount key (R): the mount trader's horse, on or off. */
+  mountKey(world) { Mounts.toggle(this, world); }
 
   castSlot(slot, world) {
     if (slot === 'q') {
-      if (this.riding) this.noUltRiding(world);
-      else if (this.ultReady) { this.ult = 0; this.ultimate(world); }
+      if (this.ultReady) { this.ult = 0; this.ultimate(world); }
       else Sound.play('denied');
     } else if (slot === 'e') this.tryAbility('e', world, () => this.abilityE(world));
     else this.tryAbility('f', world, () => this.abilityF(world));
@@ -608,6 +611,7 @@ class Player extends Entity {
   /** Poisons for `duration`s (a new dose refreshes it; the stronger dps wins). Blocked hits don't poison. */
   poison(dps, duration, world) {
     if (this.dead || this.guard > 0 || this.iframes > 0 || this.brews.purity) return;
+    if (this.debuffBlocked(world)) return;
     if (!(this.poisonTime > 0)) world?.effects.text(this.hx, this.hy - 36, 'POISONED', { color: '#9cf06a', size: 7 });
     this.poisonDps = this.poisonTime > 0 ? Math.max(this.poisonDps, dps) : dps;
     this.poisonTime = Math.max(this.poisonTime, duration);
@@ -623,7 +627,8 @@ class Player extends Entity {
     if (this.poisonTick > 0) return;
     this.poisonTick = 0.5;
     if (world.cheats?.god || this.spawnShield > 0) return;
-    const dmg = this.poisonDps * 0.5 * fortifyScale(world, this.x, this.y);
+    const dmg = this.shieldDebuffTick(this.poisonDps * 0.5 * fortifyScale(world, this.x, this.y), world);
+    if (dmg <= 0) return;
     this.hp -= dmg;
     this.sinceHurt = 0;
     world.effects.text(this.hx, this.hy - 24, `-${Math.round(dmg)}`, { color: '#9cf06a', size: 8 });
@@ -653,9 +658,27 @@ class Player extends Entity {
   /** Cut open (the jester's daggers): bleeds dps hp per second for `duration`s. */
   bleed(dps, duration, world) { this.ailment('bleed', dps, duration, world, 'BLEEDING', '#ff5a6a'); }
 
+  /**
+   * Debuffs (poison, burning, melting, scorched, bleeding) against the barriers that wrap the whole hero - not
+   * shields held out in front. A one-time barrier (the Knight's Tanker, the Paladin's Radiant Shield: a ready
+   * passiveBlock) cancels the debuff as it's inflicted and pops. An HP barrier (the Priestess's Aegis, the Bard's
+   * War Song) lets it on but eats its ticks instead (shieldDebuffTick), so the one-time barrier is kept while one's up.
+   */
+  debuffBlocked(world) {
+    if (!world || this.aegis || this.songShield) return false;
+    return this.passiveBlock(world);
+  }
+
+  /** A debuff tick on its way: the Aegis, then the War Song shield, soak it first; returns what gets through. */
+  shieldDebuffTick(dmg, world) {
+    dmg = this.absorbAegis(dmg, world, true);
+    return Upgrades.absorbSongShield(this, dmg, world, true);
+  }
+
   /** Burns and bleeding work like poison: a new dose refreshes it and the stronger dps wins. */
   ailment(kind, dps, duration, world, label, color, every = 0.5) {
     if (this.dead || this.guard > 0 || this.iframes > 0 || this.brews.purity) return;
+    if (this.debuffBlocked(world)) return;
     this.ailments ??= {};
     const a = this.ailments[kind];
     if (!a) world?.effects.text(this.hx, this.hy - 36, label, { color, size: 7 });
@@ -680,7 +703,8 @@ class Player extends Entity {
       const every = a.every || 0.5;
       a.tick = every;
       if (world.cheats?.god || this.spawnShield > 0) continue;
-      const dmg = a.dps * every * fortifyScale(world, this.x, this.y);
+      const dmg = this.shieldDebuffTick(a.dps * every * fortifyScale(world, this.x, this.y), world);
+      if (dmg <= 0) continue;
       this.hp -= dmg;
       this.sinceHurt = 0;
       world.effects.text(this.hx, this.hy - 24, `-${Math.round(dmg)}`, { color: a.color, size: 8 });
@@ -773,14 +797,15 @@ class Player extends Entity {
     world.effects.burst(this.hx, this.hy - 6, { count: 20, colors: barrierSparks('priestess'), speed: [40, 140], life: [0.3, 0.6] });
   }
 
-  absorbAegis(amount, world) {
+  /** tick: a debuff's tick (lava ticks five times a second), so a smaller spark and no sound. */
+  absorbAegis(amount, world, tick = false) {
     const a = this.aegis;
     if (!a || amount <= 0) return amount;
     const soaked = Math.min(a.hp, amount);
     a.hp -= soaked;
     a.flash = 0.12;
-    world.effects.burst(this.hx, this.hy - 6, { count: 8, colors: barrierSparks('priestess'), speed: [60, 160], life: [0.15, 0.3] });
-    Sound.play('bounce');
+    world.effects.burst(this.hx, this.hy - 6, { count: tick ? 2 : 8, colors: barrierSparks('priestess'), speed: [60, 160], life: [0.15, 0.3] });
+    if (!tick) Sound.play('bounce');
     if (a.hp <= 0) {
       this.aegis = null;
       world.effects.text(this.hx, this.hy - 36, 'AEGIS BROKEN', { color: '#ffcee0', size: 7 });
@@ -892,7 +917,7 @@ class Player extends Entity {
     if (this.passiveBlock(world, fromX, fromY)) return true;
     this.lastBlocked = false;
     // in the saddle the horse takes the hit (what's past its last hp reaches the rider), then soul health (Soulreap)
-    if (this.riding && this.horse && !world.cheats?.god) amount = this.horse.soak(amount, world);
+    if (this.mount && !world.cheats?.god) amount = this.mount.soak(amount, world);
     amount = this.absorbOverhealth(amount, world);
     amount = Upgrades.absorbSoul(this, amount, world);
     if (amount <= 0) {
@@ -1171,6 +1196,13 @@ class Player extends Entity {
         this.heal(pot.value * Upgrades.potionScale(this), world);   // (Higher Potion Dosage)
         break;
       case 'mana': {
+        // the Gunslinger: rounds into every one of her guns (1 per 25, like rockets)
+        if (this.loadRounds) {
+          const n = Math.max(1, Math.round(pot.value / 25));
+          if (!this.loadRounds(n, world)) { say('FULL AMMO', '#d8c8a0'); return false; }
+          say(`+${n} AMMO`, '#ff9a3a');
+          break;
+        }
         const r = this.resource;
         if (!r || r.fixed) { say(r ? `CAN'T RESTORE ${r.name}` : 'NO MANA TO RESTORE', '#d8c8a0'); return false; }
         if (r.value >= r.max) { say(`FULL ${r.name}`, '#d8c8a0'); return false; }
@@ -1181,7 +1213,7 @@ class Player extends Entity {
         break;
       }
       case 'manaRegen':
-        if (!this.resource || this.resource.fixed) { say('NO MANA TO REGENERATE', '#d8c8a0'); return false; }
+        if ((!this.resource || this.resource.fixed) && !this.loadRounds) { say('NO MANA TO REGENERATE', '#d8c8a0'); return false; }   // (the Gunslinger reloads faster)
         this.addBrew(pot);
         break;
       case 'teleport': this.teleportPotion(pot, world); break;
@@ -1432,6 +1464,9 @@ class Player extends Entity {
     };
   }
 
+  /** Drawn just before the body, so the body covers it. Classes override. */
+  drawBehind() {}
+
   drawWeapon(ctx) {
     if (!this.weapon) return;
     const { hand: [hx, hy], grip: [gx, gy], glove } = this.hold;
@@ -1449,7 +1484,7 @@ class Player extends Entity {
   }
 
   drawGround(ctx) {
-    if (this.riding && this.horse) this.horse.drawGround(ctx, HORSE_LIFT);
+    if (this.mount) this.mount.drawGround(ctx, HORSE_LIFT);
     else if (!this.seat) drawShadow(ctx, this.x, this.y + 9, 13, 5);
     this.drawGroundExtras(ctx);
     Upgrades.drawGround(this, ctx, this.animTime);
@@ -1537,11 +1572,14 @@ class Player extends Entity {
     if (alpha <= 0) return this.drawExtras(ctx);
     if (this.seat) return this.drawSeated(ctx);
     // in the saddle: the horse under them, its health over its head
-    if (this.riding && this.horse) {
+    if (this.mount) {
       ctx.globalAlpha = alpha;
-      this.horse.drawBody(ctx, HORSE_LIFT);
+      this.mount.drawBody(ctx, HORSE_LIFT);
       ctx.globalAlpha = 1;
     }
+    ctx.globalAlpha = alpha;
+    this.drawBehind(ctx);   // (what's worn on the back: the Gunslinger's slung guns)
+    ctx.globalAlpha = 1;
     this.posing = true;
     this.drawFrame(ctx, this.currentFrame(), HERO_ANCHOR, alpha);
     ctx.globalAlpha = alpha;
@@ -1559,13 +1597,13 @@ class Player extends Entity {
     this.drawSongShield(ctx);
     Upgrades.drawOver(this, ctx, this.animTime);
     this.drawStatus(ctx);
-    if (this.riding && this.horse) this.horse.drawBar(ctx, this.y + HORSE_LIFT + 12);
+    if (this.mount) this.mount.drawBar(ctx, this.y + HORSE_LIFT + 12);
   }
 }
 
 /** Factory used by the game to create the chosen hero, with the first `enhancements` of CONFIG.enhancements. */
 function createHero(classId, x, y, enhancements = 0) {
-  const classes = { warrior: Warrior, ranger: Ranger, mage: Mage, rogue: Rogue, priestess: Priestess, bard: Bard, rocketeer: Rocketeer, baker: Baker, cardmaster: CardMaster, paladin: Paladin };
+  const classes = { warrior: Warrior, ranger: Ranger, mage: Mage, rogue: Rogue, priestess: Priestess, bard: Bard, rocketeer: Rocketeer, baker: Baker, cardmaster: CardMaster, paladin: Paladin, gunslinger: Gunslinger };
   const p = new classes[classId](x, y);
   applyEnhancements(p, enhancements);
   // every basic attack goes through the forge, which counts it and tags what it hits (forge enhancements, Dark Minions)

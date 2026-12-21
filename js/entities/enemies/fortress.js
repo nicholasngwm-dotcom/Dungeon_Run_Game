@@ -39,17 +39,46 @@ function fireShot(world, x, y, angle, speed, c, opts) {
 function drawLavaDisc(ctx, x, y, r, k, secs, seed = 0) {
   ctx.save();
   ctx.globalAlpha = k;
-  PFX.disc(ctx, x, y, r, r * 0.55, '#2e1612');
-  PFX.disc(ctx, x, y, r * 0.88, r * 0.47, '#6e0a0a');
-  PFX.disc(ctx, x, y, r * 0.7, r * 0.36, '#a8100e');
+  // a black crust round the edge, then a hot rim that pulses, so the pool stands out from the red brick and lava
+  PFX.disc(ctx, x, y, r * 1.06, r * 0.6, '#0e0605');
+  PFX.disc(ctx, x, y, r * 0.94, r * 0.52, '#ff7a2a');
+  PFX.disc(ctx, x, y, r * 0.86, r * 0.46, '#c4140e');
+  PFX.disc(ctx, x, y, r * 0.68, r * 0.35, '#ee3a1a');
   for (let i = 0; i < 4; i++) {
     const a = secs * 0.8 + i * 1.7 + seed;
-    PFX.disc(ctx, x + Math.cos(a) * r * 0.35, y + Math.sin(a * 1.3) * r * 0.18, r * 0.22, r * 0.11, i % 2 ? '#e8281a' : '#ff5a3a');
+    PFX.disc(ctx, x + Math.cos(a) * r * 0.35, y + Math.sin(a * 1.3) * r * 0.18, r * 0.22, r * 0.11, i % 2 ? '#ff8a3a' : '#ffc060');
   }
+  ctx.globalAlpha = k * (0.55 + Math.sin(secs * 5 + seed) * 0.3);
+  PFX.ring(ctx, x, y, r * 0.94, r * 0.52, '#ffe0a0', 2);
   // bubbles swelling and popping
   const ph = (secs * 1.4 + seed) % 1;
   ctx.fillStyle = `rgba(255, 240, 180, ${1 - ph})`;
   ctx.fillRect(Math.round(x + Math.sin(seed * 3 + Math.floor(secs * 1.4)) * r * 0.5), Math.round(y - 1), 2 + Math.round(ph * 2), 2);
+  ctx.restore();
+}
+
+/**
+ * The floor under burning ground (read on red brick): a near-black scorch, embers glowing in it, a dark edge and a
+ * bright pulsing ring round it, so where the fire stops is plain. k: 0..1 fade; secs: its age (for the pulse).
+ */
+function drawBurningGround(ctx, x, y, r, k, secs) {
+  const pulse = 0.7 + Math.sin(secs * 6 + x * 0.05) * 0.3;
+  ctx.save();
+  ctx.globalAlpha = 0.8 * k;
+  PFX.disc(ctx, x, y, r, r * 0.55, '#140604');
+  ctx.globalAlpha = 0.9 * k;
+  for (let i = 0; i < 6; i++) {
+    const a = i * 1.9 + x * 0.1;
+    const d = 0.25 + ((i * 37) % 10) / 16;
+    ctx.fillStyle = i % 2 ? '#ff7a2a' : '#ffc060';
+    ctx.fillRect(Math.round(x + Math.cos(a) * r * d * 0.8), Math.round(y + Math.sin(a) * r * 0.45 * d), 2, 1);
+  }
+  ctx.globalAlpha = k;
+  PFX.ring(ctx, x, y, r, r * 0.56, '#0e0404', 2, { thick: 2 });
+  ctx.globalAlpha = k * pulse;
+  PFX.ring(ctx, x, y, r * 0.92, r * 0.5, '#ff8a3a', 2);
+  ctx.globalAlpha = k * pulse * 0.8;
+  PFX.ring(ctx, x, y, r * 0.88, r * 0.47, '#ffe0a0', 2);
   ctx.restore();
 }
 
@@ -86,28 +115,20 @@ function firePatch(world, x, y, r, life, c, flames = 9) {
     tick: (w, px, py, pr) => {
       for (const a of w.heroes) if (!a.dead && dist(a.x, a.y, px, py) < pr + a.radius * 0.5) a.burn?.(dps, c.burnTime, w);
     },
-    draw: (ctx, px, py, pr, t) => {
-      const k = t < 0.85 ? 1 : (1 - t) / 0.15;
-      ctx.save();
-      ctx.globalAlpha = 0.55 * k;
-      PFX.disc(ctx, px, py, pr, pr * 0.55, '#2a0e06');
-      ctx.globalAlpha = 0.8 * k;
-      PFX.ring(ctx, px, py, pr * 0.9, pr * 0.5, '#d01a12', 2, { dash: [3, 3] });
-      ctx.restore();
-    },
+    draw: (ctx, px, py, pr, t) => drawBurningGround(ctx, px, py, pr, t < 0.85 ? 1 : (1 - t) / 0.15, t * life),
     top: (ctx, px, py, pr, t) => {
       const k = t < 0.85 ? 1 : (1 - t) / 0.15;
       const secs = t * life;
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      PFX.glow(ctx, px, py - 6, pr * 1.05, '255, 40, 25', 0.5 * k, 2, pr * 0.6);
+      PFX.glow(ctx, px, py - 6, pr * 1.05, '255, 110, 40', 0.55 * k, 2, pr * 0.6);
       ctx.restore();
       ctx.globalAlpha = k;
       for (let i = 0; i < flames; i++) {
         const a = i * 2.4;
         const d = (i % 4) / 3.6;
         const lick = 1 + Math.sin(secs * 7 + i * 2.3) * 0.25;
-        PFX.flame(ctx, px + Math.cos(a) * pr * d, py + Math.sin(a) * pr * 0.5 * d, 10, (12 + (i % 3) * 6) * lick, secs * 9 + i * 1.7, FORT_FIRE);
+        PFX.flameBacked(ctx, px + Math.cos(a) * pr * d, py + Math.sin(a) * pr * 0.5 * d, 10, (12 + (i % 3) * 6) * lick, secs * 9 + i * 1.7, FORT_FIRE);
       }
       ctx.globalAlpha = 1;
     },

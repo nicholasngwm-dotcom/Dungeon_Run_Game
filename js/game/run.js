@@ -1012,6 +1012,11 @@ class DungeonRun {
       const base = (e.maxHp / this.scale.hp) / c.hpPerCoin;
       n = Math.max(1, randInt(Math.floor(base * 0.7), Math.ceil(base * 1.3)));
     }
+    // a Gunslinger's bounty on it: more coins (the fraction left over is a chance at one more)
+    if (n > 0 && e.bounty && e.bounty.until >= this.world.time) {
+      const more = n * (1 + CONFIG.classes.gunslinger.bounty.gold);
+      n = Math.floor(more) + (Math.random() < more % 1 ? 1 : 0);
+    }
     if (n > 0) this.spawnCoins(e.x, e.y - 4, n);
   }
 
@@ -2412,10 +2417,7 @@ class DungeonRun {
       for (const pt of patches) {
         const k = fade(pt);
         if (k <= 0) continue;
-        ctx.globalAlpha = 0.6 * k;
-        PFX.disc(ctx, pt.x, pt.y, F.radius, F.radius * 0.55, '#2a0e06');
-        ctx.globalAlpha = 0.8 * k;
-        PFX.ring(ctx, pt.x, pt.y, F.radius * 0.9, F.radius * 0.5, '#a8200e', 2, { dash: [3, 3] });
+        drawBurningGround(ctx, pt.x, pt.y, F.radius, k, w.time - t0);
       }
       ctx.restore();
     }, true);
@@ -2426,7 +2428,7 @@ class DungeonRun {
       ctx.globalCompositeOperation = 'lighter';
       for (const pt of patches) {
         const k = fade(pt);
-        if (k > 0 && pt.seed % 2 === 0) PFX.glow(ctx, pt.x, pt.y - 6, F.radius * 1.3, '255, 40, 30', 0.5 * k * (0.85 + Math.sin(secs * 13 + pt.seed) * 0.15), 2, F.radius * 0.75);
+        if (k > 0 && pt.seed % 2 === 0) PFX.glow(ctx, pt.x, pt.y - 6, F.radius * 1.3, '255, 110, 40', 0.5 * k * (0.85 + Math.sin(secs * 13 + pt.seed) * 0.15), 2, F.radius * 0.75);
       }
       ctx.restore();
       for (const pt of patches) {
@@ -2437,7 +2439,7 @@ class DungeonRun {
           const a = i * 1.7 + pt.seed;
           const d = ((i + pt.seed) % 3) / 3;
           const lick = 1 + Math.sin(secs * 7 + i * 2.3 + pt.seed) * 0.25;
-          PFX.flame(ctx, pt.x + Math.cos(a) * F.radius * 0.8 * d, pt.y + Math.sin(a) * F.radius * 0.4 * d, 13, (18 + (i % 3) * 7) * lick, secs * 9 + i * 1.7 + pt.seed, ENEMY_FIRE_COLORS);
+          PFX.flameBacked(ctx, pt.x + Math.cos(a) * F.radius * 0.8 * d, pt.y + Math.sin(a) * F.radius * 0.4 * d, 13, (18 + (i % 3) * 7) * lick, secs * 9 + i * 1.7 + pt.seed, ENEMY_FIRE_COLORS);
         }
       }
       ctx.globalAlpha = 1;

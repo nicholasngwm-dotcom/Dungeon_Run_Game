@@ -383,7 +383,6 @@ class Rocketeer extends Player {
       const d = c.radius * 0.85 * Math.sqrt((i + 0.5) / n) + rand(-6, 6);
       this.salvo.push({ x1: at.x + Math.cos(a) * d, y1: at.y + Math.sin(a) * d * 0.7, t: 0, delay: i * c.interval, launched: false });
     }
-    world.effects.text(this.hx, this.hy - 34, `BARRAGE x${n}`, { color: '#ff9a3a', size: 8 });
   }
 
   updateSalvo(dt, world) {
@@ -467,7 +466,6 @@ class Rocketeer extends Player {
     const c = this.cfg.ult;
     this.recoil = 0.4;
     this.bigRockets.push({ x0: this.muzzleX, y0: this.muzzleY, x: this.muzzleX, y: this.muzzleY, angle: this.aim, t: 0, heading: this.aim });
-    world.effects.text(this.hx, this.hy - 40, 'IBFR!', { color: '#ffd34a', size: 10 });
     world.effects.smoke(this.x, this.y, { count: 8, radius: 16, life: 0.8, rise: 10, colors: ROCKET_FX.smoke });
     if (this === world.localPlayer) world.shake(5, 0.25);
     Sound.play('ibfrLaunch');
@@ -508,7 +506,6 @@ class Rocketeer extends Player {
     const c = this.cfg.ult;
     this.blast(world, x, y, c.radius, c.damage, c.knockback, { big: true, fromUlt: true });
     world.run?.destroyObstacles(x, y, c.destroyRadius);
-    world.effects.text(x, y - 60, 'BOOM!', { color: '#ffd34a', size: 14, life: 1.2 });
     heroFireZone(world, this, x, y, { r: c.fireRadius, life: c.fireTime, dps: c.fireDps, burnDps: c.burnDps, burnTime: c.burnTime });
   }
 
@@ -553,7 +550,6 @@ class Rocketeer extends Player {
     // splinters of the rack and spent rocket casings flung out
     world.effects.burst(this.x, this.y - 20, { count: 30, colors: ['#6e4424', '#94603a', '#46562c', '#c8a878'], speed: [120, 320], life: [0.4, 0.9], up: 140, gravity: 500, size: [2, 4] });
     heroFireZone(world, this, this.x, this.y, { r: c.fireRadius, life: c.fireTime, dps: c.fireDps, burnDps: c.burnDps, burnTime: c.burnTime });
-    world.effects.text(this.x, this.y - 70, 'LAST HURRAH!', { color: '#ffd34a', size: 12, life: 1.4 });
     world.shake(10, 0.5);
   }
 

@@ -117,7 +117,7 @@ const SHOP_UPGRADES = [
   {
     id: 'biggerMagazine', name: 'Bigger Magazine', color: '#ff9a3a',
     desc: '30% more ammo.',
-    apply(p) { const r = p.resource; if (r?.name !== 'AMMO') return; const more = Math.ceil(r.max * 1.3) - r.max; r.max += more; r.value += more; Upgrades.state(p).magazine = more; },
+    apply(p) { if (p.mags) { p.fillGuns = true; return; } const r = p.resource; if (r?.name !== 'AMMO') return; const more = Math.ceil(r.max * 1.3) - r.max; r.max += more; r.value += more; Upgrades.state(p).magazine = more; },
     remove(p) { const r = p.resource; if (r?.name !== 'AMMO') return; r.max -= Upgrades.state(p).magazine || 0; r.value = Math.min(r.value, r.max); },
   },
   {
@@ -296,6 +296,23 @@ const SHOP_UPGRADES = [
     id: 'followMe', name: 'Follow Me!', color: '#9ab8ff', hero: 'paladin', heal: 8,
     desc: 'Fortify moves with you, and heals you and allies inside 8 HP per second.',
     hud: (p) => ({ active: !!p.dome }),
+  },
+  {
+    id: 'killingShot', name: 'Killing Shot', color: '#ff5a46', hero: 'gunslinger',
+    desc: 'The last bullet out of the Six Shooter is always a critical hit.',
+  },
+  {
+    // pieces: shards each pellet that hits breaks into, flying on through `spread` degrees for `range` px (each `damage`);
+    // whoever they or the pellet cut bleeds bleedDps for bleedTime s
+    id: 'shrapnelShells', name: 'Shrapnel Shells', color: '#c8ccd4', hero: 'gunslinger',
+    pieces: 3, spread: 70, speed: 420, range: 80, damage: 6, bleedDps: 8, bleedTime: 3,
+    desc: 'Shotgun pellets break into shrapnel when they hit, flying on into the enemies behind. Everything they cut bleeds.',
+  },
+  {
+    // damage: how much harder every rifle shot hits (Deadeye's too)
+    id: 'fourthBullet', name: 'The 4th Bullet', color: '#ffd34a', hero: 'gunslinger', damage: 0.1,
+    desc: 'Hit with all 3 rifle shots and a 4th is loaded. Rifle shots deal 10% more damage.',
+    hud: (p) => ({ count: p.rifleRound?.hits || 0, active: !!p.rifleRound?.bonus }),
   },
   // ---------- dark: only the dark trader deals in these (never in Bram's store or the free picks) ----------
   {
@@ -602,13 +619,13 @@ const Upgrades = {
   },
 
   /** A War Song shield soaks a hit first; returns what gets through. */
-  absorbSongShield(p, amount, world) {
+  absorbSongShield(p, amount, world, tick = false) {   // (tick: a debuff's tick, a smaller spark)
     const s = p.songShield;
     if (!s || amount <= 0) return amount;
     const soaked = Math.min(s.hp, amount);
     s.hp -= soaked;
     s.flash = 0.12;
-    world.effects.burst(p.hx, p.hy - 6, { count: 6, colors: ['#ffd0a0', '#ff9a5a', '#ffffff'], speed: [50, 140], life: [0.15, 0.3] });
+    world.effects.burst(p.hx, p.hy - 6, { count: tick ? 2 : 6, colors: ['#ffd0a0', '#ff9a5a', '#ffffff'], speed: [50, 140], life: [0.15, 0.3] });
     if (s.hp <= 0) {
       p.songShield = null;
       world.effects.text(p.hx, p.hy - 36, 'SHIELD BROKEN', { color: '#ff9a5a', size: 7 });
@@ -635,11 +652,9 @@ const Upgrades = {
     }
   },
 
-  /** An upgrade going off: its HUD icon flashes and (optionally) its name pops up over the hero. */
+  /** An upgrade going off: its HUD icon flashes (`text` and `size` are no longer shown: no pop-up names). */
   proc(p, world, id, text = null, size = 8) {
-    const u = UPGRADE_BY_ID[id];
     this.state(p).flash[id] = world.time;
-    if (text) world.effects.text(p.hx, p.hy - 46, text, { color: u.color, size, life: 1.1 });
   },
 
   /** A short note over the hero, at most once a second per kind (IMMUNE...). */
@@ -1486,8 +1501,10 @@ const Shop = {
     };
     this.say(choose(lines[mode]));
     this.render();
-    this.stock(document.getElementById('screen-shop'));
+    const screen = document.getElementById('screen-shop');
+    this.stock(screen);
     Menus.show('shop');
+    screen.scrollTop = 0;   // (a window that was scrolled last time opens at its top, not with its title cut off)
   },
 
   /**
@@ -1540,6 +1557,7 @@ const Shop = {
     document.getElementById('screen-shop').classList.remove('stocking');
     grid.className = `shop-items ${this.enchanting ? 'enchant' : this.mode === 'forge' ? 'upgrades' : this.mode === 'trade' ? 'sell' : this.mode}`;
     document.getElementById('screen-shop').classList.toggle('enchant-mode', this.enchanting);
+    document.getElementById('screen-shop').classList.toggle('potions-mode', this.mode === 'potions');
     if (this.mode === 'forge') Forge.render(this, grid, p);
     else if (this.mode === 'trade') this.renderTrade(grid, p);
     else if (this.mode === 'potions') this.renderPotions(grid, p);

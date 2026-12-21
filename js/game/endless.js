@@ -81,10 +81,12 @@ const ENDLESS_UPGRADES = [
 
   // ---------- legendary (one-time) ----------
   { id: 'phoenixFeather', name: 'Phoenix Feather', rarity: 'legendary', desc: 'Once per stage, a hit that would kill you leaves you at 30% HP instead.' },
-  { id: 'thunderGod', name: 'Thunder God', rarity: 'legendary', desc: 'Every 3 seconds, lightning strikes the nearest enemy for 150 damage (grows with your damage).' },
+  { id: 'thunderGod', name: 'Thunder God', rarity: 'legendary', desc: 'Every 3 seconds, lightning strikes the nearest enemy for 150 damage (grows with your damage).',
+    hud: (p) => ({ cd: Math.max(0, Endless.state(p).thunder || 0), max: 3 }) },
   { id: 'berserkersPact', name: 'Berserker\'s Pact', rarity: 'legendary', desc: 'Below 40% HP: +50% damage and +50% attack speed.' },
   { id: 'timeSlip', name: 'Time Slip', rarity: 'legendary', desc: 'Every dodge takes 2 seconds off your ability cooldowns.' },
-  { id: 'solarShield', name: 'Solar Shield', rarity: 'legendary', desc: 'Taking a hit releases a wave of solar fire: 80 damage to every enemy around you, setting them all on fire. 10s cooldown.' },
+  { id: 'solarShield', name: 'Solar Shield', rarity: 'legendary', desc: 'Taking a hit releases a wave of solar fire: 80 damage to every enemy around you, setting them all on fire. 10s cooldown.',
+    hud: (p) => ({ cd: Endless.state(p).nova || 0, max: 10, active: !(Endless.state(p).nova > 0) }) },
   { id: 'dragonsBreath', name: 'Dragon\'s Breath', rarity: 'legendary', desc: 'Every 3 seconds you breathe a fan of flames ahead of you, burning and damaging every enemy in it.' },
   { id: 'gambling', name: 'Gambling', rarity: 'legendary', desc: 'A slot machine spins every 10 seconds of fighting (each kill takes 0.5s off the wait). 777: 30 seconds of overpowering buffs. Every 25 kills improves your luck, until you hit it. Careful: it might flip you off.' },
   { id: 'midasTouch', name: 'Midas Touch', rarity: 'legendary', desc: '+50% coins from everything, and rerolls cost half.' },
@@ -322,7 +324,7 @@ const Endless = {
     const s = this.state(p);
     if (s.nova > 0) return;
     s.nova = 10;
-    this.shockwave(p, world, 80, 300, 220, ['#ffb02e', '#ff6a1e', '#fff2a0'], 'SOLAR SHIELD!', { burn: [24, 4], fx: false });
+    this.shockwave(p, world, 80, 300, 220, ['#ffb02e', '#ff6a1e', '#fff2a0'], null, { burn: [24, 4], fx: false });
     this.solarWave(p, world, 300);
   },
 
@@ -542,7 +544,6 @@ const Endless = {
       if (burn) this.burn(p, t, world, burn[0], burn[1]);
     }
     this.blasting = false;
-    if (text) world.effects.text(p.hx, p.hy - 46, text, { color: colors[0], size: 8, life: 1 });
     if (!fx) return;   // (the caller draws its own)
     world.effects.add(0.45, (ctx, t) => {
       const e = 1 - (1 - t) ** 3;

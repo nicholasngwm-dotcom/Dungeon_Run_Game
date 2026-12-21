@@ -21,6 +21,7 @@ const HERO_GRAVE = {
     rogue: ['#4a2a78', '#8a5ad0'], priestess: ['#3a62a8', '#7ab0f0'], bard: ['#a05a1a', '#f0a83a'],
     rocketeer: ['#46562c', '#8aa050'], baker: ['#b05a78', '#ffa8c0'], cardmaster: ['#2a2a3a', '#d03a4a'],
     paladin: ['#a07a24', '#fbe796'],
+    gunslinger: ['#5e3c22', '#c0342a'],
   },
 };
 

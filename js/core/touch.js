@@ -48,6 +48,8 @@ const TOUCH_HERO = {
   cardmaster: { taps: ['e', 'f'], drop: 'ult', dropClick: 'right' },
   // the Paladin's dome and shout are round himself; his mace winds up for as long as the aim stick is held, dragged or not
   paladin: { taps: ['e', 'f'], holds: true },
+  // the Gunslinger's bounty goes on whoever is nearest her and RMB swaps guns (taps); E's drag points where Dahlia runs in from
+  gunslinger: { taps: ['f', 'secondary'] },
 };
 const TOUCH_DEAD = 10;           // px a thumb moves before it counts as a drag
 const TOUCH_MOVE_DEAD = 5;        // px the movement stick moves before the hero walks

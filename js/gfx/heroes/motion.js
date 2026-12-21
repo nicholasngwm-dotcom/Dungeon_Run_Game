@@ -101,6 +101,11 @@ const HERO_DETAILS = {
     { glint: [-9, -13], every: 3.9, at: 1.2, color: '#fbf3d0', armed: true, big: true },  // the sun on his shield
     { shine: [[6, -40], [6, -54]], every: 4.8, time: 0.4, color: '#ead48e' },             // up his crest
   ],
+  gunslinger: [
+    { shine: [[4, 0], [16, 0]], weapon: true, every: 3.4, time: 0.3, color: '#e4e7ee' },   // along the barrel
+    { glint: [-2, -23], every: 4.1, at: 1.6, color: '#fbe796' },                          // the star on her lapel
+    { glint: [-1, -41], every: 5.7, at: 3.2, color: '#e4e7ee' },                          // a concho on her hat band
+  ],
 };
 
 // little shapes for the motes, as [x, y] pixels round their middle

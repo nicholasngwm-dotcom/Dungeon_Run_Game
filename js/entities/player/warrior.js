@@ -407,7 +407,6 @@ class Warrior extends Player {
       PFX.ring(ctx, fx, fy, 12 + t * 50, (12 + t * 50) * 0.55, '#fff2a0', 2, { thick: t < 0.3 ? 3 : 2 });
       ctx.restore();
     });
-    world.effects.text(fx, fy - 50, 'SMASHED!', { color: u.color, size: 10, life: 1.2 });
     Upgrades.proc(this, world, 'pinningCharge');
     world.shake(9, 0.35);
     Sound.play('shieldBash');
@@ -434,7 +433,6 @@ class Warrior extends Player {
 
   ultimate(world) {
     this.cleave = { t: 0 };
-    world.effects.text(this.hx, this.hy - 34, 'POWERING UP', { color: '#ffd34a', size: 8 });
     Sound.play('worldCutterCharge');
   }
 
@@ -464,7 +462,6 @@ class Warrior extends Player {
     const y1 = this.pivotY;
     this.hitLine(world, x1, y1, this.aim, c.length, width, c.damage * mult, { knockback: 400 * mult, fromUlt: true });
     this.lineFx(world, x1, y1, this.aim, c.length, width, KNIGHT_FX.cleave, 0.45);
-    if (power >= 1) world.effects.text(this.hx, this.hy - 40, 'FULL POWER!', { color: '#ffd34a', size: 9 });
     const aim = this.aim;
     world.effects.add(2.5, (ctx, t) => {
       // a scorched cut in the floor

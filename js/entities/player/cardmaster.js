@@ -180,7 +180,6 @@ class CardMaster extends Player {
   castSlot(slot, world) {
     if (slot !== 'q') { super.castSlot(slot, world); return; }
     if (this.choosingFlush) { this.choosingFlush = false; Sound.play('uiClick'); return; }
-    if (this.riding) { this.noUltRiding(world); return; }
     if (!this.ultReady) { Sound.play('denied'); return; }
     if (!this.canAfford('q')) { this.spend(this.cfg.ult.cost, world); return; }   // (refused; the charge is kept)
     this.choosingDecks = null;
@@ -234,7 +233,6 @@ class CardMaster extends Player {
     this.cooldowns.secondary = c.cooldown;
     this.sinceAttack = 0;
     const suit = this.trick;
-    world.effects.text(this.hx, this.hy - 40, CARD_TRICKS[suit].label, { color: CARD_SUITS[suit].colors[2], size: 8 });
     this[`${suit}Trick`](world);
   }
 
@@ -424,7 +422,6 @@ class CardMaster extends Player {
     const { name, colors } = CARD_SUITS[this.trick];
     suitMote(world, this.tipX, this.tipY - 4, this.trick, colors[2]);
     world.effects.burst(this.tipX, this.tipY, { count: 10, colors: colors.slice(1), speed: [30, 110], life: [0.2, 0.4] });
-    world.effects.text(this.hx, this.hy - 34, name.toUpperCase(), { color: colors[2], size: 8 });
     Sound.play('cardFlip');
   }
 
@@ -475,7 +472,6 @@ class CardMaster extends Player {
     this.act('cardAct', 'shuffle', 0.45);
     this.cooldowns.f = this.cfg.swap.cooldown;
     this.cooldowns.primary = Math.max(this.cooldowns.primary, 0.25);   // so the choosing click doesn't also throw
-    world.effects.text(this.hx, this.hy - 36, picked.map((d) => CARD_SUITS[d].name.toUpperCase()).join(' + '), { color: '#ffe680', size: 8, life: 1.1 });
     for (const d of picked) world.effects.burst(this.hx, this.hy, { count: 12, colors: ['#fffaf0', ...CARD_SUITS[d].colors.slice(1)], speed: [50, 160], life: [0.3, 0.6], up: 30 });
     Sound.play('cardShuffle');
   }
@@ -502,7 +498,6 @@ class CardMaster extends Player {
     this.ult = 0;
     this.act('cardAct', 'raise', 0.8);
     target.buffs.royal = target.buffMax.royal = CONFIG.buffs.royal.duration;
-    world.effects.text(target.hx, target.hy - 48, 'ROYAL FLUSH!', { color: '#ff5a5a', size: 10, life: 1.2 });
     world.effects.burst(target.hx, target.hy - 6, { count: 40, colors: ['#c01c2c', '#ff5a5a', '#fbf4e6', '#e0c47a'], speed: [60, 220], life: [0.4, 0.8], up: 60 });
     // his two cards fly over to them, and a pillar of crimson light goes up
     if (target !== this) {

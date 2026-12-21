@@ -250,6 +250,8 @@ const SFX = {
   },
   talk: (s) => s.tone({ type: 'triangle', freq: 520 + nativeRandom() * 160, dur: 0.03, vol: 0.04 }),
   uiClick: (s) => { s.tone({ freq: 520, to: 900, dur: 0.08, vol: 0.1 }); },
+  // an emote popping up over a hero's head: a bubbly two-note blip
+  emotePop: (s) => { s.tone({ type: 'sine', freq: 520, to: 1040, dur: 0.07, vol: 0.12 }); s.tone({ type: 'triangle', freq: 1300, to: 1560, dur: 0.08, vol: 0.06, delay: 0.06 }); },
   denied: (s) => s.tone({ type: 'square', freq: 140, dur: 0.1, vol: 0.08 }),
   // low health (StatusFx): a soft lub-dub
   heartbeat: (s) => {
@@ -478,6 +480,74 @@ const SFX = {
     s.layer({ src: 'noise', dur: 0.03, vol: 0.12, delay: 0.07, filter: 'highpass', ffreq: 4000 });
     s.ring({ freq: 1800, dur: 0.12, vol: 0.02, delay: 0.07 });
   },
+  // --- Gunslinger ---
+  // a revolver shot: a sharp crack and a short dry snap off the walls
+  revolverShot: (s) => {
+    const p = s.vary(1, 0.1);
+    s.layer({ src: 'noise', dur: 0.05, vol: 0.32, filter: 'highpass', ffreq: 1800 * p, drive: 2 });
+    s.layer({ src: 'noise', dur: 0.16, vol: 0.16, filter: 'bandpass', ffreq: 1100 * p, fto: 400, q: 0.9, wet: 0.25 });
+    s.layer({ src: 'sine', freq: 180 * p, to: 70, dur: 0.07, vol: 0.18 });
+  },
+  // the cylinder swung out, six shells shaken out and new ones thumbed in, snapped shut
+  revolverReload: (s) => {
+    s.layer({ src: 'noise', dur: 0.03, vol: 0.1, filter: 'highpass', ffreq: 4200 });
+    [0.12, 0.2, 0.28].forEach((d) => s.ring({ freq: s.vary(2600), dur: 0.08, vol: 0.02, delay: d }));
+    s.layer({ src: 'square', freq: 300, to: 180, dur: 0.04, vol: 0.05, delay: 0.5, filter: 'lowpass', ffreq: 1600 });
+    s.layer({ src: 'noise', dur: 0.03, vol: 0.14, delay: 0.52, filter: 'highpass', ffreq: 3500 });
+  },
+  // a shotgun blast: a heavy boom with gravel in it
+  shotgunBlast: (s) => {
+    const p = s.vary(1, 0.08);
+    s.layer({ src: 'noise', dur: 0.08, vol: 0.4, filter: 'highpass', ffreq: 1200, drive: 3 });
+    s.layer({ src: 'brown', dur: 0.32, attack: 0.004, vol: 0.5, filter: 'lowpass', ffreq: 1800 * p, fto: 150, wet: 0.25 });
+    s.layer({ src: 'sine', freq: 120 * p, to: 45, dur: 0.18, vol: 0.32 });
+  },
+  // racking the next shell: shuck-shuck
+  shotgunPump: (s) => {
+    s.layer({ src: 'noise', dur: 0.05, vol: 0.14, filter: 'bandpass', ffreq: 1600, q: 1.5 });
+    s.layer({ src: 'noise', dur: 0.05, vol: 0.16, delay: 0.1, filter: 'bandpass', ffreq: 2200, q: 1.5 });
+  },
+  // a rifle shot: a long crack that rolls away
+  rifleShot: (s) => {
+    const p = s.vary(1, 0.06);
+    s.layer({ src: 'noise', dur: 0.06, vol: 0.38, filter: 'highpass', ffreq: 2400 * p, drive: 3 });
+    s.layer({ src: 'noise', dur: 0.5, attack: 0.01, vol: 0.12, filter: 'lowpass', ffreq: 1400, fto: 200, wet: 0.5 });
+    s.layer({ src: 'sine', freq: 150 * p, to: 50, dur: 0.12, vol: 0.24 });
+  },
+  // the lever worked: a clack forward and back, the spent case tinkling down
+  rifleLever: (s) => {
+    s.layer({ src: 'square', freq: 260, to: 160, dur: 0.04, vol: 0.05, filter: 'lowpass', ffreq: 1400 });
+    s.layer({ src: 'square', freq: 200, to: 300, dur: 0.04, vol: 0.05, delay: 0.09, filter: 'lowpass', ffreq: 1400 });
+    s.ring({ freq: s.vary(3400), dur: 0.15, vol: 0.02, delay: 0.2 });
+  },
+  // swapping guns: leather and a click
+  gunSwap: (s) => {
+    s.layer({ src: 'noise', dur: 0.06, vol: 0.06, filter: 'bandpass', ffreq: 900, q: 1 });
+    s.layer({ src: 'square', freq: 900, to: 600, dur: 0.025, vol: 0.03, delay: 0.06 });
+  },
+  // calling Dahlia: a sharp two-note whistle through the fingers
+  whistle: (s) => {
+    s.layer({ src: 'sine', freq: 1500, to: 2400, dur: 0.14, vol: 0.12 });
+    s.layer({ src: 'sine', freq: 2400, to: 1700, dur: 0.26, vol: 0.12, delay: 0.17 });
+    s.layer({ src: 'noise', dur: 0.4, vol: 0.02, filter: 'bandpass', ffreq: 2200, q: 2 });
+  },
+  // Dahlia whinnying: a bright wavering neigh that falls away
+  neigh: (s) => {
+    const p = s.vary(1, 0.06);
+    [0, 0.07, 0.14, 0.21, 0.28].forEach((d, i) => s.layer({ src: 'square', freq: (900 - i * 90) * p, to: (760 - i * 100) * p, dur: 0.08, vol: 0.05, delay: d, filter: 'lowpass', ffreq: 2200 }));
+    s.layer({ src: 'noise', dur: 0.35, vol: 0.05, filter: 'bandpass', ffreq: 1400, q: 1.2 });
+  },
+  // a bounty put on someone: a bell's ding and a coin flip
+  bountyMark: (s) => {
+    s.ring({ freq: 1568, dur: 0.6, vol: 0.06, wet: 0.4 });
+    s.layer({ src: 'square', freq: 1320, dur: 0.04, vol: 0.04, delay: 0.08 });
+    s.layer({ src: 'square', freq: 1760, dur: 0.06, vol: 0.04, delay: 0.13 });
+  },
+  // a grenade lobbed: a hollow tock as it hits the floor
+  grenadeBounce: (s) => {
+    s.layer({ src: 'sine', freq: 520, to: 300, dur: 0.05, vol: 0.06 });
+  },
+
   // winding up the rocket jump: a rising whine
   jumpCharge: (s) => {
     s.layer({ src: 'sawtooth', freq: 160, to: 520, dur: 0.8, attack: 0.1, vol: 0.05, filter: 'lowpass', ffreq: 900, fto: 2400 });

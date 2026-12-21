@@ -8,7 +8,7 @@ const SMOKE_COLORS = ['#1c1c26', '#3e3e52', '#62627c'];
 const ICE_COLORS = ['#4a8aff', '#9ad0ff', '#e6f6ff', '#ffffff'];
 const FIRE_COLORS = ['#a8200e', '#e0461e', '#ff8a1e', '#ffd34a', '#fff6c8'];
 // enemy fire burns a deep blood red, so it never looks like the heroes' orange-gold flames on the floor
-const ENEMY_FIRE_COLORS = ['#4a0408', '#8a0c12', '#c81a1a', '#ff3a26', '#ff9a80'];
+const ENEMY_FIRE_COLORS = ['#5a0608', '#b01014', '#ee2a1c', '#ff6a3a', '#ffbe8a', '#fff2d8'];   // (a white-hot core, so it reads on red floors)
 
 /**
  * Canvas text font for a size on the game's old 8px-grid scale (5 = smallest
@@ -190,6 +190,8 @@ class Effects {
 
   /** Flames licking up from (x, y) for `life` seconds. colors = outer first. */
   flames(x, y, { count = 3, spread = 10, height = 18, width = 9, life = 0.5, colors = FIRE_COLORS } = {}) {
+    // enemy fire (deep red) is drawn solid on a dark backing; light added on would vanish over the Fiery Fortress's red floors
+    const solid = colors === ENEMY_FIRE_COLORS || (typeof FORT_FIRE !== 'undefined' && colors === FORT_FIRE);
     const tongues = Array.from({ length: count }, () => ({
       dx: vrand(-spread, spread), h: vrand(0.6, 1) * height, w: vrand(0.7, 1) * width, phase: vrand(0, 10),
     }));
@@ -197,7 +199,10 @@ class Effects {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       const s = t < 0.25 ? t / 0.25 : 1 - (t - 0.25) / 0.75;   // flare up, then die down
-      for (const f of tongues) PFX.flame(ctx, x + f.dx, y, f.w * s, f.h * s, f.phase + t * life, colors);
+      if (solid) {
+        ctx.globalCompositeOperation = 'source-over';
+        for (const f of tongues) PFX.flameBacked(ctx, x + f.dx, y, f.w * s, f.h * s, f.phase + t * life, colors);
+      } else for (const f of tongues) PFX.flame(ctx, x + f.dx, y, f.w * s, f.h * s, f.phase + t * life, colors);
       ctx.restore();
     });
   }

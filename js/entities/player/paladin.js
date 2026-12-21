@@ -330,7 +330,6 @@ class Paladin extends Player {
     this.cooldowns.e = c.cooldown;
     this.dome = { x: this.x, y: this.y, t: c.duration, life: c.duration };
     this.raiseRadiant(world);
-    world.effects.text(this.hx, this.hy - 40, 'FORTIFY', { color: '#a6b6cc', size: 8 });
     world.effects.burst(this.x, this.y, { count: 26, colors: ['#ffffff', '#e6d498', '#7c92b2'], speed: [80, 220], life: [0.3, 0.6], up: 30 });
     Sound.play('fortify');
   }
@@ -372,7 +371,6 @@ class Paladin extends Player {
       world.effects.text(a.hx, a.hy - 30, `+${c.overhealth} OVERHEALTH`, { color: '#ffe680', size: 7, life: 1 });
       world.effects.burst(a.hx, a.hy, { count: 14, colors: ['#ffffff', '#e6d498', '#7c92b2'], speed: [30, 110], life: [0.3, 0.6], up: 50 });
     }
-    world.effects.text(this.hx, this.hy - 44, 'FOR THE LIGHT!', { color: '#ffffff', size: 9, life: 1.1 });
     world.effects.add(0.55, (ctx, t) => {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';

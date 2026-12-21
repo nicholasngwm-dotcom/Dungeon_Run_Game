@@ -43,7 +43,7 @@ const App = {
       ['Stoking the fortress...', buildFortressSprites],
       ['Waking the dragon...', buildDragonLordSprites],
       ['Furnishing the keep...', () => { buildNpcSprites(); buildPropSprites(); buildPetSprites(); buildObstacleSprites(); buildBarrelSprites(); }],   // obstacles after the cover (they add to Sprites.cover)
-      ['Brewing potions...', () => { buildPotionSprites(); buildIconSprites(); buildRocketeerSprites(); buildBakerSprites(); buildCardMasterSprites(); buildPaladinSprites(); buildUpgradeSprites(); buildForgeSprites(); }],   // the rocketeer's, baker's, card master's and paladin's gear add to the weapons, items and icons
+      ['Brewing potions...', () => { buildPotionSprites(); buildIconSprites(); buildRocketeerSprites(); buildBakerSprites(); buildCardMasterSprites(); buildPaladinSprites(); buildGunslingerSprites(); buildUpgradeSprites(); buildForgeSprites(); }],   // the rocketeer's, baker's, card master's and paladin's gear add to the weapons, items and icons
       ['Lighting the torches...', () => MenuShowcase.start()],
     ];
     const started = performance.now();
@@ -283,6 +283,9 @@ const App = {
         else this.startPractice();
         break;
       case 'gate': this.useGate(); break;
+      case 'muster': this.useMusterPortal(); break;
+      case 'readyGong': this.command({ type: 'ready', value: !this.game.lobby.isReady(this.game.localPlayer) }); break;
+      case 'musterExit': this.command({ type: 'muster', go: 'out' }); break;
       case 'legend': this.openPanel(); Menus.showLegend(); break;
       case 'bestiary': this.openPanel(); Bestiary.open(); break;
       case 'potions': this.openPanel(); PotionGuide.open(); break;
@@ -293,16 +296,20 @@ const App = {
   },
 
   /**
-   * The dungeon gate. Single player: pick a dungeon. Multiplayer: only the host
-   * can use it - the first time it starts a ready check for everyone, and once
-   * everyone is ready the host picks the dungeon.
+   * The dungeon gate. Single player: pick a dungeon. Multiplayer: anyone can go through it, into the ready
+   * room (see LobbyHub), where everyone readies up at the gong before the leader picks the game mode.
    */
   useGate() {
     if (!this.mp) { this.openGatePicker(); return; }
-    if (!this.mp.isHost) { Menus.toast('ONLY THE HOST CAN CHOOSE THE DUNGEON', '#ffe680'); return; }
-    if (!this.game.readyCheck) { this.command({ type: 'readyCheck' }); return; }
-    if (this.game.allReady) this.openGatePicker();
-    else Menus.toast('WAITING FOR EVERYONE TO READY UP', '#ffe680');
+    this.command({ type: 'muster', go: 'in' });
+  },
+
+  /** The ready room's portal: once everyone is ready, the leader (the host) opens the game modes on it. */
+  useMusterPortal() {
+    if (!this.mp) return;
+    if (!this.game.allReady) { Menus.toast('WAITING FOR EVERYONE TO BE READY', '#ffe680'); return; }
+    if (!this.mp.isHost) { Menus.toast('ONLY THE LEADER CAN CHOOSE THE MODE', '#ffe680'); return; }
+    this.openGatePicker();
   },
 
   openGatePicker() {
@@ -434,11 +441,13 @@ const App = {
       const key = Settings.prompt('mount');
       Dialog.open({
         name: 'DUSTY', frames: Sprites.npcs.mountTrader,
-        text: p.horse
-          ? `How's that horse treating you? Press [${key}] to hop on or off. Don't forget: no fancy ultimates in the saddle, and once you're off in a fight, you stay off till it's done.`
-          : `Need a faster ride? ${price} coins and she's yours. She runs quicker than you, takes the hits for you (${c.hp} HP of 'em), and gets a bit of rest back every new stage. Press [${key}] to hop on and off - but no ultimates in the saddle, and in a fight you can hop off, not back on.`,
+        text: p.classId === 'gunslinger'
+          ? `Well now, that paint mare of yours is the finest horse I've seen all year. I couldn't sell you anything that'd keep up with her.`
+          : p.horse
+            ? `How's that horse treating you? Press [${key}] to hop on or off, as often as you like - fights too, and ultimates work fine in the saddle. She only gets a little rest back each stage, mind.`
+            : `Need a faster ride? ${price} coins and she's yours. She runs quicker than you and takes the hits for you (${c.hp} HP of 'em). Press [${key}] to hop on and off whenever you like, ultimates and all. She gets ${Math.round(c.stageHeal * 100)}% of her health back every new stage, so go easy on her.`,
         options: [
-          !p.horse && { label: `Buy a horse (${price} coins)`, fn: () => { Dialog.close(); this.command({ type: 'buyHorse' }); } },
+          !p.horse && p.classId !== 'gunslinger' && { label: `Buy a horse (${price} coins)`, fn: () => { Dialog.close(); this.command({ type: 'buyHorse' }); } },
           { label: p.horse ? 'Thanks, Dusty' : 'Not today', fn: () => Dialog.close() },
         ].filter(Boolean),
       });
@@ -747,7 +756,12 @@ const App = {
 
   /** A dungeon run: { mode: 'set', theme } or { mode: 'random' }. */
   startDungeonRun(run) {
-    if (this.mp) { if (this.mp.isHost) this.mp.startRun(run); return; }
+    if (this.mp) {
+      // (someone un-readied, left the room or joined while the leader was choosing)
+      if (this.game?.lobby && !this.game.allReady) { Menus.toast('WAITING FOR EVERYONE TO BE READY', '#ffe680'); this.closePanel(); return; }
+      if (this.mp.isHost) this.mp.startRun(run);
+      return;
+    }
     if (run.mode !== 'test') this.abandonSavedRun();   // (the test dungeon leaves a saved run alone)
     this.lastRun = run;
     this.practiceMode = false;
@@ -938,6 +952,8 @@ const App = {
     HUD.handleTeleportMouse(this.state === 'playing' && this.game ? this.game : null);
     // and in the test dungeon, a click on a room on the minimap teleports there
     HUD.handleMinimapMouse(this.state === 'playing' && this.game ? this.game : null);
+    // and the emote wheel (hold G): while it's open it has the mouse
+    Emotes.handleInput(this.state === 'playing' && !this.travelling && this.game && !this.game.transit ? this.game : null);
 
     this.updateTravel(dt);
     if (this.mp) {
@@ -964,7 +980,6 @@ const App = {
     }
     if (this.game?.transit) this.closePanel();   // (the portal takes you from the shop too)
     Shop.refresh();
-    Menus.updateReadyPanel(this);
 
     if (this.trip && PortalScreen.covers(this.trip)) { /* (nothing shows behind the loading screen) */ }
     else if (this.game) {
@@ -972,7 +987,10 @@ const App = {
       if (this.mp) this.drawNetStatus(this.ctx);
       if (this.game.transit || this.travelling) { /* (no controls between levels) */ }
       else if (this.state === 'playing' && Touch.enabled) Touch.draw(this.ctx, this.game);
-      else if (this.state === 'playing' && !Input.freeMouse) HUD.drawCrosshair(this.ctx, Input.mouse.x, Input.mouse.y);
+      else if (this.state === 'playing') {
+        Emotes.drawWheel(this.ctx);
+        if (!Input.freeMouse) HUD.drawCrosshair(this.ctx, Input.mouse.x, Input.mouse.y);
+      }
     } else {
       MenuShowcase.update(dt);
       MenuShowcase.render(this.ctx);

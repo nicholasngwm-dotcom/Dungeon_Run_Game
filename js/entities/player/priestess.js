@@ -331,15 +331,13 @@ class Priestess extends Player {
 
   castSlot(slot, world) {
     // the light bomb takes light orbs too: short of them it's refused, and keeps its charge
-    // (in the saddle it's refused before anything is spent)
-    if (slot === 'q' && this.ultReady && !this.riding && !this.spend(this.cfg.ult.cost, world)) return;
+    if (slot === 'q' && this.ultReady && !this.spend(this.cfg.ult.cost, world)) return;
     super.castSlot(slot, world);
   }
 
   ultimate(world) {
     this.bomb = { t: 0 };
     this.choosingAegis = false;
-    world.effects.text(this.hx, this.hy - 34, 'CHARGING', { color: '#ffe680', size: 8 });
     Sound.play('lightCharge');
   }
 
@@ -363,7 +361,6 @@ class Priestess extends Player {
     this.cooldowns.primary = 0.3; // so the releasing click doesn't also cast a ray
     const to = this.aimPoint(world, c.maxRange);
     this.bombs.push({ x0: this.tipX, y0: this.tipY, x1: to.x, y1: to.y, t: 0, power });
-    if (power >= 1) world.effects.text(this.hx, this.hy - 40, 'FULL POWER!', { color: '#ffe680', size: 9 });
     Sound.play('lightBombThrow');
   }
 

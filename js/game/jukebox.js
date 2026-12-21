@@ -22,6 +22,9 @@ const Jukebox = {
 
   /** Opens the song list: over the lobby (a panel) or the main menu. */
   open() {
+    // (remember the screen it was opened from: the title, or Settings)
+    const open = Object.entries(Menus.screens).find(([, el]) => !el.classList.contains('hidden'));
+    this.from = open && open[0] !== 'jukebox' ? open[0] : 'menu';
     Menus.show('jukebox');
     this.refresh();
     document.querySelector('.track.on')?.scrollIntoView({ block: 'nearest' });
@@ -30,7 +33,7 @@ const Jukebox = {
   /** Back to wherever it was opened from. */
   close() {
     if (App.state === 'panel') App.closePanel();
-    else Menus.show('menu');
+    else Menus.show(this.from || 'menu');
   },
 
   /** Plays song `id` from its beginning. Picking one with the music off turns the music on. */

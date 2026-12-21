@@ -27,6 +27,7 @@ const KEY_ACTIONS = [
   ['music', 'Toggle music'],
   ['cursor', 'Mouse / crosshair'],
   ['scoreboard', 'Scoreboard (hold)'],
+  ['emote', 'Emote wheel (hold, point, let go)'],
 ];
 
 // The aiming crosshair's styles, in the order the settings screen lists them.
@@ -79,7 +80,8 @@ const Settings = {
     display: 'fullscreen',   // fullscreen | default (see Display)
     displayV: 2,         // saves from before fullscreen was the default are moved onto it once (see load)
     graphics: 'quality', // graphics preset - see GRAPHICS_PRESETS
-    screenShake: 1,      // camera shake strength (0 = off)
+    shakeOn: true,       // camera shake on / off
+    screenShake: 1,      // ...and how strong it is while on (0.25 - 2)
     borderFx: 1,         // the low health and ailment screen borders' strength (0 = off; see StatusFx)
     othersFx: 1,         // multiplayer: how strongly teammates' effects show (0 = hidden); yours, enemies' and text stay full
     controls: 'auto',    // auto | touch | mouse - see CONTROL_MODES and Touch
@@ -94,7 +96,7 @@ const Settings = {
       e: 'KeyE', f: 'KeyF', ult: 'KeyQ', v: 'KeyV', dodge: 'ShiftLeft',
       interact: 'KeyE', music: 'KeyM', cursor: 'KeyC', scoreboard: 'Tab',
       item1: 'Digit1', item2: 'Digit2', item3: 'Digit3', item4: 'Digit4', item5: 'Digit5', item6: 'Digit6', item7: 'Digit7',
-      quickHeal: 'KeyH', mount: 'KeyR',
+      quickHeal: 'KeyH', mount: 'KeyR', emote: 'KeyG',
     },
     heroKeys: {},        // keys changed for one hero only: { classId: { action: code } }; the rest follow `keys`
   },
@@ -118,6 +120,8 @@ const Settings = {
     if (!saved.displayV) this.data.display = 'fullscreen';
     // a save still on the old, twitchier 1.0x default sensitivity: the new default
     if (!saved.sensV && this.data.sensitivity === 1) this.data.sensitivity = this.defaults.sensitivity;
+    // a save from when shake was one slider with 0 for off: off, with the strength back at 100%
+    if (!('shakeOn' in saved) && saved.screenShake === 0) { this.data.shakeOn = false; this.data.screenShake = 1; }
   },
 
   save() {

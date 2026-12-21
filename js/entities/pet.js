@@ -81,7 +81,6 @@ class Pet extends Entity {
       this.heel(dt, world, 16);
       if (this.hp >= this.maxHp) {
         this.state = 'follow';
-        world.effects.text(this.hx, this.hy - 20, 'READY!', { color: this.cfg.color, size: 7 });
         world.effects.burst(this.hx, this.hy, { count: 12, colors: [this.cfg.color, '#ffffff'], speed: [40, 120], life: [0.25, 0.5], up: 30 });
       }
       return;

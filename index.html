@@ -12,8 +12,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Dungeon Run">
   <link rel="apple-touch-icon" href="assets/icon.png">
-  <link rel="stylesheet" href="css/alagard.css?v=20261221-dc3e86">
-  <link rel="stylesheet" href="css/style.css?v=20261221-dc3e86">
+  <link rel="stylesheet" href="css/alagard.css?v=20261221-059ee1">
+  <link rel="stylesheet" href="css/style.css?v=20261221-059ee1">
 </head>
 <body>
   <!-- touch controls held upright: the game is landscape only -->
@@ -163,17 +163,6 @@
           <button class="btn menu-link big" data-action="multiplayer"><span>Multiplayer</span></button>
           <button class="btn menu-link" data-action="menuBack"><span>Back</span></button>
         </nav>
-        <!-- the music player: skips through the jukebox's songs, the name opens the list (Jukebox) -->
-        <div class="menu-player mouse-only">
-          <button class="menu-song" data-action="jukebox" title="Open the jukebox">
-            <img data-now="cover" alt=""><span><b data-now="name"></b><small data-now="from"></small></span>
-          </button>
-          <button data-action="songSkip:-1" aria-label="Previous song"><svg viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M1 1h1v6H1z M3 3h1v2H3z M4 2h1v4H4z M5 1h2v6H5z"/></svg></button>
-          <button class="jb-play" data-action="songPlay"><svg viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><path class="i-play" fill="currentColor" d="M2 0h1v8H2z M3 1h1v6H3z M4 2h1v4H4z M5 3h1v2H5z"/><path class="i-pause" fill="currentColor" d="M1 1h2v6H1z M5 1h2v6H5z"/></svg></button>
-          <button data-action="songSkip:1" aria-label="Next song"><svg viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M6 1h1v6H6z M4 3h1v2H4z M3 2h1v4H3z M1 1h2v6H1z"/></svg></button>
-          <i id="menu-song-bar"></i>
-        </div>
-        <p class="menu-keys mouse-only"><kbd id="menu-music-key">M</kbd><span id="menu-music-hint">Music on</span><kbd>Esc</kbd><span>Pause</span></p>
       </div>
       <!-- phones: a mobile title screen instead of the link list: the big buttons under the right thumb,
            settings and controls as icon tiles in the corner (the logo stays top left) -->
@@ -261,14 +250,6 @@
     </section>
 
     <!-- Multiplayer: ready check (at the side while the host waits at the gate) -->
-    <aside id="ready-panel" class="ready-panel hidden">
-      <div class="set-head">READY CHECK</div>
-      <div id="ready-list" class="ready-list"></div>
-      <button class="btn small" id="ready-toggle" data-action="readyToggle">Ready</button>
-      <button class="btn small save-btn" id="ready-start" data-action="readyStart">Choose dungeon</button>
-      <button class="btn small" id="ready-cancel" data-action="readyCancel">Cancel</button>
-    </aside>
-
     <!-- Controls -->
     <section id="screen-controls" class="screen hidden">
       <h2>Controls</h2>
@@ -550,10 +531,12 @@
         <p class="dungeon-save hidden" id="dungeon-save-note"></p>
         <button class="btn small" data-action="closePanel">Back</button>
       </div>
+      <!-- each theme card: its room, monsters and bosses, alive (js/ui/themeArt.js) -->
       <div id="dungeon-themes" class="dungeon-view hidden">
         <h2>Set Dungeon: Theme</h2>
         <div class="cards">
           <div class="card dungeon-card" data-action="theme:graveyard">
+            <div class="theme-art"><canvas data-theme="graveyard" width="152" height="112"></canvas></div>
             <h3>Graveyard</h3>
             <div class="stats">STAGES 1 - 3</div>
             <div class="ability"><span>Restless dead, poison and bone. Necromancers and reapers rise in stage 2, soldiers and sorcerers in stage 3.</span></div>
@@ -561,6 +544,7 @@
             <div class="enter">ENTER</div>
           </div>
           <div class="card dungeon-card" data-action="theme:castle">
+            <div class="theme-art"><canvas data-theme="castle" width="152" height="112"></canvas></div>
             <h3>Castle</h3>
             <div class="stats">STAGES 1 - 3</div>
             <div class="ability"><span>A corrupted empire's fallen keep. Executioners, jesters and flaming catapults join in stage 2; the army general and cluster catapults in stage 3.</span></div>
@@ -568,6 +552,7 @@
             <div class="enter">ENTER</div>
           </div>
           <div class="card dungeon-card" data-action="theme:ruins">
+            <div class="theme-art"><canvas data-theme="ruins" width="152" height="112"></canvas></div>
             <h3>Ancient Ruins</h3>
             <div class="stats">STAGES 1 - 3</div>
             <div class="ability"><span>An overgrown temple of rock and clay, its guardians woken by the magic in the air. Rock golems, ancient portals and magic pillars join in stage 2; the ancient light and the rotator in stage 3.</span></div>
@@ -575,6 +560,7 @@
             <div class="enter">ENTER</div>
           </div>
           <div class="card dungeon-card" data-action="theme:fortress">
+            <div class="theme-art"><canvas data-theme="fortress" width="152" height="112"></canvas></div>
             <h3>Fiery Fortress</h3>
             <div class="stats">STAGES 1 - 3</div>
             <div class="ability"><span>A fortress of black brick over a sea of lava, full of demons and living fire. Open flames set you alight; lava burns far faster. Wildfires, blazing turrets and molten knights join in stage 2; the molten elemental and the baby dragon in stage 3.</span></div>
@@ -610,6 +596,7 @@
           <button data-pp="class:baker">Baker</button>
           <button data-pp="class:cardmaster">Card Master</button>
           <button data-pp="class:paladin">Paladin</button>
+          <button data-pp="class:gunslinger">Gunslinger</button>
         </div>
         <div class="pp-label">Spawn</div>
         <div class="pp-grid">
@@ -732,6 +719,17 @@
           </div>
           <div class="set-split-col">
             <div class="set-head">SOUND</div>
+              <!-- the music player: skips through the jukebox's songs, the name opens the list (Jukebox) -->
+              <div class="menu-player set-player">
+                <button class="menu-song" data-action="jukebox" title="Open the jukebox">
+                  <img data-now="cover" alt=""><span><b data-now="name"></b><small data-now="from"></small></span>
+                </button>
+                <button data-action="songSkip:-1" aria-label="Previous song"><svg viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M1 1h1v6H1z M3 3h1v2H3z M4 2h1v4H4z M5 1h2v6H5z"/></svg></button>
+                <button class="jb-play" data-action="songPlay"><svg viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><path class="i-play" fill="currentColor" d="M2 0h1v8H2z M3 1h1v6H3z M4 2h1v4H4z M5 3h1v2H5z"/><path class="i-pause" fill="currentColor" d="M1 1h2v6H1z M5 1h2v6H5z"/></svg></button>
+                <button data-action="songSkip:1" aria-label="Next song"><svg viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M6 1h1v6H6z M4 3h1v2H4z M3 2h1v4H3z M1 1h2v6H1z"/></svg></button>
+                <i id="menu-song-bar"></i>
+              </div>
+            <p class="set-note mouse-only">Click the song for the full jukebox. Press <b id="menu-music-key">M</b> any time to turn the music on or off.<span id="menu-music-hint" hidden></span></p>
             <div class="set-row">Music
               <button id="set-music" class="toggle" data-action="toggleMusic">ON</button>
             </div>
@@ -740,6 +738,15 @@
             <label class="set-row">Sound effects <span id="set-svol-val">80%</span></label>
             <input type="range" id="set-svol" min="0" max="1" step="0.05">
             <p class="set-note">Recommended: music 70%, sound effects 80%. Keep effects a bit louder: enemy wind-ups have sound cues.</p>
+            <div class="set-head">CAMERA</div>
+            <div class="set-row">Camera shake
+              <button id="set-shakeon" class="toggle" data-action="toggleShake">ON</button>
+            </div>
+            <div id="set-shake-box">
+              <label class="set-row">Shake strength <span id="set-shake-val">100%</span></label>
+              <input type="range" id="set-shake" min="0.25" max="2" step="0.05">
+            </div>
+            <p class="set-note">Recommended: on, 100%. Lower it or turn it off if the shaking bothers you or makes dodging harder.</p>
           </div>
         </div>
         <div class="set-pane set-split" data-pane="phone">
@@ -795,9 +802,6 @@
           <label class="set-row" title="How much of your teammates' attack effects you see">Teammate effects <span id="set-ofx-val">100%</span></label>
           <input type="range" id="set-ofx" min="0" max="1" step="0.05">
           <p class="set-note">Recommended: 40-60% in games of 3 or more, so their effects don't hide enemy attacks (and slower phones run smoother).</p>
-          <label class="set-row">Screen shake <span id="set-shake-val">100%</span></label>
-          <input type="range" id="set-shake" min="0" max="1" step="0.05">
-          <p class="set-note">Lower it if the shaking bothers you or makes dodging harder.</p>
           <label class="set-row" title="The coloured borders for low health, burning, melting, frozen, poisoned and stunned">Screen borders <span id="set-border-val">100%</span></label>
           <input type="range" id="set-border" min="0" max="1" step="0.05">
           <p class="set-note">Lower it if the low health and status borders get in the way.</p>
@@ -858,166 +862,170 @@
        on the same build. It's stamped automatically on every commit by tools/git-hooks/pre-commit
        (turn it on once per clone: git config core.hooksPath tools/git-hooks). -->
   <!-- Core -->
-  <script src="js/config.js?v=20261221-dc3e86"></script>
-  <script src="js/core/settings.js?v=20261221-dc3e86"></script>
-  <script src="js/core/display.js?v=20261221-dc3e86"></script>
+  <script src="js/config.js?v=20261221-059ee1"></script>
+  <script src="js/core/settings.js?v=20261221-059ee1"></script>
+  <script src="js/core/display.js?v=20261221-059ee1"></script>
   <!-- multiplayer: PeerJS 1.5.4 for peer-to-peer connections, kept in js/lib so no CDN can block
        or break it (single player works without it) -->
-  <script src="js/lib/peerjs.min.js?v=20261221-dc3e86"></script>
-  <script src="js/core/utils.js?v=20261221-dc3e86"></script>
-  <script src="js/core/profiles.js?v=20261221-dc3e86"></script>
-  <script src="js/core/input.js?v=20261221-dc3e86"></script>
-  <script src="js/core/touch.js?v=20261221-dc3e86"></script>
-  <script src="js/core/audio.js?v=20261221-dc3e86"></script>
-  <script src="js/core/camera.js?v=20261221-dc3e86"></script>
+  <script src="js/lib/peerjs.min.js?v=20261221-059ee1"></script>
+  <script src="js/core/utils.js?v=20261221-059ee1"></script>
+  <script src="js/core/profiles.js?v=20261221-059ee1"></script>
+  <script src="js/core/input.js?v=20261221-059ee1"></script>
+  <script src="js/core/touch.js?v=20261221-059ee1"></script>
+  <script src="js/core/audio.js?v=20261221-059ee1"></script>
+  <script src="js/core/camera.js?v=20261221-059ee1"></script>
 
   <!-- Graphics (procedural pixel art) -->
-  <script src="js/gfx/pixelArt.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/heroSprites.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/heroes/cute.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/heroes/motion.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/heroes/knight.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/heroes/archer.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/heroes/mage.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/heroes/rogue.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/heroes/priestess.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/heroes/bard.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/heroes/rocketeer.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/heroes/baker.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/heroes/cardmaster.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/heroes/paladin.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/heroes/earthshaker.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/pixelFx.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/barriers.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/enemies/undead.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/enemies/spirits.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/enemySprites.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/graveyardSprites.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/enemies/castle.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/castleTiles.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/castleSprites.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/enemies/ruins.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/ruinsTiles.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/ruinsSprites.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/guardianSprites.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/enemies/fortress.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/fortressTiles.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/fortressSprites.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/dragonLordSprites.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/royalSprites.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/npcSprites.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/propSprites.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/petSprites.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/barrelSprites.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/logoSprites.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/menuSceneArt.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/obstacleSprites.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/bossSprites.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/phantomSprites.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/deathbringerSprites.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/manorSprites.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/vaultSprites.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/portalSprites.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/itemSprites.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/iconSprites.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/upgradeSprites.js?v=20261221-dc3e86"></script>
-  <script src="js/gfx/tiles.js?v=20261221-dc3e86"></script>
+  <script src="js/gfx/pixelArt.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/heroSprites.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/heroes/cute.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/heroes/motion.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/heroes/knight.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/heroes/archer.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/heroes/mage.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/heroes/rogue.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/heroes/priestess.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/heroes/bard.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/heroes/rocketeer.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/heroes/baker.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/heroes/cardmaster.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/heroes/paladin.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/heroes/gunslinger.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/heroes/earthshaker.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/pixelFx.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/barriers.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/enemies/undead.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/enemies/spirits.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/enemySprites.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/graveyardSprites.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/enemies/castle.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/castleTiles.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/castleSprites.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/enemies/ruins.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/ruinsTiles.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/ruinsSprites.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/guardianSprites.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/enemies/fortress.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/fortressTiles.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/fortressSprites.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/dragonLordSprites.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/royalSprites.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/npcSprites.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/propSprites.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/petSprites.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/barrelSprites.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/logoSprites.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/menuSceneArt.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/obstacleSprites.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/bossSprites.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/phantomSprites.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/deathbringerSprites.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/manorSprites.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/vaultSprites.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/portalSprites.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/itemSprites.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/iconSprites.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/upgradeSprites.js?v=20261221-059ee1"></script>
+  <script src="js/gfx/tiles.js?v=20261221-059ee1"></script>
 
   <!-- World & entities -->
-  <script src="js/world/dungeon.js?v=20261221-dc3e86"></script>
-  <script src="js/world/castle.js?v=20261221-dc3e86"></script>
-  <script src="js/world/practiceGrounds.js?v=20261221-dc3e86"></script>
-  <script src="js/world/doors.js?v=20261221-dc3e86"></script>
-  <script src="js/world/lighting.js?v=20261221-dc3e86"></script>
-  <script src="js/world/floor.js?v=20261221-dc3e86"></script>
-  <script src="js/entities/effects.js?v=20261221-dc3e86"></script>
-  <script src="js/entities/entity.js?v=20261221-dc3e86"></script>
-  <script src="js/entities/projectile.js?v=20261221-dc3e86"></script>
-  <script src="js/entities/pickup.js?v=20261221-dc3e86"></script>
-  <script src="js/entities/dummy.js?v=20261221-dc3e86"></script>
-  <script src="js/entities/player/player.js?v=20261221-dc3e86"></script>
-  <script src="js/entities/player/grave.js?v=20261221-dc3e86"></script>
-  <script src="js/entities/player/allyDummy.js?v=20261221-dc3e86"></script>
-  <script src="js/entities/player/warrior.js?v=20261221-dc3e86"></script>
-  <script src="js/entities/player/ranger.js?v=20261221-dc3e86"></script>
-  <script src="js/entities/player/mage.js?v=20261221-dc3e86"></script>
-  <script src="js/entities/player/rogue.js?v=20261221-dc3e86"></script>
-  <script src="js/entities/pet.js?v=20261221-dc3e86"></script>
-  <script src="js/entities/allies.js?v=20261221-dc3e86"></script>
-  <script src="js/entities/player/priestess.js?v=20261221-dc3e86"></script>
-  <script src="js/entities/player/bard.js?v=20261221-dc3e86"></script>
-  <script src="js/entities/player/rocketeer.js?v=20261221-dc3e86"></script>
-  <script src="js/entities/player/baker.js?v=20261221-dc3e86"></script>
-  <script src="js/entities/player/cardmaster.js?v=20261221-dc3e86"></script>
-  <script src="js/entities/player/paladin.js?v=20261221-dc3e86"></script>
-  <script src="js/entities/enemies/enemy.js?v=20261221-dc3e86"></script>
-  <script src="js/entities/enemies/zombie.js?v=20261221-dc3e86"></script>
-  <script src="js/entities/enemies/slime.js?v=20261221-dc3e86"></script>
-  <script src="js/entities/enemies/wraith.js?v=20261221-dc3e86"></script>
-  <script src="js/entities/enemies/skeleton.js?v=20261221-dc3e86"></script>
-  <script src="js/entities/enemies/undeadKnight.js?v=20261221-dc3e86"></script>
-  <script src="js/entities/enemies/clayMinion.js?v=20261221-dc3e86"></script>
-  <script src="js/entities/enemies/gravestone.js?v=20261221-dc3e86"></script>
-  <script src="js/entities/enemies/ghost.js?v=20261221-dc3e86"></script>
-  <script src="js/entities/enemies/mimic.js?v=20261221-dc3e86"></script>
-  <script src="js/entities/enemies/graveyard.js?v=20261221-dc3e86"></script>
-  <script src="js/entities/enemies/castle.js?v=20261221-dc3e86"></script>
-  <script src="js/entities/enemies/ruins.js?v=20261221-dc3e86"></script>
-  <script src="js/entities/enemies/fortress.js?v=20261221-dc3e86"></script>
-  <script src="js/entities/boss/golem.js?v=20261221-dc3e86"></script>
-  <script src="js/entities/boss/guardian.js?v=20261221-dc3e86"></script>
-  <script src="js/entities/boss/flameworm.js?v=20261221-dc3e86"></script>
-  <script src="js/entities/boss/dragonLord.js?v=20261221-dc3e86"></script>
-  <script src="js/entities/boss/phantom.js?v=20261221-dc3e86"></script>
-  <script src="js/entities/boss/deathbringer.js?v=20261221-dc3e86"></script>
-  <script src="js/entities/boss/queen.js?v=20261221-dc3e86"></script>
-  <script src="js/entities/boss/king.js?v=20261221-dc3e86"></script>
-  <script src="js/entities/boss/prince.js?v=20261221-dc3e86"></script>
-  <script src="js/entities/boss/princess.js?v=20261221-dc3e86"></script>
+  <script src="js/world/dungeon.js?v=20261221-059ee1"></script>
+  <script src="js/world/castle.js?v=20261221-059ee1"></script>
+  <script src="js/world/practiceGrounds.js?v=20261221-059ee1"></script>
+  <script src="js/world/doors.js?v=20261221-059ee1"></script>
+  <script src="js/world/lighting.js?v=20261221-059ee1"></script>
+  <script src="js/world/floor.js?v=20261221-059ee1"></script>
+  <script src="js/entities/effects.js?v=20261221-059ee1"></script>
+  <script src="js/entities/entity.js?v=20261221-059ee1"></script>
+  <script src="js/entities/projectile.js?v=20261221-059ee1"></script>
+  <script src="js/entities/pickup.js?v=20261221-059ee1"></script>
+  <script src="js/entities/dummy.js?v=20261221-059ee1"></script>
+  <script src="js/entities/player/player.js?v=20261221-059ee1"></script>
+  <script src="js/entities/player/grave.js?v=20261221-059ee1"></script>
+  <script src="js/entities/player/allyDummy.js?v=20261221-059ee1"></script>
+  <script src="js/entities/player/warrior.js?v=20261221-059ee1"></script>
+  <script src="js/entities/player/ranger.js?v=20261221-059ee1"></script>
+  <script src="js/entities/player/mage.js?v=20261221-059ee1"></script>
+  <script src="js/entities/player/rogue.js?v=20261221-059ee1"></script>
+  <script src="js/entities/pet.js?v=20261221-059ee1"></script>
+  <script src="js/entities/allies.js?v=20261221-059ee1"></script>
+  <script src="js/entities/player/priestess.js?v=20261221-059ee1"></script>
+  <script src="js/entities/player/bard.js?v=20261221-059ee1"></script>
+  <script src="js/entities/player/rocketeer.js?v=20261221-059ee1"></script>
+  <script src="js/entities/player/baker.js?v=20261221-059ee1"></script>
+  <script src="js/entities/player/cardmaster.js?v=20261221-059ee1"></script>
+  <script src="js/entities/player/paladin.js?v=20261221-059ee1"></script>
+  <script src="js/entities/player/gunslinger.js?v=20261221-059ee1"></script>
+  <script src="js/entities/enemies/enemy.js?v=20261221-059ee1"></script>
+  <script src="js/entities/enemies/zombie.js?v=20261221-059ee1"></script>
+  <script src="js/entities/enemies/slime.js?v=20261221-059ee1"></script>
+  <script src="js/entities/enemies/wraith.js?v=20261221-059ee1"></script>
+  <script src="js/entities/enemies/skeleton.js?v=20261221-059ee1"></script>
+  <script src="js/entities/enemies/undeadKnight.js?v=20261221-059ee1"></script>
+  <script src="js/entities/enemies/clayMinion.js?v=20261221-059ee1"></script>
+  <script src="js/entities/enemies/gravestone.js?v=20261221-059ee1"></script>
+  <script src="js/entities/enemies/ghost.js?v=20261221-059ee1"></script>
+  <script src="js/entities/enemies/mimic.js?v=20261221-059ee1"></script>
+  <script src="js/entities/enemies/graveyard.js?v=20261221-059ee1"></script>
+  <script src="js/entities/enemies/castle.js?v=20261221-059ee1"></script>
+  <script src="js/entities/enemies/ruins.js?v=20261221-059ee1"></script>
+  <script src="js/entities/enemies/fortress.js?v=20261221-059ee1"></script>
+  <script src="js/entities/boss/golem.js?v=20261221-059ee1"></script>
+  <script src="js/entities/boss/guardian.js?v=20261221-059ee1"></script>
+  <script src="js/entities/boss/flameworm.js?v=20261221-059ee1"></script>
+  <script src="js/entities/boss/dragonLord.js?v=20261221-059ee1"></script>
+  <script src="js/entities/boss/phantom.js?v=20261221-059ee1"></script>
+  <script src="js/entities/boss/deathbringer.js?v=20261221-059ee1"></script>
+  <script src="js/entities/boss/queen.js?v=20261221-059ee1"></script>
+  <script src="js/entities/boss/king.js?v=20261221-059ee1"></script>
+  <script src="js/entities/boss/prince.js?v=20261221-059ee1"></script>
+  <script src="js/entities/boss/princess.js?v=20261221-059ee1"></script>
 
   <!-- Game -->
-  <script src="js/game/waves.js?v=20261221-dc3e86"></script>
-  <script src="js/game/hud.js?v=20261221-dc3e86"></script>
-  <script src="js/game/statusFx.js?v=20261221-dc3e86"></script>
-  <script src="js/game/heroNooks.js?v=20261221-dc3e86"></script>
-  <script src="js/game/petShop.js?v=20261221-dc3e86"></script>
-  <script src="js/game/jukebox.js?v=20261221-dc3e86"></script>
-  <script src="js/game/lobby.js?v=20261221-dc3e86"></script>
-  <script src="js/game/practiceHub.js?v=20261221-dc3e86"></script>
-  <script src="js/game/tables.js?v=20261221-dc3e86"></script>
-  <script src="js/game/decor.js?v=20261221-dc3e86"></script>
-  <script src="js/game/castleDecor.js?v=20261221-dc3e86"></script>
-  <script src="js/game/ruinsDecor.js?v=20261221-dc3e86"></script>
-  <script src="js/game/fortressDecor.js?v=20261221-dc3e86"></script>
-  <script src="js/game/dragonArena.js?v=20261221-dc3e86"></script>
-  <script src="js/game/manorDecor.js?v=20261221-dc3e86"></script>
-  <script src="js/game/npcAnim.js?v=20261221-dc3e86"></script>
-  <script src="js/game/stalls.js?v=20261221-dc3e86"></script>
-  <script src="js/game/scenes.js?v=20261221-dc3e86"></script>
-  <script src="js/game/potions.js?v=20261221-dc3e86"></script>
-  <script src="js/game/upgrades.js?v=20261221-dc3e86"></script>
-  <script src="js/game/endless.js?v=20261221-dc3e86"></script>
-  <script src="js/game/forge.js?v=20261221-dc3e86"></script>
-  <script src="js/game/specials.js?v=20261221-dc3e86"></script>
-  <script src="js/game/blessings.js?v=20261221-dc3e86"></script>
-  <script src="js/game/barrels.js?v=20261221-dc3e86"></script>
-  <script src="js/game/run.js?v=20261221-dc3e86"></script>
-  <script src="js/game/portalScreen.js?v=20261221-dc3e86"></script>
-  <script src="js/game/game.js?v=20261221-dc3e86"></script>
-  <script src="js/game/cheats.js?v=20261221-dc3e86"></script>
-  <script src="js/ui/heroGuide.js?v=20261221-dc3e86"></script>
-  <script src="js/ui/modeArt.js?v=20261221-dc3e86"></script>
-  <script src="js/ui/menus.js?v=20261221-dc3e86"></script>
-  <script src="js/ui/bestiary.js?v=20261221-dc3e86"></script>
-  <script src="js/ui/potionGuide.js?v=20261221-dc3e86"></script>
-  <script src="js/ui/upgradeGuide.js?v=20261221-dc3e86"></script>
-  <script src="js/ui/forgeGuide.js?v=20261221-dc3e86"></script>
-  <script src="js/ui/dialog.js?v=20261221-dc3e86"></script>
-  <script src="js/ui/chat.js?v=20261221-dc3e86"></script>
-  <script src="js/net/net.js?v=20261221-dc3e86"></script>
-  <script src="js/net/session.js?v=20261221-dc3e86"></script>
-  <script src="js/net/bot.js?v=20261221-dc3e86"></script>
-  <script src="js/ui/menuShowcase.js?v=20261221-dc3e86"></script>
-  <script src="js/main.js?v=20261221-dc3e86"></script>
+  <script src="js/game/waves.js?v=20261221-059ee1"></script>
+  <script src="js/game/hud.js?v=20261221-059ee1"></script>
+  <script src="js/game/statusFx.js?v=20261221-059ee1"></script>
+  <script src="js/game/heroNooks.js?v=20261221-059ee1"></script>
+  <script src="js/game/petShop.js?v=20261221-059ee1"></script>
+  <script src="js/game/jukebox.js?v=20261221-059ee1"></script>
+  <script src="js/game/lobby.js?v=20261221-059ee1"></script>
+  <script src="js/game/practiceHub.js?v=20261221-059ee1"></script>
+  <script src="js/game/tables.js?v=20261221-059ee1"></script>
+  <script src="js/game/decor.js?v=20261221-059ee1"></script>
+  <script src="js/game/castleDecor.js?v=20261221-059ee1"></script>
+  <script src="js/game/ruinsDecor.js?v=20261221-059ee1"></script>
+  <script src="js/game/fortressDecor.js?v=20261221-059ee1"></script>
+  <script src="js/game/dragonArena.js?v=20261221-059ee1"></script>
+  <script src="js/game/manorDecor.js?v=20261221-059ee1"></script>
+  <script src="js/game/npcAnim.js?v=20261221-059ee1"></script>
+  <script src="js/game/stalls.js?v=20261221-059ee1"></script>
+  <script src="js/game/scenes.js?v=20261221-059ee1"></script>
+  <script src="js/game/potions.js?v=20261221-059ee1"></script>
+  <script src="js/game/upgrades.js?v=20261221-059ee1"></script>
+  <script src="js/game/endless.js?v=20261221-059ee1"></script>
+  <script src="js/game/forge.js?v=20261221-059ee1"></script>
+  <script src="js/game/specials.js?v=20261221-059ee1"></script>
+  <script src="js/game/blessings.js?v=20261221-059ee1"></script>
+  <script src="js/game/barrels.js?v=20261221-059ee1"></script>
+  <script src="js/game/run.js?v=20261221-059ee1"></script>
+  <script src="js/game/portalScreen.js?v=20261221-059ee1"></script>
+  <script src="js/game/game.js?v=20261221-059ee1"></script>
+  <script src="js/game/cheats.js?v=20261221-059ee1"></script>
+  <script src="js/ui/heroGuide.js?v=20261221-059ee1"></script>
+  <script src="js/ui/modeArt.js?v=20261221-059ee1"></script>
+  <script src="js/ui/themeArt.js?v=20261221-059ee1"></script>
+  <script src="js/ui/menus.js?v=20261221-059ee1"></script>
+  <script src="js/ui/bestiary.js?v=20261221-059ee1"></script>
+  <script src="js/ui/potionGuide.js?v=20261221-059ee1"></script>
+  <script src="js/ui/upgradeGuide.js?v=20261221-059ee1"></script>
+  <script src="js/ui/forgeGuide.js?v=20261221-059ee1"></script>
+  <script src="js/ui/dialog.js?v=20261221-059ee1"></script>
+  <script src="js/ui/chat.js?v=20261221-059ee1"></script>
+  <script src="js/ui/emotes.js?v=20261221-059ee1"></script>
+  <script src="js/net/net.js?v=20261221-059ee1"></script>
+  <script src="js/net/session.js?v=20261221-059ee1"></script>
+  <script src="js/net/bot.js?v=20261221-059ee1"></script>
+  <script src="js/ui/menuShowcase.js?v=20261221-059ee1"></script>
+  <script src="js/main.js?v=20261221-059ee1"></script>
 </body>
 </html>

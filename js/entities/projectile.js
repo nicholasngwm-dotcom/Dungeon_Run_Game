@@ -37,6 +37,7 @@ class Projectile {
       crit: null,          // true / false: this shot's crit is already decided (null: roll on each hit)
       fire: false,         // a fire attack (Blazeborn makes these hit harder)
       arrow: false,        // an arrow (Razor Sharp Arrows make crit arrows cut)
+      gun: null,           // the Gunslinger's gun it came out of (its damage charges that gun's ult)
       owner: Projectile.actor, // hero who fired it (null for enemy shots)
     }, opts);
     if (!this.friendly) this.damage *= Projectile.enemyScale;
@@ -106,7 +107,7 @@ class Projectile {
       if (this.damage > 0) {
         world.damageTarget(t, this.damage, {
           angle: Math.atan2(this.vy, this.vx), knockback: this.knockback, sound: this.hitSound, fromUlt: this.fromUlt, crit: this.crit,
-          fire: this.fire, arrow: this.arrow,
+          fire: this.fire, arrow: this.arrow, gun: this.gun,
         });
         Upgrades.critPierce(this, world);   // Piercing Crit: a crit carries on through
       }

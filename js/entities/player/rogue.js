@@ -79,7 +79,6 @@ class Rogue extends Player {
   /** Swift strike is ready again at once: a marked enemy died, or the strike itself killed one. */
   resetStrike(world, target) {
     this.cooldowns.secondary = 0;
-    world.effects.text(this.hx, this.hy - 30, 'STRIKE RESET', { color: '#ff6060', size: 7 });
     world.effects.burst(target.hx, target.hy, { count: 14, colors: ['#ff6060', '#ffffff', '#9a2230'], speed: [60, 180], life: [0.2, 0.45] });
     Sound.play('markKill');
   }
@@ -99,12 +98,8 @@ class Rogue extends Player {
     this.gainResource(this.cfg.resource.perKill * Upgrades.energyScale(this));
     // passive: Killing Streak
     const c = this.cfg.passive;
-    const was = this.streak;
     this.streak = Math.min(c.maxStreak, this.streak + 1);
     this.streakTime = c.duration;
-    if (this.streak !== was) {
-      world.effects.text(this.hx, this.hy - 40, this.streak === c.maxStreak ? 'MAX STREAK!' : `STREAK x${this.streak}`, { color: '#f0c040', size: this.streak === c.maxStreak ? 9 : 7 });
-    }
   }
 
   // ---------- passive: Killing Streak ----------
@@ -115,7 +110,6 @@ class Rogue extends Player {
     if (this.streak <= 0) return;
     this.streakTime -= dt;
     if (this.streakTime > 0) return;
-    world.effects.text(this.hx, this.hy - 40, 'STREAK LOST', { color: '#a99bbd', size: 7 });
     this.streak = 0;
   }
 
@@ -353,7 +347,6 @@ class Rogue extends Player {
     this.parryTime = 0;
     this.gainResource(c.energy);
     this.haste = c.speedDuration;
-    world.effects.text(this.hx, this.hy - 30, 'PARRY!', { color: '#f0c040', size: 9 });
     world.effects.burst(this.hx, this.hy - 10, { count: 16, colors: ['#ffffff', '#f0c040'], speed: [80, 200], life: [0.15, 0.35] });
     // an amber ring flashing out from the blocked blow
     const x = this.hx;
@@ -394,7 +387,6 @@ class Rogue extends Player {
     if (!this.spend(c.cost, world)) return;
     this.cooldowns.f = c.cooldown;
     this.stormReady = true;
-    world.effects.text(this.hx, this.hy - 30, 'STORM READY', { color: '#f0c040', size: 7 });
     Sound.play('bladesDrawn');
   }
 
@@ -622,7 +614,6 @@ class RogueClone extends Entity {
       // a copied parry: the blow glances off
       this.parryTime = 0;
       this.invulnerable = 0.3;
-      world.effects.text(this.hx, this.hy - 30, 'PARRY!', { color: '#f0c040', size: 7 });
       world.effects.burst(this.hx, this.hy - 10, { count: 10, colors: ['#ffffff', '#f0c040'], speed: [80, 200], life: [0.15, 0.35] });
       Sound.play('parry', 0.1);
       return true;

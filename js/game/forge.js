@@ -66,6 +66,15 @@ const FORGE_ITEMS = {
     stat: (v) => `The middle card deals +${Math.round(v.damage * 100)}% damage and its burst is +${Math.round(v.radius * 100)}% wider.`,
     perk: 'The other 2 cards are enhanced just as much.',
   },
+  grenade: {
+    // values: the chance each trigger pull lobs a grenade. It's thrown at `throw` px/s, slows (drag) to a stop and goes off
+    // `fuse` s after leaving the gun: `damage` to every enemy within `radius` (mythicRadius x that at mythical)
+    name: 'Grenade Attachment', heroes: ['gunslinger'], values: [0.1, 0.15, 0.2, 0.2],
+    blurb: 'A launcher under the barrel: pulling the trigger sometimes lobs a grenade too.',
+    stat: (v) => `Every shot has a ${Math.round(v * 100)}% chance to also fire a grenade that explodes after 2 seconds.`,
+    perk: 'Bigger grenades: their explosions are 50% wider.',
+    throw: 260, drag: 3.2, fuse: 2, radius: 64, mythicRadius: 1.5, damage: 55,
+  },
 };
 
 const Forge = {
@@ -554,6 +563,19 @@ function buildForgeSprites() {
       p.rect(4, 16, 11, 1, G[4]);
       p.rect(17, 5, 1, 3, '#ffe680');
       p.rect(16, 6, 3, 1, '#ffe680');
+    }),
+    grenade: icon((p) => {
+      // an iron pineapple grenade, its pin and ring, and the fuse's spark
+      p.round(4, 6, 11, 13, '#3a4a2a', 4);
+      p.rect(5, 8, 3, 8, '#5a6e3e');
+      for (const y of [9, 12, 15]) p.rect(5, y, 9, 1, '#26301c');
+      for (const x of [7, 11]) p.rect(x, 7, 1, 11, '#26301c');
+      p.rect(7, 3, 5, 3, S[3]);
+      p.rect(7, 3, 5, 1, S[4]);
+      p.circle(15, 3, 2, G[2]);
+      p.px(15, 3, OUTLINE);
+      p.rect(16, 7, 2, 2, '#ffd34a');
+      p.px(18, 6, '#fff6c8');
     }),
   };
   Sprites.projectiles.whisk = PixelArt.make(20, 14, (p) => whisk(p, 0, 0, 1), OUTLINE);

@@ -18,7 +18,7 @@ const FF = {
   belly: ['#6a4a1a', '#a87a30', '#dcb050', '#f6dc8a'],
 };
 const FORT_LAVA = '255, 50, 30';     // lava's glow (rgb)
-const FORT_FIRE = ['#6e0a0a', '#a8100e', '#e8281a', '#ff6a4a', '#ffd2c4'];   // living flames, darkest first
+const FORT_FIRE = ['#6e0a0a', '#c4140e', '#ff3a1e', '#ff8a4a', '#ffd8a8', '#fff6e4'];   // living flames, darkest first (a white-hot core)
 const FORT_MAGIC = '190, 110, 255';   // the magic demon's glow (rgb)
 
 // ---------- shared parts ----------

@@ -274,7 +274,6 @@ class Baker extends Player {
   abilityE(world) {
     this.pastriesReady = true;
     this.cooldowns.primary = 0;
-    world.effects.text(this.hx, this.hy - 34, 'PASTRIES READY', { color: '#ff8ad0', size: 7 });
     Sound.play('pastryReady');
   }
 
@@ -331,7 +330,6 @@ class Baker extends Player {
     this.megaCakes.push(m);
     // drawn over everyone (it's coming down from the sky, and it's huge)
     world.effects.add(c.fall + c.stay, (ctx) => this.drawMegaCake(ctx, m));
-    world.effects.text(this.hx, this.hy - 40, 'ORDER UP!', { color: '#ff8ad0', size: 10 });
     Sound.play('megaCakeFall');
   }
 
@@ -348,7 +346,6 @@ class Baker extends Player {
         this.icing.push({ x: m.x, y: m.y + 4, t: -c.stay, big: true });
         world.effects.smoke(m.x, m.y, { count: 14, radius: c.radius * 0.6, life: 1, rise: 20, colors: ['#f4ecf0', '#ffc0d4', '#ffffff'] });
         world.effects.burst(m.x, m.y - 30, { count: 50, colors: ['#ff8aae', '#ffffff', '#f08aa0', '#c82a3a'], speed: [120, 360], life: [0.4, 0.9], up: 100, gravity: 500, size: [2, 5] });
-        world.effects.text(m.x, m.y - 150, 'SQUASH!', { color: '#ff8ad0', size: 14, life: 1.2 });
         world.shake(12, 0.6);
         Sound.play('megaCakeSlam');
       }
@@ -534,7 +531,6 @@ class BakerOven {
     for (let i = 0; i < 6; i++) {
       world.effects.burst(this.x, this.hy, { count: 3, colors: ['#4a8a7a', '#7ac0a8', '#383b48'], speed: [100, 300], life: [0.4, 0.9], up: 120, gravity: 500, size: [3, 5] });
     }
-    world.effects.text(this.x, this.y - 70, 'KABOOM!', { color: '#ffd34a', size: 12, life: 1.2 });
     world.shake(9, 0.5);
     Sound.play('ovenBoom');
   }

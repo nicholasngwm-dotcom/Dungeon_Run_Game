@@ -160,6 +160,16 @@ const PFX = {
     }
   },
 
+  /**
+   * A flame that reads on any floor (the Fiery Fortress's red brick and lava most of all): a dark, slightly bigger
+   * silhouette of it first, then the flame itself drawn solid (not added on as light).
+   */
+  flameBacked(ctx, x, y, w, h, phase, colors, k = 2) {
+    if (w <= 0 || h <= 0) return;
+    PFX.flame(ctx, x, y + k, w + k * 2, h + k * 1.5, phase, ['rgba(18, 4, 4, 0.8)'], k);
+    PFX.flame(ctx, x, y, w, h, phase, colors, k);
+  },
+
   /** Pointed crystal (an ice shard) centred on (x, y), lying along `angle`. colors = edge first, core last. */
   shard(ctx, x, y, angle, len, w, colors, k = 2) {
     const cos = Math.cos(angle);

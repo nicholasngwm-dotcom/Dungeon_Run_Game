@@ -106,5 +106,6 @@ function buildHeroSprites() {
     baker: buildCuteHero(drawBaker),
     cardmaster: buildCardMasterFrames(),
     paladin: buildPaladinFrames(),
+    gunslinger: buildGunslingerFrames(),
   };
 }

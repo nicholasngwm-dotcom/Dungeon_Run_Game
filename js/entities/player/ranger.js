@@ -178,7 +178,6 @@ class Ranger extends Player {
     this.chillTime = 0;
     world.effects.burst(this.hx, this.hy, { count: 24, colors: ARCHER_FX.leaves, speed: [60, 160], life: [0.3, 0.6] });
     world.effects.smoke(this.hx, this.hy + 4, { count: 9, radius: 18, life: 0.7, colors: ARCHER_FX.leafSmoke });
-    world.effects.text(this.hx, this.hy - 30, 'CAMO', { color: '#a8cc6a', size: 8 });
     // Cloud of Confusion: a cloud of green smoke left where she vanished
     if (Upgrades.has(this, 'confusionCloud')) {
       this.clouds.push({ x: this.x, y: this.y, t: 0, tick: 0 });
@@ -194,7 +193,6 @@ class Ranger extends Player {
     this.cooldowns.e = r.cooldown;
     this.rapidArrows = r.arrows;
     this.cooldowns.primary = 0;
-    world.effects.text(this.hx, this.hy - 30, 'RAPID FIRE', { color: '#a8cc6a', size: 8 });
     world.effects.burst(this.hx, this.hy, { count: 12, colors: ['#a8cc6a', '#ffffff'], speed: [40, 100], up: 30 });
     Sound.play('rapidFire');
   }

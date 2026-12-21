@@ -33,6 +33,7 @@ const MENU_FX = {
   baker: { from: 6, to: 26, rate: 9, kind: 'heart', colors: ['#ff9ab0', '#ffd0dc', '#fff6c8'], drift: [-6, -28], rgb: '255, 160, 170' },
   cardmaster: { from: 0, to: 0, rate: 14, kind: 'dot', colors: ['#fbe796', '#dcb44c', '#ff5a5a'], drift: [0, -24], rgb: '255, 200, 80', extra: 'cards' },
   paladin: { from: 0, to: 0, rate: 16, kind: 'dot', colors: ['#fffbe0', '#fbe796', '#d9c281'], drift: [0, -22], rgb: '255, 215, 120', extra: 'rays' },
+  gunslinger: { from: 15, to: 19, rate: 10, kind: 'puff', colors: ['#c8c0b0', '#8a8070', '#5a524a'], drift: [10, -22], rgb: '255, 200, 120' },
 };
 
 const MenuShowcase = {

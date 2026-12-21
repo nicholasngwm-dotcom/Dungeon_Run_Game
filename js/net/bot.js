@@ -7,7 +7,7 @@
 // Host only, outside the shared simulation (it reads the game, never changes it).
 
 // how close each hero likes to fight (melee wades in, casters keep their distance)
-const BOT_RANGE = { warrior: 50, rogue: 56, bard: 170, priestess: 200, mage: 230, ranger: 250, rocketeer: 210, baker: 190, cardmaster: 170, paladin: 50 };
+const BOT_RANGE = { warrior: 50, rogue: 56, bard: 170, priestess: 200, mage: 230, ranger: 250, rocketeer: 210, baker: 190, cardmaster: 170, paladin: 50, gunslinger: 200 };
 
 const BotPilot = {
   /**

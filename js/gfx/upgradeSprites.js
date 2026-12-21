@@ -537,6 +537,42 @@ function buildUpgradeSprites() {
     p.poly([[12, 13], [17, 16], [12, 19]], G[3]);
   });
 
+  U.killingShot = icon((p) => {
+    // a bullet punching through a red crit star
+    for (let i = 0; i < 8; i++) {
+      const a = (i * TAU) / 8;
+      p.line(11, 10, 11 + Math.cos(a) * (i % 2 ? 5 : 9), 10 + Math.sin(a) * (i % 2 ? 5 : 9), i % 2 ? '#ff8a6a' : '#e0302a', 2);
+    }
+    p.circle(11, 10, 3, '#ffd0c0');
+    p.rect(0, 9, 8, 3, 'rgba(255, 240, 200, 0.7)');
+    p.rect(6, 9, 5, 3, G[2]);
+    p.rect(6, 9, 5, 1, G[3]);
+    p.rect(11, 9, 2, 3, '#b08a3e');
+  });
+  U.shrapnelShells = icon((p) => {
+    // a red shotgun shell, its shot bursting into jagged shards and a drop of blood
+    p.rect(1, 7, 9, 6, '#c0342a');
+    p.rect(1, 7, 9, 2, '#e05a44');
+    p.rect(1, 7, 2, 6, G[2]);
+    p.rect(1, 7, 1, 6, G[3]);
+    for (const [x, y, dx, dy] of [[13, 4, 3, -2], [14, 10, 4, 0], [13, 15, 3, 2]]) p.line(x, y, x + dx, y + dy, S[4], 2);
+    p.circle(17, 16, 2, '#c43a44');
+    p.px(17, 13, '#c43a44');
+  });
+  U.fourthBullet = icon((p) => {
+    // three rifle rounds and a fourth, gold one sliding in beside them
+    for (let i = 0; i < 4; i++) {
+      const x = 2 + i * 4;
+      const gold = i === 3;
+      p.rect(x, 7, 3, 10, gold ? G[2] : '#b08a3e');
+      p.rect(x, 7, 1, 10, gold ? G[3] : '#e0c47a');
+      p.rect(x, 3, 3, 4, gold ? '#fff6c8' : S[3]);
+      p.px(x + 1, 2, gold ? '#fff6c8' : S[4]);
+    }
+    p.rect(18, 6, 1, 5, '#ffe680');
+    p.rect(17, 7, 3, 1, '#ffe680');
+  });
+
   // ---------- the dark trader's ----------
   const SHADOW = ['#06040c', '#1e1430', '#342456', '#4a3478'];
   U.darkMinions = icon((p) => {

@@ -49,7 +49,7 @@ const Menus = {
     slider('set-mvol', 'musicVolume', (v) => `${Math.round(v * 100)}%`, () => Sound.applyVolumes());
     slider('set-svol', 'sfxVolume', (v) => `${Math.round(v * 100)}%`, () => { Sound.applyVolumes(); Sound.play('uiClick', 0.15); });
     slider('set-map', 'minimapSize', (v) => `${Math.round(v * 100)}%`);
-    slider('set-shake', 'screenShake', Menus.offOrPercent);
+    slider('set-shake', 'screenShake', (v) => `${Math.round(v * 100)}%`);
     slider('set-border', 'borderFx', Menus.offOrPercent);
     slider('set-ofx', 'othersFx', Menus.offOrPercent);
     slider('set-xsize', 'crosshairSize', (v) => `${Math.round(v * 100)}%`, () => this.drawCrosshairPreview());
@@ -247,7 +247,8 @@ const Menus = {
     set('set-mvol', s.musicVolume, `${Math.round(s.musicVolume * 100)}%`);
     set('set-svol', s.sfxVolume, `${Math.round(s.sfxVolume * 100)}%`);
     set('set-map', s.minimapSize, `${Math.round(s.minimapSize * 100)}%`);
-    set('set-shake', s.screenShake, Menus.offOrPercent(s.screenShake));
+    set('set-shake', s.screenShake, `${Math.round(s.screenShake * 100)}%`);
+    this.shakeChanged();
     set('set-border', s.borderFx, Menus.offOrPercent(s.borderFx));
     set('set-ofx', s.othersFx, Menus.offOrPercent(s.othersFx));
     set('set-xsize', s.crosshairSize, `${Math.round(s.crosshairSize * 100)}%`);
@@ -286,6 +287,15 @@ const Menus = {
     document.getElementById('menu-music-hint').textContent = `Music ${on ? 'on' : 'off'}`;
     Jukebox.refresh();
     if (toast) this.toast(on ? 'MUSIC: ON' : 'MUSIC: OFF', on ? '#6cff7a' : '#a99bbd');
+  },
+
+  /** The Camera shake toggle's label, and its strength slider shown only while it's on. */
+  shakeChanged() {
+    const on = Settings.data.shakeOn;
+    const btn = document.getElementById('set-shakeon');
+    btn.textContent = on ? 'ON' : 'OFF';
+    btn.classList.toggle('off', !on);
+    document.getElementById('set-shake-box').hidden = !on;
   },
 
   /** Short message at the top of the screen that fades out. */
@@ -338,13 +348,6 @@ const Menus = {
       }
       case 'mpHost': app.hostMultiplayer(); break;
       case 'mpJoin': app.joinMultiplayer(); break;
-      case 'readyToggle': {
-        const g = app.game;
-        if (g && g.readyCheck) app.command({ type: 'ready', value: !g.readyCheck.ready[g.localId] });
-        break;
-      }
-      case 'readyStart': if (app.game && app.game.allReady) app.openGatePicker(); break;
-      case 'readyCancel': app.command({ type: 'cancelReady' }); break;
       case 'controls': this.show('controls'); break;
       case 'back': this.show('menu'); break;
       case 'resume': app.resume(); break;
@@ -399,6 +402,11 @@ const Menus = {
       case 'toggleMusic':
         // inside settings it's an unsaved edit like the rest
         this.musicChanged(Music.toggle(!this.settingsOpen));
+        this.updateSaveState();
+        break;
+      case 'toggleShake':
+        Settings.data.shakeOn = !Settings.data.shakeOn;
+        this.shakeChanged();
         this.updateSaveState();
         break;
       case 'jukebox': Jukebox.open(); break;
@@ -709,34 +717,6 @@ const Menus = {
   },
 
   mpStatus(text) { document.getElementById('mp-status').textContent = text || ''; },
-
-  /**
-   * The ready-check panel at the side (multiplayer lobby, while the host waits
-   * at the gate): who is ready, a ready toggle, and for the host "Choose dungeon"
-   * (once everyone is ready) and Cancel. Rebuilt only when something changes.
-   */
-  updateReadyPanel(app) {
-    const panel = document.getElementById('ready-panel');
-    const g = app.game;
-    const show = !!(app.mp && g && g.lobby && g.readyCheck && (app.state === 'playing' || app.state === 'panel'));
-    panel.classList.toggle('hidden', !show);
-    if (!show) { this.readySig = ''; return; }
-    const sig = JSON.stringify(g.readyCheck.ready) + g.players.map((p) => p.netId + p.name).join() + app.mp.isHost;
-    if (sig === this.readySig) return;
-    this.readySig = sig;
-    document.getElementById('ready-list').innerHTML = g.players.map((p) => {
-      const ready = g.readyCheck.ready[p.netId];
-      const host = p.netId === g.roster[0].id ? ' (HOST)' : '';
-      return `<div><span>${escapeHtml(p.name)}${host}</span><span class="${ready ? 'yes' : 'no'}">${ready ? 'READY' : '...'}</span></div>`;
-    }).join('');
-    const mine = g.readyCheck.ready[g.localId];
-    const toggle = document.getElementById('ready-toggle');
-    toggle.textContent = mine ? 'Not ready' : 'Ready';
-    toggle.classList.toggle('hidden', app.mp.isHost);
-    document.getElementById('ready-start').classList.toggle('hidden', !app.mp.isHost);
-    document.getElementById('ready-start').disabled = !g.allReady;
-    document.getElementById('ready-cancel').classList.toggle('hidden', !app.mp.isHost);
-  },
 
   /** The test dungeon's boss picker: a card per boss, with the theme and stage it's fought at. */
   renderTestBosses() {
@@ -1084,6 +1064,7 @@ const Menus = {
     Bestiary.drawPreviews(time);
     Dialog.drawPortrait(time);
     if (!this.screens.dungeon.classList.contains('hidden') && !document.getElementById('dungeon-modes').classList.contains('hidden')) ModeArt.draw(time);
+    if (!this.screens.dungeon.classList.contains('hidden') && !document.getElementById('dungeon-themes').classList.contains('hidden')) ThemeArt.draw(time);
     const p = this.heroPreview;
     if (!p || this.screens.hero.classList.contains('hidden')) return;
     const frame = heroFrame(Sprites.heroes[p.id], true, time);

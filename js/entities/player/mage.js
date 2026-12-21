@@ -53,7 +53,6 @@ class Mage extends Player {
 
   /** Mana orb pickup: boosts all damage for a moment. Another orb refreshes it. */
   startManaSurge(world) {
-    if (!(this.manaSurge > 0)) world.effects.text(this.hx, this.hy - 40, 'MANA SURGE!', { color: '#9cf0d8', size: 8, life: 1 });
     this.manaSurge = this.cfg.passive.duration;
     world.effects.burst(this.hx, this.hy, { count: 14, colors: MAGE_FX.sparkle, speed: [40, 120], life: [0.3, 0.6], up: 30 });
   }

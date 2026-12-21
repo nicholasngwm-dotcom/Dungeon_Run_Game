@@ -75,6 +75,11 @@ const HERO_NOOKS = {
       ['bench', -1.5, 1.6], ['chest', 1.9, 1.7, true], ['weaponRack', 0.2, 2.2]],
     rug: ['#1d2534', '#303e57', '#ab9555', '#485c7c'],
   },
+  gunslinger: {
+    at: heroSpot(2, 2),
+    props: [['crate', 2.0, 0.1], ['barrel', -1.6, -0.6], ['hayBale', -2.6, 0.7], ['sacks', 2.9, -0.7], ['barrel', 3.0, 1.4], ['bench', -1.2, 1.8]],
+    rug: ['#24160c', '#5e3c22', '#c0342a', '#82562e'],
+  },
 };
 
 const HeroNooks = {
@@ -534,6 +539,56 @@ const HeroNooks = {
         });
       }));
     }
+    return pieces;
+  },
+
+  /**
+   * The gunslinger at target practice: three bottles stand on a crate, and she shoots them off one at a time;
+   * then she twirls the revolver round her finger while they're set up again.
+   */
+  gunslinger(x, y, t, away) {
+    const T = CONFIG.tileSize;
+    const crate = Sprites.props.crate;
+    const bx = x + 2.0 * T;
+    const top = Math.round(y + 0.1 * T) - (crate ? crate.ay : 26) + 3;
+    const c = t % 6;
+    const shots = [1.0, 2.0, 3.0];
+    const shot = (i) => !away && c >= shots[i] && c < 5.4;
+    const pieces = [
+      // the bottles on the crate, and the glass flying off one as it's hit
+      this.piece(Math.round(y + 0.1 * T) + 1, (ctx) => {
+        for (let i = 0; i < 3; i++) {
+          const gx = bx - 8 + i * 8;
+          if (shot(i)) {
+            if (c - shots[i] < 0.3) this.sparks(ctx, gx, top - 6, t, 6, -Math.PI / 2, 1.4, 12, ['#9ae0a0', '#e6fff0', '#5aa86a']);
+            continue;
+          }
+          ctx.fillStyle = OUTLINE;
+          ctx.fillRect(gx - 3, top - 12, 6, 13);
+          ctx.fillStyle = ['#3a8a4a', '#6a4a2a', '#3a6aa8'][i];
+          ctx.fillRect(gx - 2, top - 7, 4, 7);
+          ctx.fillRect(gx - 1, top - 11, 2, 4);
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+          ctx.fillRect(gx - 2, top - 6, 1, 4);
+        }
+      }),
+    ];
+    if (away) return pieces;
+    pieces.push(this.piece(y, (ctx) => {
+      this.hero('gunslinger', x, y, t);
+      const firing = shots.find((s) => c >= s - 0.35 && c < s + 0.12);
+      const twirl = c >= 3.6 && c < 5.2;
+      // aimed level at the bottles, kicking up as each shot goes; between them it rests; then it spins round her finger
+      const kick = firing !== undefined && c >= firing ? 1 - (c - firing) / 0.12 : 0;
+      const a = twirl ? (c - 3.6) * 18 : firing !== undefined ? -0.05 - kick * 0.5 : -0.45;
+      this.held('revolver', x + 8, y - 15, a);
+      if (kick > 0.6) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        PFX.glow(ctx, x + 23, y - 16, 10, '255, 200, 90', 1);
+        ctx.restore();
+      }
+    }));
     return pieces;
   },
 

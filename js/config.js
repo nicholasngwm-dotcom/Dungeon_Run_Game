@@ -226,8 +226,9 @@ const CONFIG = {
       strum:   { damage: 17, cooldown: 0.35, count: 3, spreadDegrees: 16, speed: 430, life: 0.95, wobble: 0.45 },
       // RMB: swap tunes. Energetic: +speed (move speed). Calming: heal hp per second.
       // the tune also shapes her own notes (allies don't get these): energetic ones fly faster (noteSpeed) and she
-      // strums faster (attackSpeed); calming ones fly slower (same reach) and hit softer (noteDamage)
-      tunes:   { cooldown: 1, energetic: { speed: 0.2, noteSpeed: 1.35, attackSpeed: 0.3 },
+      // strums faster (attackSpeed), flying noteLife x as long so they still reach a little further; calming ones fly
+      // slower (same reach) and hit softer (noteDamage)
+      tunes:   { cooldown: 1, energetic: { speed: 0.2, noteSpeed: 1.15, noteLife: 1.17, attackSpeed: 0.3 },
                  calming: { heal: 3, noteSpeed: 0.65, noteDamage: 0.75 } },
       // E: inspire every hero in the ensemble (passive radius): faster attacks and more damage for `duration`s,
       // and her song swells meanwhile: Energetic gives boostSpeed, Calming heals boostHeal per second
@@ -351,6 +352,52 @@ const CONFIG = {
       // Q: the mace comes down `reach` px ahead after windup s: `direct` damage within maceRadius of it, `damage` to the rest
       // of the fan. All of them are knocked down and suppressed for `suppress` s, bosses too (see Game.suppress)
       ult:     { charge: 1900, windup: 0.45, recover: 0.35, reach: 52, maceRadius: 46, direct: 420, damage: 130, range: 300, arcDegrees: 85, suppress: 2.5 },
+    },
+    gunslinger: {
+      // passive: three ultimates, one per gun. Each fills from the damage its own gun deals (charge each);
+      // Q fires the ult of the gun in her hand
+      passive: { name: 'Three of a Kind', dodgeCooldown: 2.5 },   // (a dodge also loads the gun in her hand to the full)
+      name: 'Gunslinger',
+      hp: 250,
+      speed: 195,
+      crit: { chance: 0.1, multiplier: 1.75 },
+      // her guns: LMB fires the one in hand, RMB swaps to the next. They reload themselves (the gun twirling once each
+      // time): the six-shooter all at once after a fan (`reload` s), the shotgun and rifle one round at a time like the
+      // Rocketeer's rockets (one every `reload` s, starting reloadDelay s after a shot; firing cuts the round being loaded).
+      // A gun holstered for holsterReload s is loaded to the full. Bigger Magazine gives every gun 30% more rounds (rounded up)
+      holsterReload: 5,
+      // the six-shooter: a click fans the hammer, every bullet left in it going out `interval`s apart (jitter degrees of wobble each)
+      pistol:  { shots: 6, damage: 15, interval: 0.16, jitter: 6, speed: 760, range: 380, knockback: 50, reload: 1.1 },
+      // the shotgun: one shell a click, `pellets` in a spread of spreadDegrees, each `damage`, `interval`s apart
+      shotgun: { shells: 5, pellets: 7, damage: 13, spreadDegrees: 38, speed: 640, range: 200, knockback: 210, interval: 0.5, reload: 0.6, reloadDelay: 0.45 },
+      // the lever-action rifle: one shot a click that pierces every enemy in its line, `interval`s apart
+      // view: with the rifle in hand the camera pulls back (the world drawn this much smaller), to aim at long range
+      rifle:   { shots: 3, damage: 85, speed: 1150, range: 640, knockback: 90, interval: 0.45, reload: 0.8, reloadDelay: 0.45, view: 0.8 },
+      // E: her mare Dahlia comes in from `from` px off on the cursor's side, at a canter (`speed`), in a straight line through
+      // where the Gunslinger stood and on for `run` px in all: she doesn't turn. Every enemy in her way is run down (`damage`,
+      // `knockback`, once each, within `trample` px). If she passes within `meet` px of the Gunslinger, she swings up for up to
+      // `ride` s: speed x `speedScale`, the mare taking her hits on her own `hp`. Missed, she canters on and off.
+      // E in the saddle launches her: she charges off toward the cursor at launchSpeed for launchRange px, ramming everything
+      // in her way (launchDamage, launchKnockback). The cooldown starts once she's gone
+      steed:   { cooldown: 16, from: 340, run: 720, speed: 240, meet: 30, damage: 40, knockback: 320, trample: 30, ride: 10, hp: 200, speedScale: 1.55,
+                 launchSpeed: 760, launchRange: 420, launchDamage: 80, launchKnockback: 520 },
+      bounty:  { cooldown: 5, time: 3, range: 420, damage: 0.15, gold: 0.3 },
+      ult: {
+        charge: 1500,   // each of the three
+        rate: { pistol: 1.3, shotgun: 1, rifle: 1 },   // how fast each gun's damage fills its ult (the six-shooter's 30% faster)
+        // pistol: `waves` fans of his normal shots, `every`s apart: speed and damage x those, they pierce `pierce` enemies and set them alight
+        onslaught: { waves: 3, every: 0.32, speed: 1.6, damage: 1.7, pierce: 2, burnDps: 10, burnTime: 3 },
+        // shotgun: a fan-shaped blast out to coneRange px (the shotgun's spread x spreadScale): `damage`, hurling enemies away
+        // (knockback) and her back (`recoil` px/s). With it a fan of `pellets` dynamite shells flies out to rangeScale x the
+        // shotgun's range; each (pelletDamage where it strikes) blows up where it stops, on an enemy, a wall or at the end of
+        // its flight: shellDamage to everyone within shellRadius, shellKnockback, and obstacles within destroyRadius knocked down
+        tnt:       { pellets: 9, pelletDamage: 20, spreadScale: 1.3, coneRange: 110, damage: 150, knockback: 520, recoil: 380,
+                     rangeScale: 2, shellRadius: 50, shellDamage: 60, shellKnockback: 360, destroyRadius: 60 },
+        // rifle: he plants his feet for up to `time`s and LMB fires `shots` shots, `interval`s apart: `damage` each, out to `range`,
+        // through everything. Enemies left below executeBelow of their hp are executed (bosses never: they take bossLowScale x instead)
+        // Q again ends it early (the shots not taken are lost); `view`: the camera pulls back further than the rifle's
+        deadeye:   { time: 5, shots: 3, interval: 0.5, damage: 260, speed: 1700, range: 1000, executeBelow: 0.5, bossLowScale: 1.5, view: 0.62 },
+      },
     },
   },
 
@@ -1086,9 +1133,9 @@ const CONFIG = {
     // blacksmith: each forge costs `price`; the rarity is rolled from `rarity` weights (see FORGE_RARITIES)
     blacksmith: { price: 35, rarity: { rare: 50, epic: 30, legendary: 15, mythical: 5 } },
     // mount trader's horse: moves the rider speed x faster, takes the rider's hits on its own hp, rests at 0
-    // and gets `stageHeal` back at every new stage. No ultimates while riding; in a locked room you can get
-    // off but not back on.
-    mount: { price: 45, hp: 150, speed: 1.6, stageHeal: 90 },
+    // and gets `stageHeal` (a fraction of its hp) back at every new stage. Ultimates work in the saddle, and you
+    // can get on and off as often as you like, in a fight too
+    mount: { price: 45, hp: 150, speed: 1.6, stageHeal: 0.15 },
     // hero statue: one hero's blessing (js/game/blessings.js) for `price`, bound to E, F or the
     // ultimate; it goes off with that ability, then waits out its own `cooldown` (s). One blessing per hero.
     heroStatue: {
@@ -1218,7 +1265,7 @@ const CONFIG = {
   // ---------------------------------------------------------
   multiplayer: {
     maxPlayers: 8,
-    maxDuplicates: 2,          // at most this many of the same hero in one lobby
+    maxDuplicates: 1,          // at most this many of the same hero in one lobby (1: every player a different hero)
     // enemies scale with the party: each extra hero adds this much enemy hp / damage / this many more enemies
     hpPerExtraPlayer: 0.55,   // tougher enemies rather than many more: 8 heroes = x4.85 hp, x1.42 damage, only x1.84 enemies
     damagePerExtraPlayer: 0.06,

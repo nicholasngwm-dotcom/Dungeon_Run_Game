@@ -28,6 +28,10 @@ const KEEP_ROOMS = {
   // outdoors: the training grounds, and a garden corner beside the workshop
   yard:     { x0: 42, y0: 16, x1: 61, y1: 29, floor: 'grass', outdoor: true },
   garden:   { x0: 53, y0: 5,  x1: 61, y1: 15, floor: 'grass', outdoor: true },
+  // multiplayer: the ready room, a place of its own (no doors), well clear of the keep below the hall of heroes:
+  // the gate takes the party in, its own portals lead on to the dungeon (the leader's pick, once everyone is ready)
+  // or back out (see LobbyHub). The camera never shows it from the keep, nor the keep from it (see viewRegion).
+  muster:   { x0: 26, y0: HERO_HALL.bottom + 14, x1: 38, y1: HERO_HALL.bottom + 23, floor: 'flag', sealed: true },
 };
 
 // Doorways carved through the walls between rooms: [x0, y0, x1, y1] in tiles.
@@ -44,7 +48,8 @@ const KEEP_DOORS = [
 ];
 
 // The keep's floor plan (the practice range has its own: see PracticeGrounds). center / start in tiles.
-const KEEP_PLAN = { cols: 64, rows: HERO_HALL.bottom + 3, rooms: KEEP_ROOMS, doors: KEEP_DOORS, center: [32, 8], start: [32, 10] };
+// keepRows: the keep itself (what the camera and the teleport map show); below it, apart, the ready room.
+const KEEP_PLAN = { cols: 64, rows: HERO_HALL.bottom + 27, keepRows: HERO_HALL.bottom + 3, rooms: KEEP_ROOMS, doors: KEEP_DOORS, center: [32, 8], start: [32, 10] };
 
 // How the training grounds have been worn (drawYardWear), in tiles: paths; bare earth [x, y, rx, ry (px), colour]; the
 // duelling ring's middle; the shooting line [x, from y, to y]; scorch marks [x, y, r (px)]; frost; and the areas
@@ -88,6 +93,7 @@ class CastleKeep extends Dungeon {
     this.pillars = [];
     this.width = this.cols * this.T;
     this.height = this.rows * this.T;
+    this.keepHeight = (plan.keepRows || plan.rows) * this.T;
     this.rooms = plan.rooms;
     this.doorways = plan.doors;
     this.grid = this.buildGrid();
@@ -107,6 +113,17 @@ class CastleKeep extends Dungeon {
     for (const r of Object.values(this.rooms)) carve(r.x0, r.y0, r.x1, r.y1);
     for (const d of this.doorways) carve(...d);
     return g;
+  }
+
+  /**
+   * What the camera may show around a point (px): the ready room on its own (its walls and the wall face above it)
+   * while there, else the keep without it. A page of its own each, so neither is seen from the other.
+   */
+  viewRegion(x, y) {
+    const T = this.T;
+    const M = this.rooms.muster;
+    if (M && y >= this.keepHeight) return { x0: (M.x0 - 1) * T, y0: (M.y0 - 3) * T, x1: (M.x1 + 2) * T, y1: (M.y1 + 2) * T };
+    return { x0: 0, y0: 0, x1: this.width, y1: this.keepHeight };
   }
 
   /** The room a tile belongs to (null in a doorway: flagstones). */
@@ -373,6 +390,7 @@ class CastleKeep extends Dungeon {
       [13.6, 14], [20.4, 14], [43.6, 14], [50.4, 14],
       [25.2, 13], [30.1, 13], [33.9, 13], [38.8, 13],
       [28.9, 22], [33.6, 22], [37.1, 22],
+      [27.2, KEEP_ROOMS.muster.y0 - 2], [37.8, KEEP_ROOMS.muster.y0 - 2],   // the ready room
       ...[15.6, 21.2, 26.1, 36.2, 42.2, 48.4].map((x) => [x, HERO_HALL.top - 2])]);
   }
 
