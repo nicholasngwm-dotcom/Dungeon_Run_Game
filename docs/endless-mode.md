@@ -4,8 +4,13 @@ Status: **Phase 1 (the baseline mode) and Phase 2 (the shop break) are built.** 
 
 ## Core loop
 
-1. **Round**: the party is in a big room whose obstacles are laid out from predefined patterns.
-   Enemies come in **4-7 waves**. The round ends when every enemy is dead. **There is no round timer.**
+1. **Round** (changed 2026-12-22): the party is in a **huge arena** (75x51 tiles, about 4.5x the old
+   33x21), cut into 3x3 blocks that each get their own obstacle pattern, spikes or lava, and barrels.
+   A round is a **60 s timed fight**: enemies **keep spawning** the whole time (kill as many as you can,
+   or just survive). Only the clock is shown. When it runs out, whatever is left vanishes and the round
+   is won. New enemies appear 300-620 px from a hero, so they don't take ages to walk over. Once
+   **10 or fewer** enemies are up, small red arrows at the screen's edge point to the ones off screen.
+   Boss rounds are unchanged. Settings: `CONFIG.endless.timed`, `arena`, `arenaZones`.
 2. **Shop break**: once the round is cleared, a **portal appears in the centre of the room** and the
    shop opens. The break lasts **80 s**, or **5 s** once every player has pressed **Ready**.
 3. **Next room**: the portal takes the party to a new room for the next round, through the portal loading
@@ -30,10 +35,12 @@ Status: **Phase 1 (the baseline mode) and Phase 2 (the shop break) are built.** 
   - Ruins: Clay Golem, Guardian
   - Fortress: Flameworm, Dragon Lord
 - The party arrives **straight in the boss's room**; after the 2.5 s countdown the boss makes its entrance.
-- **Weak monsters trickle in during the fight**, one at a time, from a short list of the theme's simple
-  enemies (40% HP, 45% damage, 85% speed). The first comes after 8 s, then one every 6 s with at most 3
-  enemies up; in the boss's second phase, every 9 s with at most 2. The boss's own minions count towards
-  that limit, so it never piles up. They vanish when the boss dies and rarely drop coins (no farming).
+- **A swarm of weak monsters keeps coming during the fight** (made bigger 2026-12-22: bosses were too
+  weak, and the answer is more monsters, not a stronger boss). They come from a short list of the
+  theme's simple enemies (40% HP, 45% damage, 85% speed), in groups: the first after 4 s, then a group of
+  2 every 3.5 s with up to 7 up (second phase: every 4.5 s, up to 6). Each stage after the first adds
+  +0.5 to the group (up to 5 / 4) and +1.5 to the cap (up to 16 / 14). The boss's own minions count
+  towards that cap. They vanish when the boss dies and rarely drop coins (no farming).
   Bosses also call fewer minions of their own here (`bossAdds.own`).
 - To make room for them, bosses are **easier than in the dungeons** (x0.75 HP and damage on the round's
   scale). All of it is in `CONFIG.endless.boss` and `CONFIG.endless.bossAdds`.
@@ -252,8 +259,9 @@ Mythical class cards.
 - Enemy HP grows slowly and is soft-capped, so the time to kill stays about the same as the player's
   damage grows from upgrades.
 - A small speed increase, capped so attacks stay readable.
-- Later rounds add pressure through more enemies per wave, more waves (4 up to 7) and shorter gaps
-  between waves, not through more HP.
+- Later rounds add pressure through **more enemies** (2026-12-22): faster spawns (every 1.6 s at 1-1,
+  down to 0.55 s), more per spawn (2, up to 7), more up at once (10, up to 48) and a bigger opening lot
+  (6, up to 22), not through more HP. Wave Breaker now heals every 15 s of a fight (there are no waves).
 - Coin income vs stage prices sets how fast the player gets stronger. This is the main dial for
   the "overpowered" feeling.
 

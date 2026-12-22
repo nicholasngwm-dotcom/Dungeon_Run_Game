@@ -101,6 +101,10 @@ const HERO_DETAILS = {
     { glint: [-9, -13], every: 3.9, at: 1.2, color: '#fbf3d0', armed: true, big: true },  // the sun on his shield
     { shine: [[6, -40], [6, -54]], every: 4.8, time: 0.4, color: '#ead48e' },             // up his crest
   ],
+  engineer: [
+    { glint: [-2, -38], every: 3.6, at: 1.4, color: '#e0ffff' },                          // a lens of her goggles
+    { shine: [[2, 0], [14, 0]], weapon: true, every: 4.2, time: 0.3, color: '#fff0a0' },  // along the nail gun
+  ],
   gunslinger: [
     { shine: [[4, 0], [16, 0]], weapon: true, every: 3.4, time: 0.3, color: '#e4e7ee' },   // along the barrel
     { glint: [-2, -23], every: 4.1, at: 1.6, color: '#fbe796' },                          // the star on her lapel

@@ -50,6 +50,8 @@ const TOUCH_HERO = {
   paladin: { taps: ['e', 'f'], holds: true },
   // the Gunslinger's bounty goes on whoever is nearest her and RMB swaps guns (taps); E's drag points where Dahlia runs in from
   gunslinger: { taps: ['f', 'secondary'] },
+  // the Engineer swaps tools on a tap (RMB); her blueprints open on a tap, then the aim stick points at one (and where it goes) and lets go to pick
+  engineer: { taps: ['e', 'secondary'] },
 };
 const TOUCH_DEAD = 10;           // px a thumb moves before it counts as a drag
 const TOUCH_MOVE_DEAD = 5;        // px the movement stick moves before the hero walks

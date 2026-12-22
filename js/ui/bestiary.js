@@ -87,6 +87,23 @@ const BESTIARY = {
     { boss: 'flameworm', name: 'The Decronic Flameworm', role: 'boss', from: 1, stage: 'EVERY STAGE', desc: 'A giant sandworm armoured in crimson rock that lives under the fortress floor. Reared up out of its hole it sprays fireballs in every direction, wave after wave, or forms a divine flame arrow in its jaws that bursts into a pillar of flame near you. Then it dives head first into the floor beside you and leaps out at you again and again - watch the circles! Below ground it cannot be hurt: its heap of rock burrows after you, leaving molten rock behind, until the floor cracks and glows where it bites back up. Below half health it splits into three worms, each with its own health bar, all doing the same.' },
     { boss: 'dragonLord', name: 'The Blazing Dragon Lord', role: 'boss', from: 2, stage: 'STAGE 2 OR 3', desc: 'A great crimson dragon who rules the fortress\'s sky. His arena is a platform fenced in over a moat of lava, his tower in its middle. While he circles out over the lava he cannot be hurt, and he spits giant lava meteors at you - get out of the circles! Each one leaves a pool of lava as wide as its blast. Then he lands on his tower, where he can be hit, and twice spits fireballs up into the sky that rain down across the whole platform. Below half health his meteors come faster, he calls three baby dragons to fly in, his rain of fire pours down thickly round each of you, and he stays perched longer - and between the rains a fan of ground lights up before his breath sweeps across it, searing fast and setting you alight. Get out of the fan!' },
   ],
+  factory: [
+    { type: 'roboGuard', name: 'Robo Guard', role: 'melee', desc: 'A lean guard robot with a spear of molten metal. Little health, but its stab hits hard down a red lane and sets you on fire. Step aside as it draws back.' },
+    { type: 'roboGunner', name: 'Robo Gunner', role: 'ranged', desc: 'A squat sniper robot that keeps its distance. A thin red sight line shows its aim, locks, then a round flies down it for heavy damage. Break line of sight or sidestep when the line stops moving.' },
+    { type: 'roboWall', name: 'Robo Wall', role: 'special', desc: 'It never attacks: it just walks into you behind a slab of steel. The shield blocks anything straight on - shots into its face, swings from in front - until it breaks. Lobbed shots, blasts and attacks on the floor go round it, and so does anything from the side or behind.' },
+    { type: 'roboTank', name: 'Robo Tank', role: 'ranged', desc: 'Slow and tough, on treads. Opens up with both machine guns for 3 seconds, its turret turning after you - run across its fire and it can\'t keep up. Then it overheats and has to vent for 5 seconds: that\'s your chance.' },
+    { type: 'metalnaser', name: 'Metalnaser', role: 'ranged', desc: 'A floating steel eye trailing wire tentacles. It opens its lens, aims (a red lane), then holds a laser along it for a moment.' },
+    { type: 'droneFactory', name: 'Drone Factory', role: 'summoner', desc: 'A machine bolted to the floor. Every few seconds its hatch opens and a swarm of three drones flies out. It cannot move or fight back: break it.' },
+    { type: 'drone', name: 'Drone', role: 'melee', from: 1, note: 'FROM DRONE FACTORIES', desc: 'Tiny and fast. It chases you down, blinks red and explodes. Shoot it before it gets close.' },
+    { type: 'jeffery', name: 'Jeffery', role: 'melee', desc: 'A giant war robot. Out of reach it fires bursts of five bullets from its arm-gun; get close and it swings a red-hot blade that hits hard and sets you on fire.' },
+    { type: 'teslaBot', name: 'Tesla Bot', role: 'ranged', desc: 'A lady robot crackling with electricity, a tesla coil for a ponytail. Her coil charges for a second and a half (a red lane shows where), arcs running all over her, then a forked bolt leaps from her gauntlet down it, hitting hard and stunning you for 2 seconds. Slow to attack again.' },
+    { type: 'defenceTurret', name: 'Factory Defence System', role: 'ranged', desc: 'A turret bolted to the floor. It charges, then fires lasers out of both sides of its head and turns, sweeping them round the room - clockwise or anticlockwise, the ring on the floor shows which. Keep moving round with it, or get behind cover.' },
+    { type: 'allSeeingEye', name: 'The All Seeing Eye', role: 'special', desc: 'A floating robot eye that roams the room, its red lens sweeping a cone of sight ahead of it. Wander into it and it latches on: a red tether that slowly drains your health and slows you until you break its line of sight or get out of its reach. Once it has found you it hunts you down, and it can hold a tether on several heroes at once. Hide from it long enough and it loses interest.' },
+    { type: 'roboPounder', name: 'Robo Pounder', role: 'melee', desc: 'A hulking robot that fires its fists like rockets, one at a time down a red lane. Each one speeds up as it flies and explodes on whatever it hits, you, cover or a wall, blowing the cover apart. A new fist loads into the empty socket a few seconds later.' },
+    { type: 'stealth', name: 'Stealth', role: 'melee', desc: 'Cloaked, she can\'t be seen - only the ripple of light round her, the faint glow of her visor and the odd glitch - and can\'t be hurt. Close in, she appears and dashes straight through you, cutting deep and making you bleed. She chases you for a second dash, then cloaks again. Hit her while she\'s seen.' },
+    { type: 'gasEnigma', name: 'Gas Enigma', role: 'special', desc: 'A hooded robot hovering in a swirl of its own poison gas: don\'t stand close. It fills the floor round you with clouds of poison, up to three at once, each lasting 10 seconds. Get out of the green circles.' },
+    { boss: 'bomb3r', name: 'B0MB3R', role: 'boss', from: 1, stage: 'EVERY STAGE', desc: 'An elite war mech riding one big jet, one red eye glaring from its turret head, a bomb mortar on each shoulder and a heavy cannon out of each side. Its mortars fire bombs straight up out of sight, again and again, and they come raining down on marks all round you; its cannons fire big cluster shells straight at you, four at a time, each exploding into a ring of shots. Run far from it and it jets up out of sight - it can\'t be hurt while it\'s up - and comes crashing down near you. Below half health it overclocks: bomb rain and cluster shells at once, a laser from each cannon sweeping across you, one clockwise and one anticlockwise, and both cannons spinning out spirals of bullets.' },
+  ],
 };
 
 // portrait scale per enemy (default 1.5) so the big ones still fit the page
@@ -95,6 +112,7 @@ const BESTIARY_SCALE = {
   cavalry: 1.0, catapult: 1.2, flamingCatapult: 1.2, executioner: 1.05, royalGuard: 1.3,
   rockGolem: 1.05, rockShell: 1.3, ancientPortal: 1.6, magicPillar: 1.1, lightTotem: 1.2, stonePillar: 1.2, claySlime: 2, claySlimeTiny: 2.4,
   magmaSlime: 2, magmaSlimeTiny: 2.4, magmaBat: 2, eliteDemon: 1.05, magmaDen: 1.4, meteorCrab: 1.25, blazingTurret: 1.3, moltenElemental: 0.95, babyDragon: 1.2, wildfire: 1.6,
+  roboTank: 1.2, droneFactory: 1.3, drone: 2.2, jeffery: 1.0, roboPounder: 1.0, allSeeingEye: 1.5, defenceTurret: 1.3,
 };
 
 const BESTIARY_ROLES = ['all', 'melee', 'ranged', 'summoner', 'special', 'boss'];
@@ -237,6 +255,17 @@ const Bestiary = {
       rows.forEach((row, j) => [...row].forEach((ch, i) => { if (colors[ch]) { ctx.fillStyle = colors[ch]; ctx.fillRect(i * 2, j * 2 + 1, 2, 2); } }));
       return c.toDataURL();
     };
+    // the factory's: a gear with a red eye
+    const gear = () => {
+      const c = document.createElement('canvas');
+      c.width = 16;
+      c.height = 16;
+      const ctx = c.getContext('2d');
+      const rows = ['.S.SS.S.', 'SSSSSSSS', '.SkkkkS.', 'SSkrrkSS', 'SSkrrkSS', '.SkkkkS.', 'SSSSSSSS', '.S.SS.S.'];
+      const colors = { S: '#8a909a', k: '#2a2d34', r: '#ff3a2a' };
+      rows.forEach((row, j) => [...row].forEach((ch, i) => { if (colors[ch]) { ctx.fillStyle = colors[ch]; ctx.fillRect(i * 2, j * 2, 2, 2); } }));
+      return c.toDataURL();
+    };
     // the fortress's: a flame
     const flame = () => {
       const c = document.createElement('canvas');
@@ -248,7 +277,7 @@ const Bestiary = {
       rows.forEach((row, j) => [...row].forEach((ch, i) => { if (colors[ch]) { ctx.fillStyle = colors[ch]; ctx.fillRect(i * 2, j * 2 + 1, 2, 2); } }));
       return c.toDataURL();
     };
-    this.emblems ??= { boss: emblem('boss'), puzzle: emblem('puzzle'), castle: crown(), ruins: glyphStone(), fortress: flame() };
+    this.emblems ??= { boss: emblem('boss'), puzzle: emblem('puzzle'), castle: crown(), ruins: glyphStone(), fortress: flame(), factory: gear() };
     const theme = (name, icon, on, locked, id = '') => `<button class="bookmark dungeon${on ? ' on' : ''}${locked ? ' locked' : ''}"${locked ? ' disabled' : ` data-action="bestiaryTheme:${id}"`}>`
       + `<img src="${icon}" alt=""><span>${name}</span></button>`;
     document.getElementById('bestiary-themes').innerHTML = Object.keys(BESTIARY)
@@ -370,7 +399,7 @@ const Bestiary = {
     let stats;
     if (e.boss) {
       const c = CONFIG[e.boss];
-      const dmg = { phantom: c.dashDamage, guardian: c.beam?.damage, flameworm: c.bite?.damage, dragonLord: c.meteor?.damage, deathbringer: c.slash?.damage, queen: c.homing?.damage, king: c.sword?.damage, princeBoss: c.dash?.damage, princessBoss: c.sky?.damage }[e.boss];
+      const dmg = { phantom: c.dashDamage, guardian: c.beam?.damage, flameworm: c.bite?.damage, dragonLord: c.meteor?.damage, deathbringer: c.slash?.damage, queen: c.homing?.damage, king: c.sword?.damage, princeBoss: c.dash?.damage, princessBoss: c.sky?.damage, bomb3r: c.bombard?.damage }[e.boss];
       stats = `HP ${c.hp} &nbsp; DMG ${dmg}`;
     } else {
       const c = CONFIG.enemies[e.type];
@@ -642,6 +671,7 @@ const Bestiary = {
         if (!pv.enemy) {
           pv.enemy = createEnemy(entry.type, 0, 0);
           pv.enemy.age = 5;    // fully faded in
+          pv.enemy.preview = true;   // (a Stealth shows through her cloak here)
         }
         const e = pv.enemy;
         e.animTime = time;
@@ -661,7 +691,7 @@ const Bestiary = {
         continue;
       }
       // each boss's idle loop (the King on his throne)
-      const list = { golem: Sprites.golem.body.walk, guardian: Sprites.guardian.idle, flameworm: [{ img: Sprites.flameworm.head }], dragonLord: Sprites.dragonLord.perch, phantom: Sprites.phantom.walk || Sprites.phantom.idle, deathbringer: Sprites.deathbringer.body, queen: Sprites.queen.idle, king: Sprites.king.sit, princeBoss: Sprites.enemies.prince.idle, princessBoss: Sprites.enemies.princess.idle }[entry.boss];
+      const list = { golem: Sprites.golem.body.walk, guardian: Sprites.guardian.idle, flameworm: [{ img: Sprites.flameworm.head }], dragonLord: Sprites.dragonLord.perch, phantom: Sprites.phantom.walk || Sprites.phantom.idle, deathbringer: Sprites.deathbringer.body, queen: Sprites.queen.idle, king: Sprites.king.sit, princeBoss: Sprites.enemies.prince.idle, princessBoss: Sprites.enemies.princess.idle, bomb3r: Sprites.bomb3r.idle }[entry.boss];
       const frame = list[Math.floor(time * (entry.boss === 'phantom' ? 8 : 4)) % list.length].img;
       const s = Math.min(3, Math.floor(Math.min(canvas.width / frame.width, canvas.height / frame.height) * 4) / 4);
       const w = frame.width * s;

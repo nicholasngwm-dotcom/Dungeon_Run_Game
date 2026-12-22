@@ -225,6 +225,38 @@ HERO_GUIDE.gunslinger = (c) => ({
   ],
 });
 
+HERO_GUIDE.engineer = (c) => {
+  const B = c.builds;
+  const ups = (t) => B[t].levels.filter((l) => l.upgrade).map((l) => l.upgrade.join('/')).join(', then ');
+  return {
+    role: 'Support - Builder',
+    difficulty: 3,
+    blurb: 'A tinkerer girl who turns scrap into a fortress. Nail enemies down, trap the big ones, and build a turret, a projectile shield and a healing station, then hammer them up to level 3.',
+    abilities: [
+      { key: 'PASSIVE', name: c.passive.name, tags: [`${c.passive.perKill} scrap a kill`, `${c.resource.max} max`],
+        desc: `Every kill drops ${c.passive.perKill} scrap where the enemy fell: walk over it to pick it up before it rusts away (you hold up to ${c.resource.max} and start with ${c.resource.start}). Scrap pays for building, repairing and upgrading.` },
+      { key: 'LMB', icon: 'primary', name: 'Nail Gun', tags: [`${c.nails.damage} dmg`, `${pct(c.nails.bleedChance)} bleed`],
+        desc: `With the nail gun in hand, hold LMB to spray nails. Each one has a ${pct(c.nails.bleedChance)} chance to make its target bleed for ${c.nails.bleedDps * c.nails.bleedTime} damage over ${sec(c.nails.bleedTime)}.` },
+      { key: 'LMB', icon: 'secondary', name: 'Hammer', tags: [`${c.hammer.damage} dmg`, `repair: ${c.hammer.repairCost} scrap`],
+        desc: `With the hammer in hand, LMB swings it: it knocks enemies back, and works on your build in reach. A hurt build is repaired (${c.hammer.repairCost} scrap a swing, ${pct(c.hammer.repair)} of its health). A whole one moves toward its next level: 3 swings, each costing scrap. Not enough scrap and the swing is refused.` },
+      { key: 'RMB', icon: 'secondary', name: 'Swap', tags: ['nail gun > hammer'],
+        desc: 'Swap the tool in your hand: the nail gun or the hammer. The RMB slot shows the one you would swap to.' },
+      { key: 'F', icon: 'f', name: 'Scrap Trap', tags: [`${sec(c.trap.hold)} hold`, 'works on bosses', `+${c.trap.scrap} scrap a tick`, `${c.trap.charges} charges`, `${sec(c.trap.cooldown)} each`],
+        desc: `Throw a trap at the cursor. The first enemy to come near is caught and held for ${sec(c.trap.hold)}, bosses included. While it's held the trap grinds it for ${c.trap.damage} damage every ${sec(c.trap.tick)}, and every tick spits ${c.trap.scrap} scrap out onto the floor for you to pick up.` },
+      { key: 'E', icon: 'e', name: 'Blueprints', tags: [`${c.blueprints.cost} scrap`, `${sec(c.blueprints.buildTime)} to build`, 'one of each'],
+        desc: `Your three blueprints float out. Point at one and left click, then left click where it should go (right click or E cancels). It takes ${sec(c.blueprints.buildTime)} to build and costs ${c.blueprints.cost} scrap. Pick the blueprint of a build that's standing to pack it up: it keeps its level and health, and putting it down again is free. Some enemies go after builds. They count as your followers.` },
+      { key: 'BUILD', icon: 'e', name: B.turret.name, tags: ['3 levels', `upgrades: ${ups('turret')}`],
+        desc: `Shoots the nearest enemy from two barrels. Level 2 becomes a minigun that fires incredibly fast. Level 3 mounts two miniguns and a rocket pod that fires ${B.turret.levels[2].rockets} heat-seeking rockets every few seconds.` },
+      { key: 'BUILD', icon: 'e', name: B.shield.name, tags: ['3 levels', `upgrades: ${ups('shield')}`],
+        desc: `Zaps enemy shots out of the air, but overheats after ${sec(B.shield.levels[0].heat)} of firing. Level 2 fires faster and also zaps enemies, a little damage that slows them. Level 3 never overheats, reaches farther, and its zaps slow enemies drastically.` },
+      { key: 'BUILD', icon: 'e', name: B.heal.name, tags: ['3 levels', `upgrades: ${ups('heal')}`],
+        desc: `Heals heroes standing near it. Level 2 also shoots a bolt at the most hurt hero every ${sec(B.heal.levels[1].boltEvery)}, healing ${pct(B.heal.levels[1].bolt)} of their max health. Level 3 heals a far wider area, and also mends your other builds standing in it.` },
+      { key: 'Q', icon: 'q', name: 'Overclock', tags: [`charge: deal ${c.ult.charge} dmg`, sec(c.ult.time), `builds x${c.ult.rate} speed`],
+        desc: `For ${sec(c.ult.time)} every build works ${pct(c.ult.rate - 1)} faster and can't be hurt, and you run ${pct(c.ult.speed - 1)} faster. You also get ${c.ult.scrap} scrap at once.` },
+    ],
+  };
+};
+
 HERO_GUIDE.rocketeer = (c) => ({
   role: 'Damage - Demolition',
   difficulty: 2,
@@ -332,6 +364,14 @@ const HERO_TIPS = {
     q_pistol: 'Six shooter ult: 3 waves of fast burning bullets.',
     q_shotgun: 'Shotgun ult: a fan blast, then explosive shells that fly twice as far.',
     q_rifle: 'Rifle ult: stand still, 3 huge shots that execute below half HP. Q again to stop.',
+  },
+  engineer: {
+    primary: 'Hold: nails. Some make enemies bleed.',
+    hammer: 'Hit enemies; repair and upgrade your builds (costs scrap).',
+    secondary: 'Swap between the nail gun and the hammer.',
+    e: 'Blueprints: pick one, click to build it (50 scrap). Pick again to pack it up.',
+    f: 'A trap that holds one enemy (even bosses) and makes scrap. 2 charges.',
+    q: 'Builds work faster and can\'t be hurt; you run faster; +100 scrap.',
   },
 };
 

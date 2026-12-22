@@ -44,6 +44,7 @@ class Enemy extends Entity {
     this.attackCooldown -= dt;
     this.moving = false;
     this.updateKnockback(dt, world);
+    if (this.gibColors === FACT_GIBS) robotWear(this, dt, world);
     if (this.frozenTime > 0) this.frozenFx(dt, world);
     this.frozenTime -= dt;
     this.weakened = this.weakenUntil > world.time;   // (for drawing)
@@ -53,6 +54,7 @@ class Enemy extends Entity {
     this.iced = (this.iced || 0) - dt;       // coated in the Baker's icing (Bigger Cakes): slowed
     this.zapped = (this.zapped || 0) - dt;   // Tesla Armour's jolt (see Game.zap): stunned, crackling
     this.petSlow = (this.petSlow || 0) - dt; // a pig's mud (see Pet): slowed
+    this.scrapSlow = (this.scrapSlow || 0) - dt;   // zapped by the Engineer's projectile shield: slowed
     this.groggy = (this.groggy || 0) - dt;   // still drowsy after a lullaby (Groggy): slowed
     this.waking = (this.waking || 0) - dt;
     this.hasted = (this.hasted || 0) - dt;   // a minstrel's war song (see Minstrel)
@@ -135,7 +137,8 @@ class Enemy extends Entity {
     return (this.rallied > 0 ? this.rallySpeed || 1 : 1) * (this.sticky > 0 ? 1 - CONFIG.classes.baker.passive.slow : 1)
       * (this.iced > 0 ? 0.6 : 1) * (this.groggy > 0 && !(this.stunTime > 0) ? 0.6 : 1)
       * (this.frostfired ? 1 - (this.frostfireSlow || 0) : 1)   // burning with the Mage's frostfire
-      * (this.petSlow > 0 ? 1 - (this.petSlowBy || 0) : 1);     // a pig's mud (see Pet)
+      * (this.petSlow > 0 ? 1 - (this.petSlowBy || 0) : 1)      // a pig's mud (see Pet)
+      * (this.scrapSlow > 0 ? 1 - (this.scrapSlowBy || 0) : 1);  // the Engineer's projectile shield
   }
 
   /** Slowed by a pet (a pig's mud) by `slow` for `time`s; the stronger slow wins while both run. */
@@ -241,6 +244,7 @@ class Enemy extends Entity {
     // armoured enemies shrug off part of every hit (but a warded hit is already as small as it gets)
     this.hp -= this.appliedDamage !== undefined ? amount : amount * (1 - (this.cfg.armor || 0));
     this.flashTime = 0.1;
+    if (this.gibColors === FACT_GIBS && !this.cloaked) robotHitFx(this, world);
     if (this.hp <= 0) this.die(world);
     return true;
   }
@@ -632,6 +636,10 @@ function createEnemy(type, x, y) {
     skeleflame: Skeleflame, magmaSlime: MagmaSlime, magmaSlimeTiny: MagmaSlime, magmaBat: MagmaBat, demonWarrior: DemonWarrior,
     magicDemon: MagicDemon, eliteDemon: EliteDemon, magmaDen: MagmaDen, meteorCrab: MeteorCrab, wildfire: Wildfire,
     blazingTurret: BlazingTurret, moltenKnight: MoltenKnight, moltenElemental: MoltenElemental, babyDragon: BabyDragon,
+    // the robot factory
+    roboGuard: RoboGuard, roboGunner: RoboGunner, roboWall: RoboWall, roboTank: RoboTank, metalnaser: Metalnaser,
+    droneFactory: DroneFactory, drone: Drone, jeffery: Jeffery, teslaBot: TeslaBot, defenceTurret: DefenceTurret,
+    allSeeingEye: AllSeeingEye, roboPounder: RoboPounder, stealth: Stealth, gasEnigma: GasEnigma,
   };
   return new classes[type](x, y, type);
 }

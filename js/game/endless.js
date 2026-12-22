@@ -51,13 +51,13 @@ const ENDLESS_UPGRADES = [
   { id: 'secondWind', name: 'Second Wind', rarity: 'uncommon', max: 4, desc: 'Your dodge recharges 10% faster.', more: '10% faster',
     apply(p) { p.dodgeCut += (p.cfg.passive?.dodgeCooldown ?? CONFIG.player.dodge.cooldown) * 0.1; redoDodge(p); } },
   { id: 'firstStrike', name: 'First Strike', rarity: 'uncommon', max: 4, desc: 'Hits on enemies above 80% HP deal 40% more damage.', more: '+20% more' },
-  { id: 'waveBreaker', name: 'Wave Breaker', rarity: 'uncommon', max: 5, desc: 'Clearing a wave heals 4% of your max HP.', more: '+4%' },
+  { id: 'waveBreaker', name: 'Wave Breaker', rarity: 'uncommon', max: 5, desc: 'Every 15 seconds of a fight, heal 4% of your max HP.', more: '+4%' },
   { id: 'revitalisingBlood', name: 'Revitalising Blood', icon: 'revitalisingBlood', rarity: 'uncommon', max: 4, desc: 'Regenerate 2 HP per second, even in battle.', more: '+2 HP per second', apply(p) { p.bonusRegen += 2; } },
   { id: 'thickHide', name: 'Thick Hide', rarity: 'uncommon', max: 3, desc: 'Take 5% less damage.', more: '5% less' },
   { id: 'premiumMilk', name: 'Premium Milk', rarity: 'uncommon', desc: 'Take 1% less damage.', more: '1% less' },
   { id: 'freeReroll', name: 'Free Reroll', icon: 'freeReroll', rarity: 'uncommon', max: 3, desc: 'Your first reroll at every break is free.', more: '+1 free reroll' },
-  { id: 'strongerBuddies', carry: 'strongerBuddies', rarity: 'uncommon', max: 1, desc: 'Your pet has 60% more HP and is bigger.' },
-  { id: 'totalLoyalty', carry: 'totalLoyalty', rarity: 'uncommon', max: 1, desc: 'Your pet attacks 50% faster and fights up close more eagerly.' },
+  { id: 'strongerBuddies', carry: 'strongerBuddies', rarity: 'uncommon', max: 1, desc: 'Your pet and followers (the Engineer\'s builds too) have 60% more HP and are bigger.' },
+  { id: 'totalLoyalty', carry: 'totalLoyalty', rarity: 'uncommon', max: 1, desc: 'Your pet and followers (the Engineer\'s builds too) attack 50% faster.' },
 
   // ---------- rare ----------
   { id: 'radialBlast', name: 'Radial Blast', rarity: 'rare', max: 5, desc: 'Every 10 hits, a small blue shockwave knocks back and hurts the enemies right around you (60 damage).', more: '1 fewer hit, +30 damage' },
@@ -726,7 +726,7 @@ const Endless = {
     return whole;
   },
 
-  /** Every wave cleared in the arena: Wave Breaker heals. */
+  /** Every CONFIG.endless.timed.waveBreakerEvery s of an arena fight: Wave Breaker heals. */
   onWaveCleared(run) {
     for (const p of run.world.players) {
       const n = this.level(p, 'waveBreaker');

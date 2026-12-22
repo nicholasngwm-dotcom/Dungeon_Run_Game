@@ -203,6 +203,32 @@ const ThemeArt = {
       },
       motes: ['#ffb04a', 10, 18],
     },
+
+    factory: {
+      room: ['#0e0f12', '#2a2d34', '#3e424b', '#1c1e24', '#121317'],
+      walkers: [['roboGuard', 90, 22, 9, 0.55, 0], ['roboGunner', 92, 130, 8, 0.45, 2.3], ['teslaBot', 104, 52, 34, 0.4, 1.1], ['metalnaser', 100, 104, 30, 0.35, 0.5], ['drone', 40, 120, 22, 0.9, 1.9]],
+      back(g, A) {
+        A.room(g, THEME_FLOOR, this.room);
+        A.put(g, Sprites.factoryDecor.panel, 18, THEME_FLOOR - 2, { s: 0.75 });
+        A.put(g, Sprites.factoryDecor.husk, 136, THEME_FLOOR - 2, { s: 0.75 });
+        for (const x of [40, 112]) A.put(g, Sprites.factoryDecor.warnLamp, x, THEME_FLOOR + 6, { s: 0.75 });
+        A.put(g, Sprites.factoryDecor.scrap, 128, THEME_FLOOR + 16, { s: 0.75 });
+      },
+      draw(g, t, A, S) {
+        // the warning lamps' beacons turning, the room washed red as they pass
+        A.glow(g, 76, 60, 80, 'rgba(255, 40, 30, 0.3)', 0.7 + Math.max(0, Math.sin(t * 3)) * 0.3);
+        for (const x of [40, 112]) A.glow(g, x, THEME_FLOOR - 22, 10, 'rgba(255, 60, 40, 0.8)', 0.4 + Math.max(0, Math.sin(t * 3 + x)) * 0.6);
+        // B0MB3R hovering on its jet
+        const bob = Math.round(Math.sin(t * 2.2) * 2);
+        const jet = 6 + Math.round(Math.sin(t * 30) * 1.5);
+        g.fillStyle = '#ff8a3a';
+        g.fillRect(74, 68 + bob, 4, jet);
+        g.fillStyle = '#ffe8c0';
+        g.fillRect(75, 68 + bob, 2, Math.round(jet * 0.6));
+        S.boss(g, A.frame(Sprites.bomb3r.idle, t, 3), 76, 70 + bob, 0.5, 1);
+      },
+      motes: ['#ff5a4a', 8, 14],
+    },
   },
 
   /** The graveyard's low mist, drifting. */

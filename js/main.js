@@ -41,9 +41,10 @@ const App = {
       ['Sharpening the blades...', () => { buildItemSprites(); buildGraveyardSprites(); }],   // graveyard after the items: it adds to Sprites.projectiles
       ['Crowning the court...', () => { buildCastleSprites(); buildQueenSprites(); buildKingSprites(); buildRoyalSetPieces(); buildCastleDecor(); buildRuinsSprites(); buildGuardianSprites(); }],
       ['Stoking the fortress...', buildFortressSprites],
+      ['Oiling the machines...', buildFactorySprites],
       ['Waking the dragon...', buildDragonLordSprites],
       ['Furnishing the keep...', () => { buildNpcSprites(); buildPropSprites(); buildPetSprites(); buildObstacleSprites(); buildBarrelSprites(); }],   // obstacles after the cover (they add to Sprites.cover)
-      ['Brewing potions...', () => { buildPotionSprites(); buildIconSprites(); buildRocketeerSprites(); buildBakerSprites(); buildCardMasterSprites(); buildPaladinSprites(); buildGunslingerSprites(); buildUpgradeSprites(); buildForgeSprites(); }],   // the rocketeer's, baker's, card master's and paladin's gear add to the weapons, items and icons
+      ['Brewing potions...', () => { buildPotionSprites(); buildIconSprites(); buildRocketeerSprites(); buildBakerSprites(); buildCardMasterSprites(); buildPaladinSprites(); buildGunslingerSprites(); buildEngineerSprites(); buildUpgradeSprites(); buildForgeSprites(); }],   // the rocketeer's, baker's, card master's and paladin's gear add to the weapons, items and icons
       ['Lighting the torches...', () => MenuShowcase.start()],
     ];
     const started = performance.now();
@@ -929,6 +930,7 @@ const App = {
       Menus.toast(free ? 'MOUSE: POINTER' : 'MOUSE: CROSSHAIR', '#ffe680');
     }
     this.canvas.classList.toggle('free-cursor', Input.freeMouse || Touch.editing);
+    Input.updateUiPointer();   // the locked crosshair over a page panel: hover, and a pointer drawn over the panel
 
     // the touch controls: this frame's moving, aiming and buttons (they stand in for the mouse and keys)
     Touch.update(this, dt);

@@ -314,6 +314,16 @@ const SHOP_UPGRADES = [
     desc: 'Hit with all 3 rifle shots and a 4th is loaded. Rifle shots deal 10% more damage.',
     hud: (p) => ({ count: p.rifleRound?.hits || 0, active: !!p.rifleRound?.bonus }),
   },
+  {
+    // chance: of a nail pinning what it hits; stun: s it's held there (bosses can't be pinned)
+    id: 'pin', name: 'Pin', color: '#c8c2cc', hero: 'engineer', chance: 0.5, stun: 0.4,
+    desc: 'Nails have a 50% chance to pin an enemy, stunning it for 0.4s.',
+  },
+  {
+    // speed: how much faster she moves with the hammer in hand; damage: how much more the hammer hits for
+    id: 'hammerTime', name: 'Hammer Time', color: '#ffb02e', hero: 'engineer', speed: 0.25, damage: 2,
+    desc: 'With the hammer in hand you move 25% faster, and the hammer deals 200% more damage.',
+  },
   // ---------- dark: only the dark trader deals in these (never in Bram's store or the free picks) ----------
   {
     // every: basic attacks per minion; max: how many stand at once (a new one replaces the oldest); life: seconds each lasts

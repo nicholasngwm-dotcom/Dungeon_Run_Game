@@ -81,6 +81,11 @@ const Input = {
     });
     canvas.addEventListener('mousedown', (e) => {
       if (Touch.enabled) return;
+      // the locked crosshair over a panel's button (the practice range's, say): the click is the button's, not the game's
+      if (this.locked && e.button === 0) {
+        const ui = this.uiAtCrosshair();
+        if (ui) { ui.click(); return; }
+      }
       if (e.button === 0) { this._mouse.left = true; this._mouse.leftPressed = true; }
       if (e.button === 2) { this._mouse.right = true; this._mouse.rightPressed = true; }
     });
@@ -90,7 +95,69 @@ const Input = {
       if (e.button === 2) this._mouse.right = false;
     });
     window.addEventListener('contextmenu', (e) => e.preventDefault());
+    // the wheel with the locked crosshair over a panel scrolls it
+    canvas.addEventListener('wheel', (e) => {
+      if (!this.locked) return;
+      const box = this.scrollAtCrosshair();
+      if (box) box.scrollTop += e.deltaY;
+    }, { passive: true });
   },
+
+  // ---------- the locked crosshair and the page's own panels ----------
+  // With the pointer locked, the page never sees the mouse over its buttons, so the crosshair stands in for it:
+  // what's under it gets a hover look (.xhover), a click, and the wheel's scrolling.
+
+  /** Where the crosshair is on the page (client px), or null if there's no canvas. */
+  crosshairClient() {
+    if (!this.canvas) return null;
+    const r = this.canvas.getBoundingClientRect();
+    return { x: r.left + (this._mouse.x / CONFIG.screen.width) * r.width, y: r.top + (this._mouse.y / CONFIG.screen.height) * r.height };
+  },
+
+  /** What's on the page under the crosshair, if it isn't the game's canvas. */
+  elementAtCrosshair() {
+    const at = this.crosshairClient();
+    const el = at && document.elementFromPoint(at.x, at.y);
+    return el && el !== this.canvas ? el : null;
+  },
+
+  /** The button (or other control) of a page panel under the crosshair, or null. */
+  uiAtCrosshair() {
+    return this.elementAtCrosshair()?.closest('button, a, input, select, label, [data-pp], [data-action]') || null;
+  },
+
+  /** The nearest scrolling panel under the crosshair, or null. */
+  scrollAtCrosshair() {
+    for (let el = this.elementAtCrosshair(); el && el !== document.body; el = el.parentElement) {
+      if (el.scrollHeight > el.clientHeight && /auto|scroll/.test(getComputedStyle(el).overflowY)) return el;
+    }
+    return null;
+  },
+
+  /**
+   * Every frame: the hover look moves onto the control under the locked crosshair, and over a panel a pointer arrow
+   * (#ui-pointer) is shown on top of it in the crosshair's place (the crosshair itself is drawn on the canvas, under it).
+   */
+  updateUiPointer() {
+    const over = this.locked ? this.elementAtCrosshair() : null;
+    const ui = over?.closest('button, a, input, select, label, [data-pp], [data-action]') || null;
+    if (ui !== this.hovered) {
+      this.hovered?.classList.remove('xhover');
+      ui?.classList.add('xhover');
+      this.hovered = ui;
+    }
+    if (!this.uiPointer) {
+      this.uiPointer = document.createElement('div');
+      this.uiPointer.id = 'ui-pointer';
+      document.body.appendChild(this.uiPointer);
+    }
+    this.uiPointer.classList.toggle('on', !!over);
+    if (over) {
+      const at = this.crosshairClient();
+      this.uiPointer.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px)`;
+    }
+  },
+
 
   isDown(code) { return this.keys.has(code); },
   wasPressed(code) { return this.pressedKeys.has(code); },
@@ -150,6 +217,8 @@ const Input = {
   },
 
   unlockPointer() {
+    this.hovered?.classList.remove('xhover');
+    this.hovered = null;
     if (this.locked) document.exitPointerLock();
   },
 

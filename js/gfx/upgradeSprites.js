@@ -537,6 +537,23 @@ function buildUpgradeSprites() {
     p.poly([[12, 13], [17, 16], [12, 19]], G[3]);
   });
 
+  U.pin = icon((p) => {
+    // a nail driven through a little red shape, pinning it to the floor, with stars of a stun
+    p.ellipse(10, 15, 7, 3, R[2]);
+    p.ellipse(10, 14, 5, 2, R[3]);
+    p.rect(9, 3, 2, 12, S[4]);
+    p.rect(9, 3, 1, 12, S[5]);
+    p.rect(7, 2, 6, 2, S[3]);
+    for (const [x, y] of [[3, 6], [16, 5], [15, 10]]) { p.px(x, y, '#ffe680'); p.px(x + 1, y, '#fff6c8'); }
+  });
+  U.hammerTime = icon((p) => {
+    // the claw hammer held up, speed lines streaming off it
+    p.line(5, 17, 12, 7, L[4], 2);
+    p.round(9, 2, 9, 5, S[3], 1);
+    p.rect(10, 3, 7, 1, S[5]);
+    for (const [y, w] of [[10, 4], [13, 6], [16, 3]]) p.rect(15, y, w, 1, FIRE[2]);
+  });
+
   U.killingShot = icon((p) => {
     // a bullet punching through a red crit star
     for (let i = 0; i < 8; i++) {

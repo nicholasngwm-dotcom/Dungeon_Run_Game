@@ -480,6 +480,80 @@ const SFX = {
     s.layer({ src: 'noise', dur: 0.03, vol: 0.12, delay: 0.07, filter: 'highpass', ffreq: 4000 });
     s.ring({ freq: 1800, dur: 0.12, vol: 0.02, delay: 0.07 });
   },
+  // --- Engineer ---
+  // a nail driven out: a pneumatic thwack
+  nailShot: (s) => {
+    const p = s.vary(1, 0.1);
+    s.layer({ src: 'noise', dur: 0.04, vol: 0.18, filter: 'bandpass', ffreq: 2600 * p, q: 1.5 });
+    s.layer({ src: 'square', freq: 300 * p, to: 140, dur: 0.035, vol: 0.05, filter: 'lowpass', ffreq: 1400 });
+  },
+  // a nail sinking in: a short tick
+  nailHit: (s) => s.layer({ src: 'noise', dur: 0.03, vol: 0.12, filter: 'highpass', ffreq: 3200 }),
+  // the hammer swung at nothing, or at a build: a whoosh / a clang
+  swing: (s) => s.whoosh({ from: 400, to: s.vary(1800), dur: 0.14, vol: 0.14 }),
+  hammerHit: (s) => {
+    s.layer({ src: 'sine', freq: s.vary(180), to: 80, dur: 0.1, vol: 0.2 });
+    s.ring({ freq: s.vary(1400), dur: 0.25, vol: 0.05 });
+  },
+  // a build mended: a clang and a ratchet
+  buildRepair: (s) => {
+    s.ring({ freq: s.vary(1500), dur: 0.2, vol: 0.05 });
+    [0.08, 0.13, 0.18].forEach((d) => s.layer({ src: 'noise', dur: 0.02, vol: 0.1, delay: d, filter: 'highpass', ffreq: 3000 }));
+  },
+  // a swing paid toward an upgrade: a clang a little higher each time
+  buildUpgradeHit: (s) => {
+    s.ring({ freq: s.vary(1800), dur: 0.3, vol: 0.06 });
+    s.layer({ src: 'sine', freq: 880, dur: 0.12, vol: 0.05, delay: 0.04 });
+  },
+  // up a level: a rising mechanical whirr and a chime
+  buildLevelUp: (s) => {
+    s.layer({ src: 'sawtooth', freq: 200, to: 900, dur: 0.35, vol: 0.06, filter: 'lowpass', ffreq: 1800 });
+    [1047, 1319, 1568, 2093].forEach((f, i) => s.layer({ src: 'sine', freq: f, dur: 0.25, vol: 0.06, delay: 0.25 + i * 0.06, wet: 0.3 }));
+  },
+  // the blueprints rolled out: a paper swish
+  blueprintOpen: (s) => s.layer({ src: 'noise', dur: 0.12, attack: 0.02, vol: 0.12, filter: 'bandpass', ffreq: 2400, fto: 4200, q: 0.8 }),
+  // a build started: a thunk as its frame is set down
+  buildStart: (s) => {
+    s.layer({ src: 'sine', freq: 120, to: 60, dur: 0.15, vol: 0.22 });
+    s.ring({ freq: 1100, dur: 0.2, vol: 0.03, delay: 0.03 });
+  },
+  // going up: a ratchet tick
+  buildTick: (s) => s.layer({ src: 'square', freq: s.vary(1600), dur: 0.02, vol: 0.03, filter: 'highpass', ffreq: 1200 }),
+  // built: a bright ding
+  buildDone: (s) => [1568, 2349].forEach((f, i) => s.layer({ src: 'sine', freq: f, dur: 0.25, vol: 0.06, delay: i * 0.07, wet: 0.3 })),
+  // packed up: a folding clatter
+  buildPack: (s) => [0, 0.05, 0.1].forEach((d) => s.ring({ freq: s.vary(1200), dur: 0.1, vol: 0.03, delay: d })),
+  // wrecked: a crunch of metal falling apart
+  buildBreak: (s) => {
+    s.layer({ src: 'brown', dur: 0.4, vol: 0.4, filter: 'lowpass', ffreq: 1400, fto: 200 });
+    [0.05, 0.12, 0.2, 0.3].forEach((d) => s.ring({ freq: s.vary(900), dur: 0.2, vol: 0.04, delay: d }));
+  },
+  // the trap hitting the floor, snapping shut, grinding
+  trapLand: (s) => s.ring({ freq: s.vary(1000), dur: 0.15, vol: 0.05 }),
+  trapSnap: (s) => {
+    s.layer({ src: 'noise', dur: 0.05, vol: 0.3, filter: 'highpass', ffreq: 2000, drive: 2 });
+    s.ring({ freq: 2200, dur: 0.3, vol: 0.06 });
+    s.layer({ src: 'sine', freq: 160, to: 60, dur: 0.12, vol: 0.2 });
+  },
+  trapGrind: (s) => s.layer({ src: 'sawtooth', freq: s.vary(90), to: 70, dur: 0.12, vol: 0.06, filter: 'lowpass', ffreq: 900 }),
+  // the turret's shots: a pop, the minigun's: a quick rattle
+  turretShot: (s) => {
+    s.layer({ src: 'noise', dur: 0.04, vol: 0.16, filter: 'highpass', ffreq: 1500 });
+    s.layer({ src: 'sine', freq: s.vary(220), to: 90, dur: 0.05, vol: 0.1 });
+  },
+  minigunShot: (s) => s.layer({ src: 'noise', dur: 0.025, vol: 0.1, filter: 'bandpass', ffreq: s.vary(1800), q: 1.2 }),
+  // the shield's zap, and its overheating hiss
+  shieldZap: (s) => s.layer({ src: 'square', freq: s.vary(1800), to: 600, dur: 0.06, vol: 0.04, filter: 'highpass', ffreq: 800 }),
+  shieldOverheat: (s) => s.layer({ src: 'noise', dur: 0.6, attack: 0.02, vol: 0.14, filter: 'highpass', ffreq: 2500, fto: 900 }),
+  // the healer's bolt, and its burst
+  healBolt: (s) => [1319, 1760].forEach((f, i) => s.layer({ src: 'sine', freq: f, dur: 0.2, vol: 0.05, delay: i * 0.05, wet: 0.3 })),
+  healBurst: (s) => [784, 1047, 1319, 1568, 2093].forEach((f, i) => s.layer({ src: 'sine', freq: f, dur: 0.5, vol: 0.06, delay: i * 0.05, wet: 0.5 })),
+  // Overclock: a motor spinning up and a crackle
+  overclock: (s) => {
+    s.layer({ src: 'sawtooth', freq: 80, to: 520, dur: 0.6, vol: 0.1, filter: 'lowpass', ffreq: 2000 });
+    s.layer({ src: 'noise', dur: 0.3, vol: 0.12, delay: 0.3, filter: 'highpass', ffreq: 4000 });
+  },
+
   // --- Gunslinger ---
   // a revolver shot: a sharp crack and a short dry snap off the walls
   revolverShot: (s) => {

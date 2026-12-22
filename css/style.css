@@ -344,7 +344,16 @@ h2 {
   padding: 4px 2px;
   cursor: pointer;
 }
-.practice-panel button:hover { background: var(--accent-dark); }
+.practice-panel button:hover, .practice-panel button.xhover { background: var(--accent-dark); }
+/* the locked crosshair over a page panel stands in for the mouse (Input.updateUiPointer): a hover look on the
+   button under it, and a pixel arrow drawn over the panel where the crosshair is */
+.xhover { filter: brightness(1.2); }
+#ui-pointer {
+  position: fixed; left: -1px; top: -1px; width: 14px; height: 20px; z-index: 10000; pointer-events: none; display: none;
+  image-rendering: pixelated;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='20' shape-rendering='crispEdges'%3E%3Cpath d='M1 1 V17 L5 13 L8 19 L10 18 L7 12 H12 Z' fill='%23ffffff' stroke='%231a1020' stroke-width='1.5' stroke-linejoin='miter'/%3E%3C/svg%3E") no-repeat;
+}
+#ui-pointer.on { display: block; }
 .practice-panel .pp-toggle { display: block; width: 100%; margin-bottom: 3px; text-align: left; padding-left: 6px; }
 .practice-panel .pp-toggle.on { background: #2f6a3a; }
 .practice-panel .pp-toggle::after { content: ' OFF'; color: var(--muted); }
@@ -2235,7 +2244,7 @@ body.touch .mode-info { width: 30px; height: 30px; font-size: 16px; }
 }
 .wood .chip { background: var(--panel); border-color: var(--border); box-shadow: none; }
 .wood .chip.on { background: var(--accent-dark); }
-.hero-tab:hover, .table-btn:hover:not(:disabled), .keybind:hover, .practice-panel button:hover, .key-hero:hover { background: #6a3420; box-shadow: inset 0 2px 0 #c8662a; color: #ffe9a8; }
+.hero-tab:hover, .table-btn:hover:not(:disabled), .keybind:hover, .practice-panel button:hover, .practice-panel button.xhover, .key-hero:hover { background: #6a3420; box-shadow: inset 0 2px 0 #c8662a; color: #ffe9a8; }
 .hero-tab.on, .screen:not(.wood) .chip.on, .key-hero.on { background: #5a2618; border-color: #16151f; box-shadow: inset 0 2px 0 #ff9a3a, inset 0 -8px 12px rgba(255, 110, 30, 0.25); color: #ffe9a8; }
 .table-btn.on, .practice-panel .pp-toggle.on { background: #2f6a3a; box-shadow: inset 0 2px 0 #5ab06a; }
 .keybind.waiting { background: var(--accent); }

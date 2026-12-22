@@ -25,6 +25,7 @@ const WEAPON_HOLDS = {
   baker: { hand: [8, -16], grip: [4, 5], rest: -0.9, attack: 0.2, lean: 0.3, glove: ['#e0a584', '#f7d3b6'] },
   paladin: { hand: [10, -13], grip: [6, 4], rest: -1, attack: 0, lean: 0.7, glove: ['#5c626d', '#abb0b7'] },
   gunslinger: { hand: [8, -15], grip: [4, 6], rest: -0.45, attack: 0, lean: 0.8, glove: ['#7d532f', '#9c6c3e'] },   // (the revolver's; each gun has its own, GUN_HOLDS)
+  engineer: { hand: [9, -15], grip: [3, 7], rest: -0.35, attack: 0, lean: 0.8, glove: ['#7a5230', '#a87a48'] },   // (the nail gun's; the hammer's is HAMMER_HOLD)
 };
 
 class Player extends Entity {
@@ -1603,7 +1604,7 @@ class Player extends Entity {
 
 /** Factory used by the game to create the chosen hero, with the first `enhancements` of CONFIG.enhancements. */
 function createHero(classId, x, y, enhancements = 0) {
-  const classes = { warrior: Warrior, ranger: Ranger, mage: Mage, rogue: Rogue, priestess: Priestess, bard: Bard, rocketeer: Rocketeer, baker: Baker, cardmaster: CardMaster, paladin: Paladin, gunslinger: Gunslinger };
+  const classes = { warrior: Warrior, ranger: Ranger, mage: Mage, rogue: Rogue, priestess: Priestess, bard: Bard, rocketeer: Rocketeer, baker: Baker, cardmaster: CardMaster, paladin: Paladin, gunslinger: Gunslinger, engineer: Engineer };
   const p = new classes[classId](x, y);
   applyEnhancements(p, enhancements);
   // every basic attack goes through the forge, which counts it and tags what it hits (forge enhancements, Dark Minions)

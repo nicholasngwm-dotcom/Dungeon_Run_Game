@@ -35,17 +35,18 @@ class Warrior extends Player {
     this.barrier = new KnightBarrier(this); // carried shield wall, raised with RMB
     this.charge = null;
     this.cleave = null;    // ult power-up
+    this.slam = null;      // the ult's giant light sword, growing and slamming down (after the cleave is let go)
     this.chop = 0;         // seconds left of bringing the cleave down (looks only)
     this.hitsTaken = 0;    // Tanker passive: hits since the last automatic block
     this.chargeCharges = c.charge.charges;  // F uses stored up
     this.chargeRecharge = 0;                // seconds until the next one refills
   }
 
-  get channeling() { return !!this.cleave; }
+  get channeling() { return !!(this.cleave || this.slam); }
   get ignoresContact() { return !!(this.charge || this.bash); }
 
   get moveMultiplier() {
-    if (this.cleave) return this.cfg.ult.moveMultiplier;
+    if (this.cleave || this.slam) return this.cfg.ult.moveMultiplier;
     if (this.shielding) return this.cfg.barrier.moveMultiplier;
     return 1;
   }
@@ -452,31 +453,116 @@ class Warrior extends Player {
       world.effects.burst(this.x + rand(-14, 14), this.y - rand(0, 30), { count: 1, colors: ['#ffd34a', '#fff6c8', '#ff8a1e'], speed: [10, 40], up: 60, life: [0.3, 0.6] });
     }
     if (cl.t < c.powerTime && !release) return;
+    // let go: the light in the blade swells into a giant sword of light, which rises and slams down along the aim
     const power = this.cleavePower;
     this.cleave = null;
-    this.chop = CHOP_TIME;
     this.cooldowns.primary = 0.3; // so the releasing click doesn't also swing
+    this.slam = { t: 0, power, aim: this.aim, x: this.pivotX, y: this.pivotY };
+    world.effects.burst(this.pivotX, this.pivotY - 20, { count: 18, colors: KNIGHT_FX.cleave, speed: [60, 180], life: [0.2, 0.45] });
+    Sound.play('worldCutterCharge', 0.1);
+  }
+
+  /** The giant light sword: grows over growTime s, then falls over fallTime s (speeding up), and strikes the floor. */
+  updateSlam(dt, world) {
+    const c = this.cfg.ult;
+    const sl = this.slam;
+    sl.t += dt;
+    if (sl.t < c.growTime + c.fallTime) return;
+    this.slam = null;
+    this.chop = CHOP_TIME;
+    const power = sl.power;
     const mult = lerp(c.minPower, 1, power);
     const width = c.width * lerp(0.6, 1, power);
-    const x1 = this.pivotX;
-    const y1 = this.pivotY;
-    this.hitLine(world, x1, y1, this.aim, c.length, width, c.damage * mult, { knockback: 400 * mult, fromUlt: true });
-    this.lineFx(world, x1, y1, this.aim, c.length, width, KNIGHT_FX.cleave, 0.45);
-    const aim = this.aim;
+    const { x: x1, y: y1, aim } = sl;
+    this.hitLine(world, x1, y1, aim, c.length, width, c.damage * mult, { knockback: 400 * mult, fromUlt: true });
+    this.lineFx(world, x1, y1, aim, c.length, width, KNIGHT_FX.cleave, 0.45);
+    const scale = Warrior.giantScale(c, power);
+    const tipX = x1 + Math.cos(aim) * c.length;
+    const tipY = y1 + 10 + Math.sin(aim) * c.length;
+    // cracks of light branching off the cut, the scorch, and the giant sword lying in it, sinking away
+    const cracks = [];
+    for (let i = 0; i < 7; i++) {
+      const d = c.length * (0.15 + i * 0.12);
+      const sx = x1 + Math.cos(aim) * d;
+      const sy = y1 + 10 + Math.sin(aim) * d;
+      const a = aim + (i % 2 ? 1 : -1) * vrand(0.9, 1.6);
+      const len = vrand(18, 40) * (0.6 + power * 0.6);
+      cracks.push(zigzag(sx, sy, sx + Math.cos(a) * len, sy + Math.sin(a) * len * 0.7, 4, 7));
+    }
     world.effects.add(2.5, (ctx, t) => {
-      // a scorched cut in the floor
+      // a scorched cut in the floor, light seeping up out of its cracks
       PFX.beam(ctx, x1, y1 + 10, aim, c.length, 12, [`rgba(20, 10, 10, ${0.3 * (1 - t)})`, `rgba(20, 10, 10, ${0.55 * (1 - t)})`], 3);
+      const glow = Math.max(0, 1 - t * 2.5);
+      if (glow <= 0) return;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = glow;
+      PFX.beam(ctx, x1, y1 + 10, aim, c.length, 4, ['#fbe796', '#ffffff'], 2, false);
+      for (const cr of cracks) PFX.path(ctx, cr, '#fbe796', 2);
+      ctx.restore();
     }, true);
-    // rubble and dust thrown up along the cut
-    for (let i = 1; i <= 4; i++) {
-      const d = (c.length * i) / 4.5;
+    world.effects.add(0.6, (ctx, t) => {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      Warrior.drawGiantSword(ctx, this.weapon, x1, y1 + t * 6, aim, 0, scale, (1 - t) * 0.9, 1);
+      // the flash of the strike, and a shock ring rolling out from its point
+      PFX.glow(ctx, tipX, tipY, 40 * (1 - t) + 6, '255, 245, 210', 1 - t);
+      PFX.ring(ctx, tipX, tipY, 20 + t * 90, (20 + t * 90) * 0.55, '#fbe796', 2, { thick: t < 0.4 ? 3 : 1 });
+      PFX.ring(ctx, x1 + Math.cos(aim) * c.length * 0.5, y1 + 10 + Math.sin(aim) * c.length * 0.5, 30 + t * 120, (30 + t * 120) * 0.5, '#dcb44c', 2, { dash: [3, 2] });
+      ctx.restore();
+    });
+    // rubble and dust thrown up along the cut, and motes of light rising off it
+    for (let i = 1; i <= 5; i++) {
+      const d = (c.length * i) / 5.5;
       const px = x1 + Math.cos(aim) * d;
       const py = y1 + 10 + Math.sin(aim) * d;
       world.effects.smoke(px, py, { count: 4, radius: 10 + 6 * power, life: 0.6, rise: 14, colors: ['#3a3028', '#6a5a48', '#9a8a72'] });
-      world.effects.burst(px, py, { count: 5, colors: ['#fbe796', '#dcb44c', '#8a7a6a'], speed: [60, 160], life: [0.2, 0.45], up: 60, gravity: 200 });
+      world.effects.burst(px, py, { count: 6, colors: ['#fbe796', '#dcb44c', '#8a7a6a'], speed: [60, 180], life: [0.2, 0.45], up: 60, gravity: 200 });
+      world.effects.burst(px, py, { count: 4, colors: ['#ffffff', '#fff2a0', '#fbe796'], speed: [10, 40], life: [0.5, 0.9], up: 50, gravity: -40, size: [1, 2] });
     }
-    world.shake(6 + 8 * power, 0.6);
+    world.shake(9 + 9 * power, 0.7);
     Sound.play('worldCutter');
+  }
+
+  /** How big the giant light sword is: its blade as long as the cut (and a touch broader with more power). */
+  static giantScale(c, power) { return (c.length / 48) * lerp(0.85, 1, power); }
+
+  /**
+   * A giant sword at (x, y) (its grip), tipped over from upright (theta = PI / 2) to lying flat along `aim` on the
+   * floor (theta = 0), seen from above: the blade foreshortens as it stands up. Drawn `scale` times its size, the
+   * steel faded under a sheath of light (`light` 0-1). For 'lighter' contexts.
+   */
+  static drawGiantSword(ctx, weapon, x, y, aim, theta, scale, alpha, light) {
+    if (alpha <= 0) return;
+    const dx = Math.cos(aim) * Math.cos(theta);
+    const dy = Math.sin(aim) * Math.cos(theta) - Math.sin(theta);
+    const proj = Math.max(0.05, Math.hypot(dx, dy));
+    const ang = Math.atan2(dy, dx);
+    const img = weapon.img;
+    weapon.lightImg ??= PixelArt.silhouette(img, '#fff2b8');
+    const len = (img.width - weapon.pivotX) * scale * proj;
+    // a soft halo along the blade
+    ctx.save();
+    ctx.globalAlpha = alpha * 0.35;
+    PFX.beam(ctx, x, y, ang, len, img.height * scale * 1.1, ['#dcb44c', '#fbe796', '#fff6d8'], 4, true);
+    ctx.restore();
+    ctx.save();
+    ctx.translate(Math.round(x), Math.round(y));
+    ctx.rotate(ang);
+    ctx.scale(scale * proj, scale * (Math.cos(ang) < 0 ? -1 : 1));
+    ctx.imageSmoothingEnabled = false;
+    ctx.globalAlpha = alpha;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.drawImage(img, -weapon.pivotX, -weapon.pivotY);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = alpha * light * (0.4 + Math.sin(performance.now() / 40) * 0.08);
+    ctx.drawImage(weapon.lightImg, -weapon.pivotX, -weapon.pivotY);
+    ctx.restore();
+    // its point blazing
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    PFX.glow(ctx, x + Math.cos(ang) * len, y + Math.sin(ang) * len, 10 + scale * 2, '255, 240, 200', alpha * 0.8);
+    ctx.restore();
   }
 
   // ---------- shared ----------
@@ -541,6 +627,7 @@ class Warrior extends Player {
     }
     if (this.charge) this.updateCharge(dt, world);
     if (this.cleave) this.updateCleave(dt, world);
+    if (this.slam) this.updateSlam(dt, world);
     this.bashCooldown -= dt * this.abilityHaste;
     this.fieldFlash = (this.fieldFlash || 0) - dt;
     if (this.bash) this.updateBash(dt, world);
@@ -658,6 +745,21 @@ class Warrior extends Player {
   }
 
   drawExtras(ctx) {
+    if (this.slam) {
+      // the giant light sword: swelling out of his blade held high, then tipping over and slamming down
+      const c = this.cfg.ult;
+      const sl = this.slam;
+      const big = Warrior.giantScale(c, sl.power);
+      const grow = clamp(sl.t / c.growTime, 0, 1);
+      const fall = clamp((sl.t - c.growTime) / c.fallTime, 0, 1);
+      const scale = lerp(1.6, big, 1 - (1 - grow) ** 3);
+      const theta = lerp(Math.PI / 2 + 0.25, 0, fall * fall);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      PFX.glow(ctx, sl.x, sl.y, 26, '255, 220, 120', 1);
+      Warrior.drawGiantSword(ctx, this.weapon, sl.x, sl.y, sl.aim, theta, scale, 1, 0.6 + grow * 0.4);
+      ctx.restore();
+    }
     if (this.cleave) {
       // gold light gathering on the blade
       const r = 18 + Math.sin(this.animTime * 25) * 4 + this.cleavePower * 10;
@@ -665,6 +767,18 @@ class Warrior extends Player {
       ctx.globalCompositeOperation = 'lighter';
       PFX.glow(ctx, this.pivotX, this.pivotY, r, '255, 200, 90', 1.2);
       if (Math.floor(this.animTime * 12) % 2) PFX.star(ctx, this.pivotX + Math.cos(this.animTime * 9) * r * 0.7, this.pivotY - 6 + Math.sin(this.animTime * 9) * r * 0.4, 2, '#fbe796');
+      // light streaming in along the blade, and its point blazing brighter as it fills
+      const power = this.cleavePower;
+      const tip = this.bladeTip(1 + power * 0.6);
+      PFX.glow(ctx, tip.x, tip.y, 6 + power * 12, '255, 240, 200', 0.5 + power * 0.5);
+      for (let i = 0; i < 4; i++) {
+        const k = (this.animTime * 1.6 + i / 4) % 1;
+        const a = i * 1.7 + this.animTime * 0.5;
+        const d = (1 - k) * (30 + power * 20);
+        const mx = lerp(this.pivotX, tip.x, 0.5) + Math.cos(a) * d;
+        const my = lerp(this.pivotY, tip.y, 0.5) + Math.sin(a) * d * 0.7;
+        PFX.disc(ctx, mx, my, 1, 1, k > 0.8 ? '#ffffff' : '#fbe796');
+      }
       ctx.restore();
     }
   }
@@ -733,8 +847,46 @@ class Warrior extends Player {
     ctx.restore();
   }
 
-  /** (The guard pose draws its own sword.) */
-  drawWeapon(ctx) { if (!this.braced) super.drawWeapon(ctx); }
+  /**
+   * (The guard pose draws its own sword.) Charging the cleave, the blade fills with light and grows in his hands;
+   * once he lets go the giant light sword takes its place.
+   */
+  drawWeapon(ctx) {
+    if (this.braced || this.slam) return;
+    if (!this.cleave) return super.drawWeapon(ctx);
+    const power = this.cleavePower;
+    const w = this.weapon;
+    w.lightImg ??= PixelArt.silhouette(w.img, '#fff2b8');
+    const { hand: [hx, hy], grip: [gx, gy], glove } = this.hold;
+    const y = hy + this.bob;
+    const grow = 1 + power * 0.6 + (power >= 1 ? Math.sin(this.animTime * 30) * 0.03 : 0);
+    const flick = 0.85 + Math.sin(this.animTime * 40) * 0.15;
+    ctx.save();
+    ctx.translate(Math.round(this.x), Math.round(this.y));
+    if (this.facing < 0) ctx.scale(-1, 1);
+    ctx.translate(hx, y);
+    ctx.rotate(this.heldAngle());
+    ctx.scale(grow, grow);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(w.img, -gx, -gy);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = (0.25 + power * 0.7) * flick;
+    ctx.drawImage(w.lightImg, -gx, -gy);
+    ctx.globalAlpha = 0.35 * power * flick;
+    PFX.beam(ctx, 6 - gx + 8, 0, 0, (w.img.width - gx - 8) , 14, ['#a07a24', '#fbe796'], 2, true);
+    ctx.restore();
+    ctx.fillStyle = glove[0];
+    const fx = Math.round(this.x) + (this.facing < 0 ? -hx : hx);
+    ctx.fillRect(fx - 1, Math.round(this.y) + y - 1, 3, 3);
+  }
+
+  /** The tip of the sword he holds (world coordinates), as it's drawn. */
+  bladeTip(scale = 1) {
+    const { hand: [hx, hy], grip: [gx] } = this.hold;
+    const a = this.heldAngle();
+    const len = (this.weapon.img.width - gx) * scale;
+    return { x: this.x + this.facing * (hx + Math.cos(a) * len), y: this.y + hy + this.bob + Math.sin(a) * len };
+  }
 
   /** The sword turns in his hand: it sweeps with a swing and on a little past it, and goes up over his shoulder for the cleave. */
   heldAngle() {
@@ -742,6 +894,7 @@ class Warrior extends Player {
     const aim = clamp(this.localAim, -Math.PI / 2, Math.PI / 2);
     const up = -1.9;
     if (this.cleave) return lerp(rest, up, easeInOut(this.cleave.t / 0.3)) + this.cleavePower * Math.sin(this.animTime * 55) * 0.05;
+    if (this.slam) return up - 0.15;
     if (this.chop > 0) {
       const t = 1 - this.chop / CHOP_TIME;
       const cut = 1 - (1 - clamp(t / 0.2, 0, 1)) ** 3;

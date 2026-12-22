@@ -122,7 +122,9 @@ const CONFIG = {
       charge: { distance: 280, speed: 700, width: 44, damage: 35, stun: 1.0, knockback: 260, cooldown: 10, charges: 2 },
       // Q: power up, then a huge downward strike along the aim line.
       // LMB releases it early; damage scales from minPower up to full.
-      ult:    { charge: 2100, powerTime: 3, moveMultiplier: 0.3, damage: 300, minPower: 0.35, length: 360, width: 84 },
+      // ult: charged up to powerTime s (damage from minPower to full), then a giant light sword grows (growTime s) and
+      // slams down (fallTime s) along a line `length` long, `width` wide
+      ult:    { charge: 2100, powerTime: 3, moveMultiplier: 0.3, damage: 300, minPower: 0.35, length: 360, width: 84, growTime: 0.16, fallTime: 0.18 },
     },
     ranger: {
       // passive: fastest hero, and a shorter dodge cooldown
@@ -398,6 +400,80 @@ const CONFIG = {
         // Q again ends it early (the shots not taken are lost); `view`: the camera pulls back further than the rifle's
         deadeye:   { time: 5, shots: 3, interval: 0.5, damage: 260, speed: 1700, range: 1000, executeBelow: 0.5, bossLowScale: 1.5, view: 0.62 },
       },
+    },
+    engineer: {
+      // passive (Scrap Metal): every kill drops `perKill` scrap on the floor for her to pick up (only she can, and
+      // only with room for it). It's pulled in from `magnet` px and rusts away after `life`s. Scrap (the resource)
+      // only pays for her builds; she holds at most resource.max and starts a run with resource.start
+      passive: { name: 'Scrap Metal', perKill: 25, magnet: 132, life: 25 },
+      resource: { name: 'SCRAP', max: 300, start: 100, regen: 0, color: '#c8a46a', fixed: true },
+      name: 'Engineer',
+      hp: 200,
+      speed: 200,
+      crit: { chance: 0.05, multiplier: 1.5 },
+      // LMB with the nail gun in hand (hold): one nail every `cooldown`s (jitter degrees of wobble), out to `range`. Each nail has
+      // bleedChance to make its target bleed (bleedDps for bleedTime s)
+      nails:   { cooldown: 0.18, damage: 8, speed: 760, range: 360, jitter: 4, knockback: 30, bleedChance: 0.5, bleedDps: 8, bleedTime: 3 },
+      // RMB swaps the tool in her hand (nail gun or hammer), swapCooldown s apart; LMB uses it
+      swapCooldown: 0.25,
+      // LMB with the hammer in hand (hold): a swing every `cooldown`s round `reach` px in front of her (`arc` radians wide).
+      // Enemies take `damage`, and her build nearest the swing (within reach) is worked on: hurt, it costs
+      // repairCost scrap and mends `repair` of its max hp; whole, each swing pays the next of its upgrade costs
+      // (CONFIG.classes.engineer.builds[type].levels[lvl].upgrade), and the last of the three takes it up a level
+      hammer:  { cooldown: 0.42, damage: 12, reach: 46, arc: 1.9, knockback: 140, repairCost: 20, repair: 0.25 },
+      // F: a scrap trap thrown at the cursor (up to `range`). It lands and waits up to `wait`s for an enemy to come
+      // within `grab` px (one standing there is caught at once); the one caught is suppressed for `hold`s (bosses
+      // too: a heavy stun), taking `damage` every `tick`s, and every tick spits a piece of `scrap` scrap out onto the floor for her.
+      // Holds `charges` traps; each refills over `cooldown`s
+      trap:    { cooldown: 12, charges: 2, range: 300, speed: 520, wait: 8, grab: 46, hold: 3, tick: 0.5, damage: 10, scrap: 10 },
+      // E: her blueprints float out round her: point at one and LMB to pick it (RMB or E puts them away). An unbuilt
+      // one then follows the cursor (up to `reach` px from her): LMB builds it there. A build costs `cost` scrap and
+      // goes up over buildTime s (it can't be hurt meanwhile); one of each kind at a time. Picking a blueprint whose
+      // build is standing packs it up (its hp and level kept): put back down, it costs nothing
+      blueprints: { cost: 50, buildTime: 1, reach: 230 },
+      // the builds, by level. hp: their health. upgrade: the scrap each of the three hammer swings costs to reach the
+      // next level (none at the top). Enemies go for builds now and then (huntChance of them), never first.
+      // upgradeHp: extra max hp on top of the level's hp for every level a build has gone up
+      huntChance: 0.25,
+      upgradeHp: 100,
+      builds: {
+        // turret: shoots the nearest enemy in `range`, every `rate`s, from `barrels` barrels (damage each). Level 1 is
+        // a twin-barrelled gun, level 2 a minigun (spread degrees of wobble), level 3 two miniguns with a rocket pod:
+        // `rockets` heat-seeking rockets every rocketEvery s
+        turret: {
+          name: 'Turret', radius: 16,
+          levels: [
+            { hp: 320, range: 320, rate: 0.42, barrels: 2, damage: 12, upgrade: [20, 30, 50] },
+            { hp: 440, range: 340, rate: 0.08, barrels: 1, damage: 7, spread: 6, upgrade: [20, 30, 50] },
+            { hp: 600, range: 360, rate: 0.08, barrels: 2, damage: 7, spread: 6, rockets: 4, rocketEvery: 3, rocketDamage: 30, rocketRadius: 50 },
+          ],
+        },
+        // projectile shield: zaps enemy shots in `range` out of the air, one every `rate`s. Levels 1-2 overheat after
+        // `heat`s of firing (heat / rate zaps: 10 at level 1, 20 at level 2) and cool for `cool`s. From level 2 it
+        // shoots enemies too (`damage`, and `slow` slower for slowTime s) when no shot needs stopping; level 3 never overheats and slows far more
+        shield: {
+          name: 'Projectile Shield', radius: 15,
+          levels: [
+            { hp: 280, range: 170, rate: 0.3, heat: 3, cool: 2, upgrade: [20, 30, 50] },
+            { hp: 400, range: 215, rate: 0.2, heat: 4, cool: 1.6, damage: 3, slow: 0.3, slowTime: 1, upgrade: [20, 30, 50] },
+            { hp: 520, range: 280, rate: 0.16, damage: 3, slow: 0.65, slowTime: 1.2 },
+          ],
+        },
+        // healing station: heroes within `radius` heal `heal` of their max hp per second. From level 2, every boltEvery s
+        // it shoots a bolt at the most hurt hero in boltRange, healing bolt of their max hp. Level 3's area is far wider,
+        // and with healsBuilds it mends the other builds standing in it too (`heal` of their max hp per second)
+        heal: {
+          name: 'Healing Station', radius: 15,
+          levels: [
+            { hp: 300, radius: 80, heal: 0.015, upgrade: [20, 30, 50] },
+            { hp: 420, radius: 90, heal: 0.018, boltEvery: 3, bolt: 0.05, boltRange: 420, upgrade: [20, 30, 50] },
+            { hp: 560, radius: 170, heal: 0.02, boltEvery: 3, bolt: 0.05, boltRange: 480, healsBuilds: true },
+          ],
+        },
+      },
+      // Q (Overclock): for `time`s every build works `rate` x faster and can't be hurt, and she runs `speed` x faster;
+      // she also gets `scrap` scrap at once
+      ult: { charge: 1600, time: 8, rate: 1.6, speed: 1.35, scrap: 100 },
     },
   },
 
@@ -928,6 +1004,109 @@ const CONFIG = {
       chargeEvery: 5.5, chargeWindup: 0.7, chargeSpeed: 430, chargeDistance: 300, chargeWidth: 40, chargeDamage: 34,
       burnDps: 9, burnTime: 3, knockbackResist: 0.6, stunResist: 0.4, heartChance: 0.2,
     },
+
+    // ----- the Robot Factory (js/entities/enemies/factory.js) -----
+    // Robo guard: fragile, but its molten spear stabs hard (a lane thrustReach long, thrustWidth wide) and sets you alight
+    roboGuard: {
+      hp: 85, speed: 72, radius: 13, damage: 38,
+      attackRange: 96, thrustReach: 116, thrustWidth: 24, windup: 0.5, recovery: 0.55, cooldown: 1.3,
+      burnDps: 9, burnTime: 3,
+    },
+    // Robo gunner: fragile; keeps its distance and lines up long sniper shots (aiming windup s, locking aimLockAt s before)
+    roboGunner: {
+      hp: 65, speed: 56, radius: 13, damage: 40,
+      preferredMin: 260, preferredMax: 420, windup: 1.4, aimLockAt: 0.3, cooldown: 2.6, bulletSpeed: 950,
+    },
+    // Robo wall: never attacks, only walks into you (contactDamage). Its shield (shieldHp of its own) blocks every hit
+    // straight on (shots into its face, swings from in front within meleeReach, inside shieldArcDegrees); lobbed and
+    // floor attacks, blasts and hits from the side or behind get round it. It turns at turnRate rad/s
+    roboWall: {
+      hp: 150, speed: 50, radius: 15, damage: 0, contactDamage: 22,
+      shieldHp: 420, shieldArcDegrees: 120, meleeReach: 150, turnRate: 1.5, knockbackResist: 0.8,
+    },
+    // Robo tank: slow and tough, on treads. Opens up with both machine guns for fireTime s (a shot every fireEvery s,
+    // the turret turning at most turnRate rad/s after you), then overheats and cools for `overheat` s
+    roboTank: {
+      hp: 440, speed: 34, radius: 20, damage: 9,
+      range: 460, windup: 0.6, fireTime: 3, fireEvery: 0.08, spreadDegrees: 9, bulletSpeed: 420, overheat: 5, turnRate: 2.2,
+      knockbackResist: 0.9, stunResist: 0.4, heartChance: 0.2,
+    },
+    // Metalnaser: a floating eye on wire tentacles; flies over cover. Charges (windup), then holds a laser for beamTime s
+    metalnaser: {
+      hp: 95, speed: 64, radius: 13, damage: 24,
+      preferredMin: 170, preferredMax: 300, range: 620, windup: 1.1, aimLockAt: 0.35, beamTime: 0.7, beamWidth: 12, cooldown: 2.8,
+    },
+    // Drone factory: never moves; every summonEvery s its hatch opens (openTime) and a swarm of drones flies out
+    droneFactory: {
+      hp: 280, speed: 0, radius: 22, damage: 0,
+      summonEvery: 6.5, openTime: 1.1, swarm: 3, summonMax: 6, summonTotal: 15,
+      knockbackResist: 1, stunResist: 0.5, heartChance: 0.2,
+    },
+    // Drone: tiny and fast; within fuseRange it blinks for `fuse` s and explodes (blastRadius)
+    drone: {
+      hp: 18, speed: 175, radius: 8, damage: 26, contactDamage: 0,
+      fuseRange: 46, fuse: 0.35, blastRadius: 48, heartChance: 0,
+    },
+    // Jeffery: a giant robot. Out of reach: bursts of `burst` shots from its arm-gun (every burstEvery s); close in
+    // (slashRange): a blade slash (slashDamage, and it sets you alight)
+    jeffery: {
+      hp: 520, speed: 46, radius: 21, damage: 14,
+      burstEvery: 3.2, aimTime: 0.5, burst: 5, burstGap: 0.11, bulletSpeed: 440,
+      slashRange: 96, attackReach: 118, attackArcDegrees: 140, slashWindup: 0.55, slashDamage: 40, recovery: 0.6, cooldown: 1.6,
+      burnDps: 10, burnTime: 3, knockbackResist: 0.9, stunResist: 0.4, heartChance: 0.25,
+    },
+    // Tesla bot: its coil charges for chargeTime s, then a bolt of electricity (beamWidth) hits and stuns you for `stun` s
+    teslaBot: {
+      hp: 130, speed: 54, radius: 13, damage: 20,
+      preferredMin: 200, preferredMax: 340, range: 380, chargeTime: 1.5, aimLockAt: 0.3, beamWidth: 18, stun: 2, cooldown: 4.5,
+    },
+    // stage 2+: Factory defence system: bolted to the floor. Charges (windup), then fires lasers out of both sides of its
+    // head for fireTime s, turning at `spin` rad/s (clockwise or anticlockwise); damage every beamTick s; rests `rest` s
+    defenceTurret: {
+      hp: 260, speed: 0, radius: 16, damage: 9, contactDamage: 0,
+      range: 900, windup: 1.0, fireTime: 3.6, beamTick: 0.2, beamWidth: 12, spin: 0.85, rest: 2.2,
+      knockbackResist: 1, stunResist: 0.5, heartChance: 0.15,
+    },
+    // stage 2+: The All Seeing Eye: a floating robot eye; flies over cover. It roams (at roamSpeed of its speed), its
+    // gaze (coneDegrees wide) sweeping sweepArc degrees around its heading; whoever it sees within latchRange it latches
+    // onto (as many at once as it catches), draining `damage` every drainEvery s and slowing them (to `slow` of their
+    // speed) until they break its sight or leave that reach (then not again for relatch s). Once it has latched on it's
+    // aggro on them: it chases them (at aggroSpeed of its speed) to keep between preferredMin and preferredMax of them,
+    // staring at them, and goes back to roaming after loseAfter s with no tether on anyone
+    allSeeingEye: {
+      hp: 160, speed: 60, radius: 14, damage: 6, contactDamage: 0, preferredMin: 110, preferredMax: 190,
+      latchRange: 300, coneDegrees: 50, sweepArc: 110, sweepSpeed: 0.9,
+      drainEvery: 0.6, slow: 0.55, relatch: 1.5,
+      roamSpeed: 0.6, aggroSpeed: 1.5, loseAfter: 3,
+      knockbackResist: 0.6, stunResist: 0.3, heartChance: 0.15,
+    },
+    // stage 2+: Robo pounder: fires its fists like rockets, one at a time (punchWindup, the aim locked aimLockAt s before
+    // launch). A fist flies straight from fistSpeed up to fistMaxSpeed (fistAccel px/s a second), out to fistReach, and
+    // explodes on a hero, cover or a wall (or at the end of its reach): `damage` to everyone within blastRadius, cover
+    // within destroyRadius knocked down. Fists don't come back: a new one loads over reloadTime s (sliding out of the
+    // socket over the last loadSlide s)
+    roboPounder: {
+      hp: 560, speed: 40, radius: 20, damage: 52,
+      punchEvery: 3.4, punchWindup: 0.9, aimLockAt: 0.25, fistSpeed: 160, fistMaxSpeed: 460, fistAccel: 520,
+      fistReach: 520, fistRadius: 18, blastRadius: 62, destroyRadius: 54, reloadTime: 2.6, loadSlide: 0.5,
+      knockbackResist: 0.9, stunResist: 0.4, heartChance: 0.25,
+    },
+    // stage 3: Stealth: cloaked (unseen, unhurtable) she creeps up (cloakSpeed); within dashRange she decloaks and dashes
+    // through you (dashWindup, then dashSpeed, dashOver past you): damage and bleeding. After a dash she chases you
+    // (speed) for the next; after `dashes` she cloaks again (cloakTime) and waits `cooldown` s
+    stealth: {
+      hp: 170, speed: 120, radius: 12, damage: 30, contactDamage: 0,
+      cloakSpeed: 105, dashRange: 170, dashWindup: 0.45, dashSpeed: 620, dashOver: 90, dashWidth: 26, dashes: 2,
+      cloakTime: 0.6, cooldown: 1.2, bleedDps: 9, bleedTime: 4,
+    },
+    // stage 3: Gas enigma: hovers in its own poison gas (auraRadius); casts clouds of it beside you (castTime), up to
+    // maxClouds at once, each cloudRadius wide and lasting cloudLife s. Gas poisons (poisonDps for poisonTime)
+    gasEnigma: {
+      hp: 230, speed: 44, radius: 14, damage: 0, contactDamage: 0,
+      preferredMin: 200, preferredMax: 320, castRange: 480,
+      castEvery: 3.2, castTime: 0.8, maxClouds: 3, cloudRadius: 62, cloudLife: 10, auraRadius: 64, poisonDps: 8, poisonTime: 3,
+      knockbackResist: 0.5, heartChance: 0.2,
+    },
   },
 
   // ---------------------------------------------------------
@@ -1033,6 +1212,27 @@ const CONFIG = {
       summons: ['skeleflame', 'magmaBat', 'demonWarrior'],
       heavy: { eliteDemon: 1, magmaDen: 1, meteorCrab: 1, blazingTurret: 1, moltenKnight: 2, moltenElemental: 1, babyDragon: 1 },
       stageLines: ['Cross the fortress and find what burrows beneath', 'The fires burn hotter', 'The fortress itself is alight'],
+    },
+    factory: {
+      name: 'Robot Factory',
+      blurb: 'A war factory of grey steel still running with no one at the controls. Its robots guard the line.',
+      // a dim steel gloom with a red cast; the warning lamps (FactoryDecor) light it, no fog
+      night: { dark: 0.22, color: '22, 8, 10' },
+      fog: false,
+      layout: { small: 'factCrates', pillar: 'factPillar', long: 'factPress', wallH: 'factWallH', wallV: 'factWallV', block: 'factMachine' },
+      bosses: ['bomb3r'],
+      enemies: {
+        1: [['roboGuard', 4], ['roboGunner', 3], ['roboWall', 2], ['roboTank', 1], ['metalnaser', 3], ['droneFactory', 1],
+            ['jeffery', 1], ['teslaBot', 2]],
+        2: [['roboGuard', 4], ['roboGunner', 3], ['roboWall', 2], ['roboTank', 1], ['metalnaser', 3], ['droneFactory', 1],
+            ['jeffery', 1], ['teslaBot', 2], ['defenceTurret', 1], ['allSeeingEye', 1], ['roboPounder', 1]],
+        3: [['roboGuard', 3], ['roboGunner', 3], ['roboWall', 2], ['roboTank', 1], ['metalnaser', 2], ['droneFactory', 1],
+            ['jeffery', 1], ['teslaBot', 2], ['defenceTurret', 1], ['allSeeingEye', 1], ['roboPounder', 1],
+            ['stealth', 2], ['gasEnigma', 1]],
+      },
+      summons: ['roboGuard', 'roboGunner', 'metalnaser'],
+      heavy: { roboTank: 1, droneFactory: 1, jeffery: 1, defenceTurret: 1, allSeeingEye: 1, roboPounder: 1, gasEnigma: 1, roboWall: 2 },
+      stageLines: ['Shut down the line and find its guardian', 'The machines adapt', 'The factory runs hot'],
     },
   },
 
@@ -1177,11 +1377,29 @@ const CONFIG = {
   // ---------------------------------------------------------
   endless: {
     roundsPerStage: 5,
-    // the arena: one big room (tiles, odd) with a mirrored obstacle pattern (ROOM_LAYOUTS)
-    arena: [33, 21],
-    countdown: 2.5,                 // seconds from arriving in a room to its first wave
-    waves: [4, 7],                  // waves per round (random)
-    perWave: { base: 4, growth: 0.2, max: 9, random: 1 },   // enemies per wave: base + growth * n, up to max, + 0..random
+    // the arena: one big room (tiles, odd), cut into arenaZones [cols, rows] equal blocks; each block gets its
+    // own mirrored obstacle pattern (ROOM_LAYOUTS), spike pads and lava, as if it were a room of its own
+    arena: [75, 51],
+    arenaZones: [3, 3],
+    countdown: 2.5,                 // seconds from arriving in a room to the fight
+    // an arena round is a timed fight: enemies keep coming for `duration` s (kill as many as you can, or just
+    // survive); when the time runs out the rest vanish and the round is won. By n (rounds before this one):
+    //   every: s between spawns (base + growth * n, down to min); perSpawn: enemies each time (up to max);
+    //   maxAlive: most enemies up at once (up to max); start: how many are there when the fight begins.
+    //   Counts are x the party's count scaling. Below `low` enemies up, the next spawn comes at once.
+    //   New ones appear between ring[0] and ring[1] px from a hero, so they don't take ages to walk over.
+    //   arrows: with this many enemies left (or fewer), small arrows at the screen's edge point to those off it
+    timed: {
+      duration: 60,
+      every: { base: 1.6, growth: -0.035, min: 0.55 },
+      perSpawn: { base: 2, growth: 0.1, max: 7 },
+      maxAlive: { base: 10, growth: 0.9, max: 48 },
+      start: { base: 6, growth: 0.35, max: 22 },
+      low: 3,
+      ring: [300, 620],
+      arrows: 10,
+      waveBreakerEvery: 15,   // Wave Breaker heals once per this many s of the fight (there are no waves)
+    },
     // enemy multipliers by n (x CONFIG.enemyDamage and party size as usual)
     //   damage: base + growth * n, no cap
     //   hp: base + growth * n until softCap, then only softGrowth * n more (grows slowly forever, never a wall)
@@ -1195,19 +1413,24 @@ const CONFIG = {
     // as the rest (the Prince and Princess were built for stage 1 alone; the King is the toughest)
     // (easier than in the dungeons: monsters keep coming during the fight, see bossAdds)
     boss: { hp: 0.75, damage: 0.75 },
-    // the monsters that trickle in during a boss fight, one at a time: the theme's simple ones only, far weaker
-    // than in the arena (hp / damage / speed: shares of the round's). Lists of two are [the boss's first phase,
-    // its busier second one]: one comes every `every` s while fewer than `max` enemies are up, the boss's own
-    // minions included (x the party's count scaling). first: s of just the boss before the first one;
-    // rest: the least wait once there's room for another again
+    // the swarm that keeps coming during a boss fight: the theme's simple ones only, far weaker than in the
+    // arena (hp / damage / speed: shares of the round's). Lists of two are [the boss's first phase, its busier
+    // second one]: a group of `group` comes every `every` s while fewer than `max` enemies are up, the boss's
+    // own minions included (x the party's count scaling). Deeper stages send more: group + groupGrowth and
+    // max + maxGrowth per stage after the first, up to groupMax / maxCap. (The boss itself isn't made any
+    // stronger: the pressure is in the numbers.) first: s of just the boss before the first group;
+    // rest: the least wait once there's room for more again
     bossAdds: {
-      first: 8, every: [6, 9], max: [3, 2], rest: 2.5,
+      first: 4, every: [3.5, 4.5], rest: 1.5,
+      group: [2, 2], groupGrowth: 0.5, groupMax: [5, 4],
+      max: [7, 6], maxGrowth: 1.5, maxCap: [16, 14],
       hp: 0.4, damage: 0.45, speed: 0.85,
       types: {
         graveyard: ['zombie', 'skeleton', 'skeletonWarrior'],
         castle: ['squire', 'castleArcher'],
         ruins: ['rockmite', 'clayBud', 'clayGuard'],
         fortress: ['skeleflame', 'magmaBat', 'demonWarrior'],
+        factory: ['roboGuard', 'roboGunner', 'metalnaser'],
       },
       // fewer of the bosses' own minions than in the dungeons (laid over the boss's config)
       own: {
@@ -1224,6 +1447,7 @@ const CONFIG = {
       phantom: {}, deathbringer: { hp: 0.95 },
       golem: {}, guardian: {},
       flameworm: {}, dragonLord: { hp: 0.9 },
+      bomb3r: {},
     },
     // the break after a round: breakTime s (the shop, later), cut to readyTime once every hero is ready
     breakTime: 80,
@@ -1450,6 +1674,42 @@ const CONFIG = {
     // (both phases). Heroes can break them (`hp` each). In phase 2 a broken one reforms out of the magic, once
     // only, over `reform` s (healing it again once whole); broken a second time, it's gone for good
     crystals: { hp: 500, heal: 14, reform: 9 },
+  },
+
+  // ---------------------------------------------------------
+  //  B0MB3R (the Robot Factory's boss, any stage): an elite robot hovering on a jet, a red eye, two bomb cannons.
+  //  It circles the hero (orbitRadius, at `speed`), and between attacks floats attackInterval s [phase 1, phase 2].
+  //    Bombard: for `time` s it marks the floor under the hero every `every` s (led `lead` s ahead of them) and a
+  //      bombshell falls on each mark (`fall` s later, `radius`).
+  //    Cluster: `shells` big shells lobbed `gap` s apart (the first at the hero, the next `spread` px off); each blasts
+  //      (`radius`) and bursts into `shards` shots.
+  //    Jet: the hero further than farRange: it jets up (upTime), hangs out of sight (airTime) and comes down
+  //      (downTime) `near` px from them, blasting landRadius as it lands. It can't be hurt the whole time.
+  //  Phase 2 (below phase2At): its attacks take turns: Barrage (bombard and cluster shells at once), Lasers (one
+  //  from each cannon, `sweep` rad across the hero over `time` s, one clockwise, one anticlockwise, the second `delay`
+  //  s after the first), and Bullet hell (both cannons spinning out `arms` spirals of shots for `time` s).
+  // ---------------------------------------------------------
+  bomb3r: {
+    hp: 6800,
+    phase2At: 0.5,
+    hover: 46,
+    contactDamage: 18,
+    contactRadius: 30,
+    speed: 70,
+    orbitRadius: 230,
+    farRange: 420,
+    attackInterval: [2.2, 1.6],
+    jet: { upTime: 0.9, airTime: 0.8, downTime: 0.8, landRadius: 80, landDamage: 30, near: 170, cooldown: 4 },
+    // bombard: a bomb fired straight up every `every` s for `time` s (up: s climbing out of sight, fall: s coming down),
+    // each volley falls on one hero (taking turns, so with several heroes each gets the same share): `bombs` [min, max]
+    // marks scattered round them, `scatter` [min, max] px from where they're heading (lead s ahead)
+    bombard: { time: 4, every: 0.5, up: 0.35, fall: 0.95, radius: 52, damage: 30, lead: 0.25, bombs: [1, 2], scatter: [30, 200] },
+    // cluster: `shells` [phase 1, phase 2] big shells fired straight (speed px/s, gap s apart, after windup s) at the hero and `spread` px
+    // off; each explodes at its mark or on what it hits (radius, damage) into `shards` shots; settle: s after the last
+    cluster: { shells: [2, 4], windup: 0.7, speed: 320, settle: 1.1, radius: 66, damage: 34, shards: 10, shardSpeed: 230, shardDamage: 14, spread: 140, gap: 0.38 },
+    // lasers (phase 2): charge s before the first fires, the second `delay` s after; each sweeps `sweep` rad over `time` s
+    lasers: { charge: 1.8, delay: 0.5, time: 1.1, sweep: 2.4, width: 18, damage: 22, tick: 0.25, length: 1000 },
+    hell: { windup: 0.8, time: 4.2, every: 0.14, arms: 3, spin: 2.2, speed: 190, damage: 12 },
   },
 
   // ---------------------------------------------------------

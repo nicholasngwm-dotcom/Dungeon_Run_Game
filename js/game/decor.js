@@ -9,7 +9,7 @@
 // simulation; the idle animation (crows, embers, mist) is visual only.
 
 // Lights: the half-size of the small solid post at the base of each [hw, hh] (px)
-const DECOR_POSTS = { lampPost: [6, 4], brazier: [8, 5], campfire: [12, 6], soulTree: [6, 4], magicBrazier: [8, 5], runeStone: [8, 4], ruinTree: [5, 4], powerCrystal: [14, 6], guardianRock: [13, 6], fortBrazier: [8, 5], lavafall: [16, 5] };
+const DECOR_POSTS = { lampPost: [6, 4], brazier: [8, 5], campfire: [12, 6], soulTree: [6, 4], magicBrazier: [8, 5], runeStone: [8, 4], ruinTree: [5, 4], powerCrystal: [14, 6], guardianRock: [13, 6], fortBrazier: [8, 5], lavafall: [16, 5], warnLamp: [6, 4] };
 const PROP_POSTS = { candelabra: [5, 4] };
 // the two soul lanterns hanging off a soulTree, from its foot (px; mirrored when it faces left)
 const SOUL_LANTERNS = [[-20, -40], [22, -44]];
@@ -95,6 +95,7 @@ class FloorDecor {
     if (this.floor.themeId === 'castle' && CastleDecor.decorate(this, r)) return;
     if (this.floor.themeId === 'ruins' && RuinsDecor.decorate(this, r)) return;
     if (this.floor.themeId === 'fortress' && FortressDecor.decorate(this, r)) return;
+    if (this.floor.themeId === 'factory' && FactoryDecor.decorate(this, r)) return;
     const T = this.floor.T;
     switch (r.type) {
       case 'start':
@@ -296,6 +297,7 @@ class FloorDecor {
     if (castle) CastleDecor.update(this, dt, world);
     if (this.floor.themeId === 'ruins') RuinsDecor.update(this, dt, world);
     if (this.floor.themeId === 'fortress') FortressDecor.update(this, dt, world);
+    if (this.floor.themeId === 'factory') FactoryDecor.update(this, dt, world);
     for (const d of this.items) {
       if (d.kind === 'crow') this.updateCrow(d, dt, p);
       else if (d.kind === 'campfire' && nativeRandom() < dt * 8) {
@@ -348,6 +350,7 @@ class FloorDecor {
       if (this.floor.themeId === 'castle') CastleDecor.drawGround(this, ctx, d);
       else if (RuinsDecor.draws(d.kind)) RuinsDecor.drawGround(this, ctx, d);
       else if (FortressDecor.draws(d.kind)) FortressDecor.drawGround(this, ctx, d);
+      else if (FactoryDecor.draws(d.kind)) FactoryDecor.drawGround(this, ctx, d);
       else if (ManorDecor.draws(d.kind)) ManorDecor.drawGround(this, ctx, d);
       if (d.kind === 'rug') this.drawRug(ctx, d);
       if (d.kind === 'runeCircle') this.drawRuneCircle(ctx, d);
@@ -380,6 +383,7 @@ class FloorDecor {
     if (ManorDecor.draws(d.kind)) return ManorDecor.sortY(d);
     if (RuinsDecor.draws(d.kind)) return RuinsDecor.sortY(d);
     if (FortressDecor.draws(d.kind)) return FortressDecor.sortY(d);
+    if (FactoryDecor.draws(d.kind)) return FactoryDecor.sortY(d);
     return CastleDecor.sortY(d);
   }
 
@@ -409,6 +413,7 @@ class FloorDecor {
     if (ManorDecor.draws(d.kind)) return ManorDecor.drawItem(this, ctx, d);
     if (RuinsDecor.draws(d.kind)) return RuinsDecor.drawItem(this, ctx, d);
     if (FortressDecor.draws(d.kind)) return FortressDecor.drawItem(this, ctx, d);
+    if (FactoryDecor.draws(d.kind)) return FactoryDecor.drawItem(this, ctx, d);
     const x = Math.round(d.x);
     const y = Math.round(d.y);
     const R = (rx, ry, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x + rx, y + ry, w, h); };

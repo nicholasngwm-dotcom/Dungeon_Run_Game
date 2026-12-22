@@ -60,8 +60,10 @@ const Barrels = {
     for (const r of f.rooms) {
       if (!c.rooms.includes(r.type)) continue;
       const doors = r.doors.flatMap((d) => d.tiles).map((t) => ({ x: (t % f.cols + 0.5) * T, y: (Math.floor(t / f.cols) + 0.5) * T }));
-      const n = randInt(c.perRoom[0], c.perRoom[1]);
-      for (let k = 0, placed = 0; k < 50 && placed < n; k++) {
+      // (the endless arena gets a room's worth for each of its blocks)
+      const blocks = r.arena ? CONFIG.endless.arenaZones[0] * CONFIG.endless.arenaZones[1] : 1;
+      const n = randInt(c.perRoom[0], c.perRoom[1]) * blocks;
+      for (let k = 0, placed = 0; k < 50 * blocks && placed < n; k++) {
         const pt = f.randomPointIn(r, 2);
         const x = pt.x;
         const y = pt.y + 8;   // it stands on its tile

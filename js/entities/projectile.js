@@ -105,10 +105,12 @@ class Projectile {
       if (dist(this.x, this.y, t.hx, t.hy) > this.radius + t.radius) continue;
       this.hitSet.add(t);
       if (this.damage > 0) {
+        world.shotHit = this;   // (a robo wall's shield blocks shots flying into its face)
         world.damageTarget(t, this.damage, {
           angle: Math.atan2(this.vy, this.vx), knockback: this.knockback, sound: this.hitSound, fromUlt: this.fromUlt, crit: this.crit,
           fire: this.fire, arrow: this.arrow, gun: this.gun,
         });
+        world.shotHit = null;
         Upgrades.critPierce(this, world);   // Piercing Crit: a crit carries on through
       }
       if (this.onStrike) this.onStrike(this, world, t);

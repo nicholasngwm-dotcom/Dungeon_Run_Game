@@ -1391,6 +1391,8 @@ const HUD = {
     // the worm rears up tall and its head juts forward: a big portrait (drawPortrait centres it)
     Flameworm: { band: ['#1a0406', '#3a0a0e', '#5e1216'], trim: '#ff6a4a', glow: '255, 70, 40', h: 170 },
     // reared up with his wings spread wide: the tallest portrait of them all
+    // hovering on its jet, cannons out
+    Bomb3r: { band: ['#16181c', '#2a2e34', '#464c54'], trim: '#ff3a2a', glow: '255, 60, 40', h: 130 },
     BlazingDragonLord: { band: ['#1e0406', '#46080e', '#6e1216'], trim: '#e8c25a', glow: '255, 110, 40', h: 190 },
   },
 

@@ -485,7 +485,7 @@ const Menus = {
         app.command({ type: 'hero', classId: arg });   // on the spot, so the range and what you took from its tables stay
         app.classId = arg;
         break;
-      case 'spawn': case 'arena': case 'clear': case 'toggle': case 'ult': case 'resetDps': case 'statue': case 'rooms':
+      case 'spawn': case 'arena': case 'clear': case 'toggle': case 'ult': case 'resetDps': case 'statue': case 'rooms': case 'dummy': case 'clearDummies':
         app.command({ type: 'practice', action: name, arg });
         break;
       case 'range': if (!hostOnly()) app.startPractice(); break;
@@ -720,7 +720,7 @@ const Menus = {
 
   /** The test dungeon's boss picker: a card per boss, with the theme and stage it's fought at. */
   renderTestBosses() {
-    const names = { golem: 'The Clay Golem', guardian: 'The Guardian', flameworm: 'The Decronic Flameworm', dragonLord: 'The Blazing Dragon Lord', phantom: 'The Phantom King', deathbringer: 'The Deathbringer', prince: 'The Prince', princess: 'The Princess', queen: 'The Queen', king: 'The King' };
+    const names = { golem: 'The Clay Golem', guardian: 'The Guardian', flameworm: 'The Decronic Flameworm', dragonLord: 'The Blazing Dragon Lord', bomb3r: 'B0MB3R', phantom: 'The Phantom King', deathbringer: 'The Deathbringer', prince: 'The Prince', princess: 'The Princess', queen: 'The Queen', king: 'The King' };
     document.getElementById('dungeon-boss-cards').innerHTML = Game.practiceBosses.map((b) => `
       <div class="card dungeon-card boss-card" data-action="testBoss:${b}" data-theme="${DungeonRun.bossTheme(b)}">
         <h3>${names[b] || b}</h3>

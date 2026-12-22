@@ -11,14 +11,17 @@ class SwingDoors {
    * or [{ ns: false, y, a, b }] (east-west at y, from x=a to x=b).
    * opts.reach: how close (px, to the door line) a hero has to be to open it.
    * opts.height: how tall the leaves stand; opts.edge: how thick a leaf seen side-on looks.
-   * opts.style: 'wood' | 'iron'; opts.sounds: { open, shut, slam } sound names.
+   * opts.style: 'wood' | 'iron' | 'stone' | 'lava' | 'metal'; opts.sounds: { open, shut, slam } sound names.
+   * opts.openRate / closeRate: how fast a door opens and swings back shut (of the way, per second).
    */
-  constructor(list, { reach = 84, height = 54, edge = 4, style = 'wood', sounds = {} } = {}) {
+  constructor(list, { reach = 84, height = 54, edge = 4, style = 'wood', sounds = {}, openRate = 3.2, closeRate = 0.65 } = {}) {
     this.doors = list.map((d) => ({ ...d, open: 0, dir: 1, idle: 0, locked: false, slam: 0 }));
     this.reach = reach;
     this.height = height;
     this.edge = edge;   // how thick a leaf looks when seen side-on
     this.style = style;
+    this.openRate = openRate;
+    this.closeRate = closeRate;
     this.sounds = { open: 'uiClick', ...sounds };
   }
 
@@ -72,6 +75,8 @@ class SwingDoors {
       dr.slam -= dt;
       // the ruins' stone doors: how far they moved last step (rock and dust while moving, a thud as they settle)
       if (this.style === 'stone') { this.stoneFx(dr, world, dr.lastOpen ?? dr.open, dr.open); dr.lastOpen = dr.open; }
+      // the factory's blast doors: steam as the bolts let go, sparks from the tracks, a clank as they meet the stops
+      if (this.style === 'metal') { this.metalFx(dr, world, dr.lastOpen ?? dr.open, dr.open); dr.lastOpen = dr.open; }
       // the fortress's lava curtains: which way the flow is going (stopping or starting again), and its splash and steam
       if (this.style === 'lava') {
         const prev = dr.lastOpen ?? dr.open;
@@ -102,13 +107,13 @@ class SwingDoors {
         // only pick the swing direction from shut, so a door never flips through someone
         if (dr.open < 0.05) dr.dir = dr.ns ? (near.x < dr.x ? 1 : -1) : (near.y < dr.y ? 1 : -1);
         if (dr.open === 0) this.sound(this.sounds.open, dr, world);
-        dr.open = Math.min(1, dr.open + dt * 3.2);
+        dr.open = Math.min(1, dr.open + dt * this.openRate);
         dr.idle = 0;
       } else {
         dr.idle += dt;
         if (dr.idle > 0.6 && dr.open > 0) {
           if (dr.open === 1) this.sound(this.sounds.open, dr, world);   // creaks as it starts to swing back
-          dr.open = Math.max(0, dr.open - dt * 0.65);
+          dr.open = Math.max(0, dr.open - dt * this.closeRate);
           if (dr.open === 0) this.sound(this.sounds.shut, dr, world);
         }
       }
@@ -145,6 +150,7 @@ class SwingDoors {
       }
       if (this.style === 'stone') { items.push(...this.stoneDrawables(dr)); continue; }
       if (this.style === 'lava') { items.push(...this.lavaDrawables(dr)); continue; }
+      if (this.style === 'metal') { items.push(...this.metalDrawables(dr)); continue; }
       // eased swing with a little overshoot when it bangs open
       const k = dr.open;
       const e = k < 1 ? 1 - (1 - k) ** 3 + Math.sin(k * Math.PI) * 0.06 : 1;
@@ -552,6 +558,344 @@ class SwingDoors {
         world.effects.burst(p.x, p.y - H + 12, { count: 3, colors: ['#ff9a80', '#e8281a'], speed: [10, 40], gravity: 200, life: [0.3, 0.6], size: [1, 2] });
       }
     }
+  }
+
+  // ---------- the Robot Factory's doors: bulky steel blast doors worked by a mechanism ----------
+
+  /**
+   * Where a blast door is in its cycle, from dr.open: first its locking bolts draw back out of the seam (bolt 0-1),
+   * then the two heavy halves slide apart into the frame (slide 0-1, eased: slow to start, slow to stop).
+   */
+  static metalPhase(k) {
+    const bolt = clamp(k / 0.25, 0, 1);
+    const u = clamp((k - 0.25) / 0.75, 0, 1);
+    return { bolt, slide: u * u * (3 - 2 * u), moving: k > 0 && k < 1 };
+  }
+
+  /** The red warning lamp's glow: steady red while sealed, flashing while the door moves, dim at rest. */
+  static metalLamp(dr) {
+    const t = performance.now() / 1000;
+    if (dr.locked && dr.open === 0) return { color: '#ff3a2a', glow: 0.6 + Math.sin(t * 6) * 0.3 };
+    if (dr.open > 0 && dr.open < 1) return Math.floor(t * 8) % 2 ? { color: '#ffb02e', glow: 0.9 } : { color: '#7a1010', glow: 0.1 };
+    return { color: '#7a1010', glow: 0.12 };
+  }
+
+  /** A cog (r px) at (x, y), turned by `a` (the door's mechanism: it turns while the door moves). */
+  drawCog(ctx, x, y, r, a) {
+    const S = FA.steel;
+    for (let i = 0; i < 8; i++) {
+      const b = a + (i / 8) * TAU;
+      ctx.fillStyle = OUTLINE;
+      ctx.fillRect(Math.round(x + Math.cos(b) * r) - 2, Math.round(y + Math.sin(b) * r) - 2, 4, 4);
+      ctx.fillStyle = S[4];
+      ctx.fillRect(Math.round(x + Math.cos(b) * r) - 1, Math.round(y + Math.sin(b) * r) - 1, 2, 2);
+    }
+    PFX.disc(ctx, x, y, r, r, OUTLINE, 1);
+    PFX.disc(ctx, x, y, r - 1, r - 1, S[3], 1);
+    PFX.disc(ctx, x - 1, y - 1, r * 0.5, r * 0.5, S[5], 1);
+    ctx.fillStyle = OUTLINE;
+    ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, 2, 2);
+  }
+
+  /**
+   * One half of a blast door seen face on: a slab of riveted steel x0..x1 from y0 down to the floor at y1, ribbed,
+   * lit down its left, warning stripes along the edge that meets the other half (`seam`: -1 its left edge, 1 its
+   * right), and a hydraulic ram housing low on it.
+   */
+  drawBlastHalf(ctx, x0, y0, x1, y1, seam, sealed) {
+    const S = FA.steel;
+    const G = FA.gun;
+    const w = x1 - x0;
+    const h = y1 - y0;
+    ctx.fillStyle = OUTLINE;
+    ctx.fillRect(x0, y0, w, h);
+    ctx.fillStyle = S[3];
+    ctx.fillRect(x0 + 1, y0 + 1, w - 2, h - 2);
+    ctx.fillStyle = S[5];
+    ctx.fillRect(x0 + 1, y0 + 1, 2, h - 2);
+    ctx.fillRect(x0 + 1, y0 + 1, w - 2, 1);
+    ctx.fillStyle = S[1];
+    ctx.fillRect(x1 - 3, y0 + 1, 2, h - 2);
+    // heavy horizontal ribs, each with a lit top and a rivet at either end
+    for (let y = y0 + 8; y < y1 - 6; y += 11) {
+      ctx.fillStyle = S[2];
+      ctx.fillRect(x0 + 3, y, w - 6, 3);
+      ctx.fillStyle = S[4];
+      ctx.fillRect(x0 + 3, y, w - 6, 1);
+      ctx.fillStyle = S[6];
+      ctx.fillRect(x0 + 4, y + 1, 1, 1);
+      ctx.fillRect(x1 - 6, y + 1, 1, 1);
+    }
+    // hazard stripes down the meeting edge
+    const ex = seam > 0 ? x1 - 9 : x0 + 1;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(ex, y0 + 1, 8, h - 2);
+    ctx.clip();
+    for (let y = y0 - 8; y < y1 + 8; y += 8) {
+      ctx.fillStyle = '#e8b020';
+      ctx.beginPath();
+      ctx.moveTo(ex, y);
+      ctx.lineTo(ex + 8, y - 6);
+      ctx.lineTo(ex + 8, y - 2);
+      ctx.lineTo(ex, y + 4);
+      ctx.fill();
+    }
+    ctx.restore();
+    ctx.fillStyle = sealed ? FA.red[3] : G[0];
+    ctx.fillRect(seam > 0 ? x1 - 1 : x0, y0 + 1, 1, h - 2);   // the seam glows red while the room is sealed
+    // the ram housing low on the panel
+    const hx = Math.round(seam > 0 ? x0 + w * 0.3 : x0 + w * 0.7) - 5;
+    ctx.fillStyle = OUTLINE;
+    ctx.fillRect(hx - 1, y1 - 17, 12, 11);
+    ctx.fillStyle = G[2];
+    ctx.fillRect(hx, y1 - 16, 10, 9);
+    ctx.fillStyle = G[4];
+    ctx.fillRect(hx, y1 - 16, 10, 1);
+    ctx.fillStyle = sealed ? FA.red[4] : FA.red[2];
+    ctx.fillRect(hx + 4, y1 - 13, 2, 2);
+  }
+
+  /**
+   * A blast door in a doorway: a steel frame (housings either side the halves slide into, a lintel over them with
+   * the mechanism's cogs and a warning lamp) and the two halves. Shut, bolts lock them together across the seam.
+   * Front on, the halves slide left and right; in a side wall, seen edge on, along the wall.
+   */
+  metalDrawables(dr) {
+    const items = [];
+    const ph = SwingDoors.metalPhase(dr.open);
+    const sealed = dr.locked && dr.open === 0;
+    if (dr.ns) {
+      items.push({ y: dr.b + 7, draw: (ctx) => this.drawMetalSide(ctx, dr, ph, sealed) });
+      return items;
+    }
+    const H = this.height;
+    const floor = Math.round(dr.y + 8);
+    const top = floor - H + 12;
+    const a = Math.round(dr.a);
+    const b = Math.round(dr.b);
+    const half = (b - a) / 2;
+    const jolt = dr.slam > 0 ? Math.round(Math.sin(dr.slam * 60) * dr.slam * 3) : 0;
+    items.push({ y: dr.y + 6, draw: (ctx) => this.drawMetalFrame(ctx, dr, ph) });
+    items.push({
+      y: floor - 1,
+      draw: (ctx) => {
+        // the floor track the halves run in
+        ctx.fillStyle = '#0c0d10';
+        ctx.fillRect(a, floor - 3, b - a, 5);
+        ctx.fillStyle = '#3e424b';
+        ctx.fillRect(a, floor - 3, b - a, 1);
+        if (ph.slide >= 1) return;
+        // the halves, sliding out of sight into the housings either side; a judder as the bolts let go
+        const off = Math.round(ph.slide * half);
+        const lift = ph.bolt > 0 && ph.bolt < 1 ? Math.round(Math.sin(ph.bolt * 40)) : 0;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(a, top - 4, b - a, floor - top + 8);
+        ctx.clip();
+        const mid = Math.round(a + half);
+        this.drawBlastHalf(ctx, a - off + jolt, top + lift, mid - off + jolt, floor, 1, sealed);
+        this.drawBlastHalf(ctx, mid + off + jolt, top - lift, b + off + jolt, floor, -1, sealed);
+        // the locking bolts across the seam, drawing back into the halves as it unlocks
+        if (ph.slide === 0) {
+          const len = Math.round(10 * (1 - ph.bolt));
+          for (const k of [0.22, 0.5, 0.78]) {
+            const y = Math.round(top + (floor - top) * k);
+            if (len > 0) {
+              ctx.fillStyle = OUTLINE;
+              ctx.fillRect(mid - len - 1, y - 2, len * 2 + 2, 5);
+              ctx.fillStyle = sealed ? FA.red[4] : FA.steel[5];
+              ctx.fillRect(mid - len, y - 1, len * 2, 3);
+            }
+          }
+          if (sealed) {
+            ctx.globalCompositeOperation = 'lighter';
+            PFX.glow(ctx, mid, (top + floor) / 2, 14, '255, 50, 30', 0.35 + Math.sin(performance.now() / 160) * 0.15, 2, 30);
+          }
+        }
+        ctx.restore();
+      },
+    });
+    return items;
+  }
+
+  /**
+   * The blast door's frame, front on: a steel housing standing against the wall either side of the opening (the
+   * halves slide into them), the lintel across the top with hazard stripes, a cog turning at either end while it
+   * moves, and the warning lamp over the middle.
+   */
+  drawMetalFrame(ctx, dr, ph) {
+    const S = FA.steel;
+    const H = this.height;
+    const floor = Math.round(dr.y + 8);
+    const top = floor - H - 2;
+    const jolt = dr.slam > 0 ? Math.round(Math.sin(dr.slam * 60) * dr.slam * 3) : 0;
+    const plate = (x, y, w, h) => {
+      ctx.fillStyle = OUTLINE;
+      ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
+      ctx.fillStyle = S[2];
+      ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = S[4];
+      ctx.fillRect(x, y, 2, h);
+      ctx.fillStyle = S[1];
+      ctx.fillRect(x + w - 2, y, 2, h);
+      for (let yy = y + 8; yy < y + h - 4; yy += 12) { ctx.fillStyle = S[6]; ctx.fillRect(x + 4, yy, 1, 1); ctx.fillRect(x + w - 5, yy, 1, 1); }
+    };
+    // the housings the halves slide into, with a hydraulic piston up each
+    for (const x of [Math.round(dr.a - 14), Math.round(dr.b)]) {
+      plate(x, top + 8 + jolt, 14, floor - top - 8);
+      const ext = Math.round(ph.slide * 10);
+      ctx.fillStyle = OUTLINE;
+      ctx.fillRect(x + 4, top + 18 + jolt, 6, 26 + ext);
+      ctx.fillStyle = FA.gun[2];
+      ctx.fillRect(x + 5, top + 19 + jolt, 4, 14);
+      ctx.fillStyle = S[6];
+      ctx.fillRect(x + 6, top + 33 + jolt, 2, 10 + ext);   // the polished rod, sliding out as it opens
+    }
+    // the lintel, right across and on over the walls either side
+    const lx = Math.round(dr.a - 22);
+    const lw = Math.round(dr.b - dr.a + 44);
+    ctx.fillStyle = OUTLINE;
+    ctx.fillRect(lx - 1, top - 1 + jolt, lw + 2, 16);
+    ctx.fillStyle = S[3];
+    ctx.fillRect(lx, top + jolt, lw, 14);
+    ctx.fillStyle = S[5];
+    ctx.fillRect(lx, top + jolt, lw, 2);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(lx + 14, top + 5 + jolt, lw - 28, 6);
+    ctx.clip();
+    for (let x = lx + 8; x < lx + lw; x += 10) {
+      ctx.fillStyle = '#e8b020';
+      ctx.beginPath();
+      ctx.moveTo(x, top + 11 + jolt);
+      ctx.lineTo(x + 6, top + 5 + jolt);
+      ctx.lineTo(x + 11, top + 5 + jolt);
+      ctx.lineTo(x + 5, top + 11 + jolt);
+      ctx.fill();
+    }
+    ctx.restore();
+    ctx.fillStyle = S[1];
+    ctx.fillRect(lx, top + 13 + jolt, lw, 1);
+    // the mechanism's cogs at either end, turning while it moves
+    const turn = dr.open * 9;
+    this.drawCog(ctx, lx + 7, top + 7 + jolt, 6, turn);
+    this.drawCog(ctx, lx + lw - 7, top + 7 + jolt, 6, -turn);
+    // the warning lamp over the middle
+    const kx = Math.round((dr.a + dr.b) / 2);
+    const L = SwingDoors.metalLamp(dr);
+    ctx.fillStyle = OUTLINE;
+    ctx.fillRect(kx - 7, top - 7 + jolt, 14, 10);
+    ctx.fillStyle = S[2];
+    ctx.fillRect(kx - 6, top - 6 + jolt, 12, 8);
+    ctx.fillStyle = L.color;
+    ctx.fillRect(kx - 4, top - 5 + jolt, 8, 5);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+    ctx.fillRect(kx - 3, top - 5 + jolt, 2, 1);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    PFX.glow(ctx, kx, top - 3 + jolt, 16, L.color === '#ffb02e' ? '255, 170, 40' : '255, 50, 30', L.glow);
+    ctx.restore();
+  }
+
+  /**
+   * A blast door in a side wall, seen edge on: a slot along the floor, the two thick halves sliding apart along it
+   * into the walls, a steel beam over the top of the opening with the warning lamp on it.
+   */
+  drawMetalSide(ctx, dr, ph, sealed) {
+    const S = FA.steel;
+    const H = this.height;
+    const x = Math.round(dr.x);
+    const a = Math.round(dr.a + 8);
+    const b = Math.round(dr.b + 8);
+    const half = (b - a) / 2;
+    const drop = H - 10;
+    const jolt = dr.slam > 0 ? Math.round(Math.sin(dr.slam * 60) * dr.slam * 3) : 0;
+    // the floor slot
+    ctx.fillStyle = '#0c0d10';
+    ctx.fillRect(x - 8, a, 16, b - a);
+    ctx.fillStyle = '#3e424b';
+    ctx.fillRect(x - 8, a, 1, b - a);
+    if (ph.slide < 1) {
+      const off = Math.round(ph.slide * half);
+      const mid = Math.round(a + half);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x - 10, a - drop - 4, 20, b - a + drop + 6);
+      ctx.clip();
+      const slab = (y0, y1, edgeTop) => {
+        // the slab edge on: its thick top face and the side we see, ribbed, stripes on the edge that meets the other
+        ctx.fillStyle = OUTLINE;
+        ctx.fillRect(x - 8, y0 - drop - 1, 16, y1 - y0 + drop + 1);
+        ctx.fillStyle = S[3];
+        ctx.fillRect(x - 7, y0 - drop, 14, y1 - y0 + drop - 1);
+        ctx.fillStyle = S[5];
+        ctx.fillRect(x - 7, y0 - drop, 2, y1 - y0 + drop - 1);
+        ctx.fillStyle = S[1];
+        ctx.fillRect(x + 5, y0 - drop, 2, y1 - y0 + drop - 1);
+        ctx.fillStyle = S[2];
+        for (let yy = y0 - drop + 8; yy < y1 - 4; yy += 10) ctx.fillRect(x - 5, yy, 10, 2);
+        const ey = edgeTop ? y0 - drop : y1 - 6;
+        for (let i = 0; i < 4; i++) { ctx.fillStyle = i % 2 ? '#1a1a1e' : '#e8b020'; ctx.fillRect(x - 7 + i * 3.5, ey, 3.5, 5); }
+        if (sealed) { ctx.fillStyle = FA.red[3]; ctx.fillRect(x - 7, edgeTop ? y0 - drop : y1 - 2, 14, 1); }
+      };
+      slab(a - off + jolt, mid - off + jolt, false);
+      slab(mid + off + jolt, b + off + jolt, true);
+      ctx.restore();
+    }
+    // the beam over the opening
+    const ty = a - H + jolt;
+    const len = b - a;
+    ctx.fillStyle = OUTLINE;
+    ctx.fillRect(x - 10, ty - 1, 20, len + 12);
+    ctx.fillStyle = S[3];
+    ctx.fillRect(x - 9, ty, 18, len + 10);
+    ctx.fillStyle = S[5];
+    ctx.fillRect(x - 9, ty, 2, len + 10);
+    for (let yy = ty + 6; yy < ty + len + 8; yy += 10) { ctx.fillStyle = '#e8b020'; ctx.fillRect(x - 6, yy, 12, 3); ctx.fillStyle = '#1a1a1e'; ctx.fillRect(x - 6, yy + 3, 12, 2); }
+    const L = SwingDoors.metalLamp(dr);
+    const ly = Math.round(ty + len / 2 + 4);
+    ctx.fillStyle = OUTLINE;
+    ctx.fillRect(x - 5, ly - 4, 10, 8);
+    ctx.fillStyle = L.color;
+    ctx.fillRect(x - 4, ly - 3, 8, 6);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    PFX.glow(ctx, x, ly, 14, L.color === '#ffb02e' ? '255, 170, 40' : '255, 50, 30', L.glow);
+    ctx.restore();
+  }
+
+  /**
+   * The blast doors' mechanism at work (visual only): steam hissing out of the seam as the bolts let go, sparks
+   * from the track while the halves slide, and a heavy clank (sparks, a puff of dust, a bump of the camera
+   * nearby) as they hit the stops, open or shut.
+   */
+  metalFx(dr, world, prev, now) {
+    const along = (u) => (dr.ns ? { x: dr.x + vrand(-6, 6), y: lerp(dr.a, dr.b, u) + 8 } : { x: lerp(dr.a, dr.b, u), y: dr.y + 8 });
+    const H = this.height;
+    const p0 = SwingDoors.metalPhase(prev);
+    const p1 = SwingDoors.metalPhase(now);
+    if (prev === 0 && now > 0) {
+      // the bolts let go: a hiss of steam out of the seam, top to bottom
+      for (let i = 0; i < 4; i++) {
+        const p = along(0.5);
+        world.effects.smoke(p.x + (dr.ns ? 0 : vrand(-3, 3)), p.y - (dr.ns ? 0 : vrand(6, H - 16)), { count: 1, radius: 7, life: 0.8, rise: 22, colors: ['#8a909a', '#c8ccd4', '#e8ecf0'] });
+      }
+    }
+    if (p0.bolt < 1 && p1.bolt >= 1) this.sound('blockClang', dr, world);   // unbolted: the halves start to move
+    if (p1.moving && p1.slide > 0 && vrand(0, 1) < 0.35) {
+      const p = along(vrand(0, 1) < 0.5 ? 0.05 : 0.95);
+      world.effects.burst(p.x, p.y - 2, { count: 1, colors: ['#ffe0a0', '#ff8a3a', '#ffffff'], speed: [30, 90], up: 40, gravity: 300, life: [0.15, 0.3], size: [1, 2] });
+    }
+    const landed = (prev > 0 && now === 0) || (prev < 1 && now === 1);
+    if (!landed) return;
+    for (let i = 0; i <= 4; i++) {
+      const p = along(now === 0 ? 0.5 : i / 4);
+      world.effects.burst(p.x, p.y - 4, { count: 3, colors: ['#ffe0a0', '#ff8a3a', '#c8ccd4'], speed: [30, 110], up: 40, gravity: 300, life: [0.15, 0.35], size: [1, 2] });
+    }
+    world.effects.smoke(along(0.5).x, along(0.5).y, { count: 2, radius: 10, life: 0.7, rise: 10, colors: ['#3a3e46', '#5a5e66', '#8a909a'] });
+    const me = world.localPlayer;
+    if (me && SwingDoors.distTo(dr, me.x, me.y) < 260) world.shake(2, 0.12);
   }
 
   drawLeaf(ctx, hx, hy, ex, ey) {

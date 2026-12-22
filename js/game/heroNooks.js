@@ -80,6 +80,11 @@ const HERO_NOOKS = {
     props: [['crate', 2.0, 0.1], ['barrel', -1.6, -0.6], ['hayBale', -2.6, 0.7], ['sacks', 2.9, -0.7], ['barrel', 3.0, 1.4], ['bench', -1.2, 1.8]],
     rug: ['#24160c', '#5e3c22', '#c0342a', '#82562e'],
   },
+  engineer: {
+    at: heroSpot(3, 2),
+    props: [['workbench', 1.3, 0.15], ['crate', -2.2, -0.5], ['barrel', 2.9, -0.6], ['anvil', -1.6, 1.6], ['crate', 2.6, 1.6], ['sacks', -2.8, 1.0]],
+    rug: ['#0e2a2e', '#1e5a62', '#ffc030', '#2e8088'],
+  },
 };
 
 const HeroNooks = {
@@ -588,6 +593,44 @@ const HeroNooks = {
         PFX.glow(ctx, x + 23, y - 16, 10, '255, 200, 90', 1);
         ctx.restore();
       }
+    }));
+    return pieces;
+  },
+
+  /**
+   * The engineer tinkers with a little turret on the floor: a few taps of the hammer (sparks off it),
+   * then it swivels round, test-firing a shot or two, and she nods at it.
+   */
+  engineer(x, y, t, away) {
+    const T = CONFIG.tileSize;
+    const c = t % 6;
+    const tx = x + 1.3 * T;
+    const ty = Math.round(y + 0.15 * T) - 22;
+    const hammering = !away && c < 3;
+    const testing = c >= 3.4 && c < 5;
+    const pieces = [
+      this.piece(Math.round(y + 0.15 * T) + 1, (ctx) => {
+        // a turret standing on her workbench
+        const base = Sprites.items.engBuilds.turret[0];
+        const head = Sprites.items.engTurretHeads[0];
+        ctx.drawImage(base, Math.round(tx - base.width / 2), ty - base.height + 4);
+        const a = testing ? Math.sin((c - 3.4) * 5) * 0.6 : 0;
+        drawRotated(ctx, head, tx, ty - base.height + 10, 6, Math.round(head.height / 2), a);
+        if (testing && Math.sin(t * 30) > 0.6) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          PFX.glow(ctx, tx + Math.cos(a) * 20, ty - base.height + 10 + Math.sin(a) * 20, 8, '255, 200, 90', 1);
+          ctx.restore();
+        }
+        if (hammering && (c % 0.75) < 0.15) this.sparks(ctx, tx - 6, ty - 14, t, 6, -Math.PI / 2, 1.3, 12, ['#ffffff', '#ffe680']);
+      }),
+    ];
+    if (away) return pieces;
+    pieces.push(this.piece(y, (ctx) => {
+      this.hero('engineer', x, y, t);
+      const swing = hammering ? Math.max(0, Math.sin((c % 0.75) / 0.75 * TAU)) : 0;
+      if (hammering) this.held('engHammer', x + 9, y - 15, -1.6 + swing * 2.2);
+      else this.held('nailGun', x + 9, y - 15, -0.35);
     }));
     return pieces;
   },

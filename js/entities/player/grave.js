@@ -22,6 +22,7 @@ const HERO_GRAVE = {
     rocketeer: ['#46562c', '#8aa050'], baker: ['#b05a78', '#ffa8c0'], cardmaster: ['#2a2a3a', '#d03a4a'],
     paladin: ['#a07a24', '#fbe796'],
     gunslinger: ['#5e3c22', '#c0342a'],
+    engineer: ['#1e5a62', '#ffc030'],
   },
 };
 

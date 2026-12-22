@@ -1,9 +1,8 @@
 // The Fiery Fortress's set dressing and hazards (see FloorDecor): iron braziers, war banners,
-// obsidian spikes, bones, lavafalls pouring down the walls into basins, and the open fires that
-// burn up out of vents in the floor. The braziers and basins have small solid bases (DECOR_POSTS);
-// the rest is walkable - the open fires too, which is what makes them dangerous, so each is drawn
-// to be seen: tall roaring flames over a glowing grate, a pool
-// of firelight, embers and smoke.
+// obsidian spikes, bones and lavafalls pouring down the walls into basins. The braziers and basins
+// have small solid bases (DECOR_POSTS); the rest is walkable. (Open fires burning up out of floor
+// vents are still supported - 'openFire': drawn, lit and burning whoever stands in one - but no
+// room places them any more.)
 //
 // Hazards (simulation, every step; see DungeonRun.update): an open fire sets whoever stands in it
 // on fire (the slow, light burn: CONFIG.run.fire); lava - the pools and channels in the rooms -
@@ -71,18 +70,13 @@ const FortressDecor = {
         return true;
       default:
         // the fortress's halls: braziers in the corners, banners, obsidian and bones along the walls,
-        // a lavafall or two, and open fires burning up out of the floor in the fight rooms
+        // and a lavafall or two
         fd.dressRoom(r, {
           light: 'fortBrazier',
           wall: [['fortBanner'], ['obsidian'], ['fortBones'], ['fortBanner']],
           floor: [['fortBones'], ['obsidian']],
         });
         this.lavafalls(fd, r, r.type === 'combat' ? 2 : 1);
-        if (['combat', 'survival', 'defend'].includes(r.type)) {
-          // combat rooms have no spike traps here: more open fires instead
-          const [lo, hi] = r.type === 'combat' ? CONFIG.run.fire.combatFires : CONFIG.run.fire.fires;
-          for (let i = 0, n = randInt(lo, hi); i < n; i++) fd.add('openFire', fd.spot(r, { minGap: 70 }));
-        }
         return true;
     }
   },
@@ -104,14 +98,14 @@ const FortressDecor = {
   },
 
   /**
-   * The worm's arena: braziers round the great sigil in its floor, banners on the walls, open fires in a
-   * wide ring (so there's ground to fight on in the middle, where it bursts up), bones and obsidian about.
+   * The worm's arena: braziers in a wide ring round the great sigil in its floor, banners on the walls,
+   * bones and obsidian about.
    */
   wormArena(fd, r) {
     const T = fd.floor.T;
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * TAU + Math.PI / 8;
-      fd.add(i % 2 ? 'openFire' : 'fortBrazier', { x: r.cx + Math.cos(a) * 9.2 * T, y: r.cy + Math.sin(a) * 6 * T + 0.5 * T });
+      fd.add('fortBrazier', { x: r.cx + Math.cos(a) * 9.2 * T, y: r.cy + Math.sin(a) * 6 * T + 0.5 * T });
     }
     for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
       fd.add('fortBanner', { x: r.cx + sx * 12.5 * T, y: r.cy + sy * 5.6 * T + 0.6 * T }, { facing: -sx });

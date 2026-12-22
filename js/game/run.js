@@ -251,6 +251,7 @@ class DungeonRun {
   static bossTheme(type) {
     if (type === 'golem' || type === 'guardian') return 'ruins';
     if (type === 'flameworm' || type === 'dragonLord') return 'fortress';
+    if (type === 'bomb3r') return 'factory';
     return ['queen', 'king', 'prince', 'princess'].includes(type) ? 'castle' : 'graveyard';
   }
 
@@ -337,6 +338,15 @@ class DungeonRun {
     this.shopStates = {};
     const f = w.dungeon;
     for (const r of f.rooms) {
+      // the endless arena: each of its blocks is laid out as if it were a fight room of its own
+      if (r.arena) {
+        const zones = this.arenaZones(r);
+        for (const z of zones) this.addLayout(z);
+        if (this.themeId !== 'fortress') for (const z of zones) this.addSpikes(z);
+        this.addProps(r);
+        if (this.themeId === 'fortress') for (const z of zones) this.addLava(z);
+        continue;
+      }
       if (CONFIG.run.cover.rooms.includes(r.type)) this.addLayout(r);
       if (r.type === 'boss' && this.bossType === 'king') this.solidThrone(r);
       if (r.type === 'boss' && this.bossType === 'princess') this.studyCover(r);
@@ -345,6 +355,7 @@ class DungeonRun {
       if (r.type === 'boss' && this.bossType === 'golem') this.guardianCover(r);
       if (r.type === 'boss' && this.bossType === 'guardian') this.crystalCover(r);
       if (r.type === 'boss' && this.bossType === 'flameworm') this.wormCover(r);
+      if (r.type === 'boss' && this.bossType === 'bomb3r') this.bayCover(r);
       if (r.type === 'boss' && this.bossType === 'dragonLord') DragonArena.build(this, r);
       if (r.type === 'boss' && this.bossType === 'king') this.throneHallPillars(r);
       if (r.type === 'combat' && this.themeId !== 'fortress') this.addSpikes(r);   // (the fortress has more open fires instead)
@@ -361,7 +372,11 @@ class DungeonRun {
     const iron = this.themeId === 'graveyard';
     const stone = this.themeId === 'ruins';
     const lava = this.themeId === 'fortress';
-    this.doors = new SwingDoors(leaves, iron
+    // (the factory's are bulky steel blast doors that unbolt and slide apart: slower, heavier)
+    const metal = this.themeId === 'factory';
+    this.doors = new SwingDoors(leaves, metal
+      ? { reach: 80, height: 76, style: 'metal', openRate: 1.6, closeRate: 0.8, sounds: { open: 'rocketReload', shut: 'gateClang', slam: 'gateClang' } }
+      : iron
       ? { reach: 72, height: 70, edge: 8, style: 'iron', sounds: { open: 'gateCreak', shut: 'gateShut', slam: 'gateClang' } }
       : stone
         ? { reach: 72, height: 78, style: 'stone', sounds: { open: 'graveRumble', shut: 'stomp', slam: 'stomp' } }
@@ -414,7 +429,7 @@ class DungeonRun {
     }
     if (this.endless) {
       const boss = !!this.bossType;
-      w.banner(`${this.theme.name.toUpperCase()} - ${this.levelLabel}`, boss ? 'The boss is coming' : 'Defeat every wave', 3);
+      w.banner(`${this.theme.name.toUpperCase()} - ${this.levelLabel}`, boss ? 'The boss is coming' : `Survive ${CONFIG.endless.timed.duration} seconds`, 3);
       return;   // (endless runs aren't saved yet: Phase 5)
     }
     const lines = this.theme.stageLines || ['Clear the rooms and find the boss', 'The enemies grow stronger', 'The enemies grow stronger'];
@@ -466,6 +481,7 @@ class DungeonRun {
   /** Between floors: everything of the last one goes (enemies, shots, pickups, hazards...), and the followers are made whole. */
   clearWorld() {
     const w = this.world;
+    for (const p of w.players) p.packAll?.(w);   // (the Engineer's builds come along, packed up)
     w.enemies = [];
     w.enemyProjectiles = [];
     w.playerProjectiles = [];
@@ -501,15 +517,61 @@ class DungeonRun {
     return choose([...all]);
   }
 
-  /** Endless: enemies in each of the arena's waves (more as the run goes on, up to a cap). */
-  endlessPerWave() {
-    const P = CONFIG.endless.perWave;
-    return Math.min(P.max, Math.floor(P.base + P.growth * this.endlessN)) + randInt(0, P.random);
+  /** Endless: one of the timed arena's numbers this round (CONFIG.endless.timed[key]: base + growth * n, capped). */
+  endlessTimed(key) {
+    const P = CONFIG.endless.timed[key];
+    const v = P.base + P.growth * this.endlessN;
+    return P.min !== undefined ? Math.max(P.min, v) : Math.min(P.max, v);
+  }
+
+  /** Endless: the arena's fight begins: the first lot are there at once, the rest keep coming until the time's up. */
+  startTimedArena(r) {
+    const C = CONFIG.endless.timed;
+    r.timeLeft = C.duration;
+    r.timeTotal = C.duration;
+    r.spawnTimer = this.endlessTimed('every');
+    r.healTimer = C.waveBreakerEvery;
+    this.spawnArena(r, Math.round(this.endlessTimed('start') * this.world.playerScale.count));
+  }
+
+  /** Endless: up to n more enemies in the arena (never past this round's most alive at once). */
+  spawnArena(r, n) {
+    const w = this.world;
+    const max = Math.round(this.endlessTimed('maxAlive') * w.playerScale.count);
+    const alive = w.enemies.filter((e) => !e.dead && !e.secret);
+    // heavy enemies are capped by how many are up right now (the per-wave caps, read as at once)
+    const counts = {};
+    for (const e of alive) counts[e.type] = (counts[e.type] || 0) + 1;
+    n = Math.min(n, max - alive.length - w.pendingSpawns);
+    for (let i = 0; i < n; i++) this.spawnIn(r, this.pickEnemy(counts));
+  }
+
+  /** Endless, every frame of an arena fight: the clock, the stream of enemies, and Wave Breaker. */
+  updateTimedArena(r, dt) {
+    const w = this.world;
+    const C = CONFIG.endless.timed;
+    r.timeLeft -= dt;
+    r.healTimer -= dt;
+    if (r.healTimer <= 0) {
+      r.healTimer += C.waveBreakerEvery;
+      Endless.onWaveCleared(this);
+    }
+    if (r.timeLeft <= 0) {
+      this.banishEnemies();
+      this.finish(r);
+      return;
+    }
+    r.spawnTimer -= dt;
+    const alive = w.enemies.filter((e) => !e.dead && !e.secret).length + w.pendingSpawns;
+    if (alive < C.low * w.playerScale.count) r.spawnTimer = Math.min(r.spawnTimer, 0);
+    if (r.spawnTimer > 0) return;
+    r.spawnTimer = this.endlessTimed('every');
+    this.spawnArena(r, Math.round(this.endlessTimed('perSpawn') * w.playerScale.count));
   }
 
   /**
-   * Endless boss fights, every frame: a weak monster joins in now and then (CONFIG.endless.bossAdds), never
-   * more than a few up at once, the boss's own minions included: when it calls its own, these hold back.
+   * Endless boss fights, every frame: groups of weak monsters keep joining in (CONFIG.endless.bossAdds), more
+   * each stage, up to a cap that counts the boss's own minions too: when it calls its own, these hold back.
    * They go when the boss does.
    */
   updateBossAdds(r, dt) {
@@ -527,20 +589,25 @@ class DungeonRun {
     r.addTimer -= dt;
     // the second phase (the Flameworm's is its split) is busier on its own: fewer, further apart
     const late = b.phase >= 2 || b.split ? 1 : 0;
-    const max = Math.round(A.max[late] * w.playerScale.count);
-    if (w.enemies.filter((e) => !e.dead).length + w.pendingSpawns >= max) {
+    const deeper = this.endless.stage - 1;   // (later stages send bigger swarms)
+    const max = Math.round(Math.min(A.maxCap[late], A.max[late] + A.maxGrowth * deeper) * w.playerScale.count);
+    const up = w.enemies.filter((e) => !e.dead).length + w.pendingSpawns;
+    if (up >= max) {
       r.addTimer = Math.max(r.addTimer, A.rest);
       return;
     }
     if (r.addTimer > 0) return;
     r.addTimer = A.every[late];
-    this.spawnIn(r, choose(A.types[this.themeId]), (e) => {
-      e.bossAdd = true;
-      e.maxHp = Math.max(1, Math.round(e.maxHp * A.hp));
-      e.hp = e.maxHp;
-      e.speed *= A.speed;
-      e.cfg = scaleBossDamage(e.cfg, A.damage);
-    });
+    const group = Math.round(Math.min(A.groupMax[late], A.group[late] + A.groupGrowth * deeper) * w.playerScale.count);
+    for (let i = 0; i < Math.min(group, max - up); i++) {
+      this.spawnIn(r, choose(A.types[this.themeId]), (e) => {
+        e.bossAdd = true;
+        e.maxHp = Math.max(1, Math.round(e.maxHp * A.hp));
+        e.hp = e.maxHp;
+        e.speed *= A.speed;
+        e.cfg = scaleBossDamage(e.cfg, A.damage);
+      });
+    }
   }
 
   /** Endless, every frame: the arena's countdown to its first wave, and the break after a cleared round. */
@@ -752,8 +819,12 @@ class DungeonRun {
     const R = CONFIG.run;
     switch (r.type) {
       case 'combat':
+        if (r.arena) {
+          this.startTimedArena(r);
+          break;
+        }
         r.wave = 0;
-        r.waves = r.arena ? randInt(CONFIG.endless.waves[0], CONFIG.endless.waves[1]) : R.combat.waves[s];
+        r.waves = R.combat.waves[s];
         if (!this.wakeRoom(r)) this.spawnWave(r);
         break;
       case 'defend':
@@ -1062,8 +1133,8 @@ class DungeonRun {
     const allDead = !w.enemies.some((e) => !e.secret) && w.pendingSpawns === 0;
     switch (r.type) {
       case 'combat':
+        if (r.arena) return this.updateTimedArena(r, dt);   // (endless: a timed fight)
         if (!allDead) return;
-        if (r.arena) Endless.onWaveCleared(this);   // (Wave Breaker)
         if (r.wave < r.waves) this.spawnWave(r);
         else this.finish(r);
         break;
@@ -1127,9 +1198,24 @@ class DungeonRun {
     const f = this.floor;
     // somewhere in the room, away from every hero
     const tooClose = (pt) => w.heroes.some((p) => dist(pt.x, pt.y, p.x, p.y) < 170);
+    // (the endless arena is huge: new enemies come in a ring round one of the heroes, not anywhere in it)
+    const ring = r.arena && CONFIG.endless.timed.ring;
+    const up = ring ? w.players.filter((p) => !p.dead) : [];
+    const b = f.roomBounds(r);
+    const around = () => {
+      const p = choose(up);
+      for (let k = 0; k < 8; k++) {
+        const a = rand(0, TAU);
+        const d = rand(ring[0], ring[1]);
+        const x = p.x + Math.cos(a) * d;
+        const y = p.y + Math.sin(a) * d;
+        if (x > b.left + 2 * f.T && x < b.right - 2 * f.T && y > b.top + 2 * f.T && y < b.bottom - 2 * f.T) return { x, y };
+      }
+      return f.randomPointIn(r, 2);
+    };
     let pt = null;
     for (let i = 0; i < 40; i++) {
-      const q = f.randomPointIn(r, 2);
+      const q = up.length && i < 30 ? around() : f.randomPointIn(r, 2);
       if (i < 20 && tooClose(q)) continue;
       const free = f.freePoint(q.x, q.y, 10, 8);   // never inside cover
       pt = free;
@@ -1142,7 +1228,7 @@ class DungeonRun {
   spawnWave(r) {
     const c = CONFIG.run.combat;
     r.wave++;
-    const n = Math.round((r.arena ? this.endlessPerWave() : this.byStage(c.perWave) + randInt(0, c.perWaveRandom)) * this.world.playerScale.count);
+    const n = Math.round((this.byStage(c.perWave) + randInt(0, c.perWaveRandom)) * this.world.playerScale.count);
     const counts = {};
     for (let i = 0; i < n; i++) this.spawnIn(r, this.pickEnemy(counts));
     this.world.banner(`WAVE ${r.wave}/${r.waves}`, '', 1.2);
@@ -1457,6 +1543,28 @@ class DungeonRun {
   // ---------- room layouts ----------
 
   /**
+   * The endless arena cut into CONFIG.endless.arenaZones equal blocks, each shaped like a fight room
+   * ({ x0, y0, x1, y1, cx, cy, doors, type }, zoneOf: the arena) for the layout, spike and lava builders.
+   */
+  arenaZones(r) {
+    const [nx, ny] = CONFIG.endless.arenaZones;
+    const T = this.floor.T;
+    const W = r.x1 - r.x0 + 1;
+    const H = r.y1 - r.y0 + 1;
+    const zones = [];
+    for (let j = 0; j < ny; j++) {
+      for (let i = 0; i < nx; i++) {
+        const x0 = r.x0 + Math.round((i * W) / nx);
+        const x1 = r.x0 + Math.round(((i + 1) * W) / nx) - 1;
+        const y0 = r.y0 + Math.round((j * H) / ny);
+        const y1 = r.y0 + Math.round(((j + 1) * H) / ny) - 1;
+        zones.push({ x0, y0, x1, y1, cx: (x0 + x1 + 1) / 2 * T, cy: (y0 + y1 + 1) / 2 * T, doors: [], type: 'combat', zoneOf: r });
+      }
+    }
+    return zones;
+  }
+
+  /**
    * Lays out a fight room's obstacles in a pattern, Soul Knight style: one of ROOM_LAYOUTS,
    * mirrored into all four quarters of the room round its middle, built from the theme's
    * pieces (CONFIG.themes[id].layout: headstones or crates, tombs or statues, walls, blocks).
@@ -1494,7 +1602,7 @@ class DungeonRun {
         const kind = units[unit];
         const parts = unit === 'small' ? [...Array(w * h).keys()].map((i) => [x + (i % w), y + Math.floor(i / w), 1, 1]) : [[x, y, w, h]];
         for (const [px, py, pw, ph] of parts) {
-          this.cover.push({ kind, tx: px, ty: py, w: pw, h: ph, x: px * T, y: py * T, seed: seed + px + py, room: r, material: this.coverMaterial(kind) });
+          this.cover.push({ kind, tx: px, ty: py, w: pw, h: ph, x: px * T, y: py * T, seed: seed + px + py, room: r.zoneOf || r, material: this.coverMaterial(kind) });
           for (let j = 0; j < ph; j++) for (let i = 0; i < pw; i++) f.grid[py + j][px + i] = TILE.COVER;
         }
       }
@@ -1699,6 +1807,17 @@ class DungeonRun {
   }
 
   /**
+   * B0MB3R's bay: steel columns well out from the middle (it lands anywhere near you, so the middle stays open) and
+   * crates by the side walls, something to put between you and its lasers and bullets.
+   */
+  bayCover(r) {
+    this.bossCover(r, [
+      ['factPillar', -8, -3, 1, 1], ['factPillar', 7, -3, 1, 1], ['factPillar', -8, 4, 1, 1], ['factPillar', 7, 4, 1, 1],
+      ['factCrates', -12, 0, 1, 1], ['factCrates', 11, 0, 1, 1],
+    ]);
+  }
+
+  /**
    * The Fiery Fortress: lava in a room's floor (FloorMap.lava). Either a channel right across the room above and
    * below its middle, crossed by stone bridges where the paths in from the doors run (channelChance of the
    * fight rooms), or pools - mirrored pairs - out in its quarters (the worm's arena: one in each corner). The
@@ -1718,7 +1837,7 @@ class DungeonRun {
       if (doors.some((d) => Math.abs(d.tx - tx) <= 3 && Math.abs(d.ty - ty) <= 3)) return false;
       for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (f.baseTile(tx + i, ty + j) === TILE.COVER) return false;
       if (this.spikes.some((s) => Math.abs(s.tx - tx) <= 1 && Math.abs(s.ty - ty) <= 1)) return false;
-      if (this.props.some((p) => p.room === r && dist(p.x, p.y, (tx + 0.5) * T, (ty + 0.5) * T) < 2 * T)) return false;
+      if (this.props.some((p) => p.room === (r.zoneOf || r) && dist(p.x, p.y, (tx + 0.5) * T, (ty + 0.5) * T) < 2 * T)) return false;
       return f.baseTile(tx, ty) === TILE.FLOOR;
     };
     const lay = (tx, ty) => { f.lava.add(f.idx(tx, ty)); };
@@ -3258,6 +3377,7 @@ class DungeonRun {
     if (this.themeId === 'castle') CastleDecor.lights(this.decor, out, t);
     if (this.themeId === 'ruins') RuinsDecor.lights(this.decor, out, t);
     if (this.themeId === 'fortress') FortressDecor.lights(this.decor, out, t);
+    if (this.themeId === 'factory') FactoryDecor.lights(this.decor, out, t);
     if (this.bossType === 'phantom') ManorDecor.lights(this.decor, out, t);
     this.extraLights = this.extraLights.filter((l) => l.until > this.world.time);
     out.push(...this.extraLights);
@@ -3283,7 +3403,7 @@ class DungeonRun {
     for (const b of this.barrels) if (!b.dead) out.push({ x: b.x, y: b.y - 14, r: 48, s: 0.45, rgb: { explosive: '255, 170, 80', poison: '140, 240, 100', frost: '150, 200, 255' }[b.kind] });
     const w = this.world;
     if (w.boss?.addLights) w.boss.addLights(out);
-    else     if (w.boss) out.push({ x: w.boss.x, y: w.boss.y - 40, r: 150, s: 0.6, rgb: { queen: '255, 130, 210', king: '255, 200, 120', prince: '255, 210, 150', princess: '170, 150, 255' }[this.bossType] || '200, 120, 255' });
+    else     if (w.boss) out.push({ x: w.boss.x, y: w.boss.y - 40, r: 150, s: 0.6, rgb: { queen: '255, 130, 210', king: '255, 200, 120', prince: '255, 210, 150', princess: '170, 150, 255', bomb3r: '255, 70, 50' }[this.bossType] || '200, 120, 255' });
     // each hero carries a little light; spells and souls in flight glow as they go
     for (const p of w.players) if (!p.dead) out.push({ x: p.x, y: p.y - 16, r: 130, s: 0.7 });
     for (const p of w.playerProjectiles) out.push({ x: p.x, y: p.y, r: 44, s: 0.55 });
@@ -3352,6 +3472,51 @@ class DungeonRun {
     }
     this.drawTimer(ctx);
     if (this.endless) Endless.drawSlots(ctx, this.world.localPlayer);
+    this.drawEnemyArrows(ctx);
+  }
+
+  /**
+   * The endless arena, once only a few enemies are left (CONFIG.endless.timed.arrows): a small arrow at
+   * the screen's edge for each one off screen, pointing the way to it.
+   */
+  drawEnemyArrows(ctx) {
+    const r = this.active;
+    if (!r?.arena || !(r.timeLeft > 0)) return;
+    const w = this.world;
+    const left = w.enemies.filter((e) => !e.dead && !e.secret);
+    if (!left.length || left.length > CONFIG.endless.timed.arrows) return;
+    const cam = w.camera;
+    const { width: W, height: H } = CONFIG.screen;
+    const cx = W / 2;
+    const cy = H / 2;
+    const m = 18;   // how far in from the edge the arrows sit
+    const pulse = 0.75 + Math.sin(performance.now() / 160) * 0.25;
+    for (const e of left) {
+      const s = cam.worldToScreen(e.x, e.hy ?? e.y - 12);
+      if (s.x > 0 && s.x < W && s.y > 0 && s.y < H) continue;   // (on screen: no arrow)
+      const dx = s.x - cx;
+      const dy = s.y - cy;
+      // where the line from the middle of the screen to the enemy meets the edge (inset by m)
+      const k = Math.min((cx - m) / Math.abs(dx || 1e-6), (cy - m) / Math.abs(dy || 1e-6));
+      const ax = cx + dx * k;
+      const ay = cy + dy * k;
+      ctx.save();
+      ctx.translate(Math.round(ax), Math.round(ay));
+      ctx.rotate(Math.atan2(dy, dx));
+      ctx.globalAlpha = pulse;
+      ctx.beginPath();
+      ctx.moveTo(7, 0);
+      ctx.lineTo(-5, -5);
+      ctx.lineTo(-2, 0);
+      ctx.lineTo(-5, 5);
+      ctx.closePath();
+      ctx.fillStyle = '#ff5a4a';
+      ctx.strokeStyle = '#2a0c08';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fill();
+      ctx.restore();
+    }
   }
 
   /** The minimap's layout on screen (see drawMinimap): its top-left, each grid cell's size and each room box's size. */
@@ -3423,13 +3588,28 @@ class DungeonRun {
   drawTimer(ctx) {
     if (this.endless) this.drawEndlessTimer(ctx);
     const r = this.active;
-    if (!r || !(r.type === 'survival' || r.type === 'defend') || !(r.timeLeft > 0) || r.retry > 0) return;
+    if (!r || !(r.type === 'survival' || r.type === 'defend' || r.arena) || !(r.timeLeft > 0) || r.retry > 0) return;
     const left = r.timeLeft;
     const secs = Math.ceil(left);
     const urgent = left <= 5;
     if (urgent && secs !== this.lastTick) Sound.play('uiClick');
     this.lastTick = secs;
     const x = CONFIG.screen.width / 2;
+    if (r.arena) {
+      // the endless arena: just the clock
+      const aw = 110;
+      const ah = 36;
+      const top = 40;
+      HUD.panel(ctx, x - aw / 2, top, aw, ah);
+      if (urgent) {
+        ctx.fillStyle = `rgba(255, 50, 40, ${0.15 + Math.max(0, Math.sin(performance.now() / 90)) * 0.25})`;
+        ctx.fillRect(x - aw / 2, top, aw, ah);
+      }
+      const pop = urgent ? 1 + Math.max(0, 0.35 - (secs - left)) : 1;
+      HUD.text(ctx, `${secs}`, x, top + 5, { size: Math.round(16 * pop), align: 'center', color: urgent ? '#ff6a5a' : '#ffffff' });
+      HUD.bar(ctx, x - aw / 2 + 10, top + 27, aw - 20, 4, left / r.timeTotal, urgent ? '#ff5a4a' : '#ff8a1e', '#1c1410');
+      return;
+    }
     const w = 190;
     const h = this.totem ? 58 : 46;
     const top = 40;
@@ -3464,7 +3644,7 @@ class DungeonRun {
       return stone ? this.stoneText(stone) : '';
     }
     switch (r.type) {
-      case 'combat': return `DEFEAT ALL ENEMIES  WAVE ${r.wave}/${r.waves}`;
+      case 'combat': return r.arena ? '' : `DEFEAT ALL ENEMIES  WAVE ${r.wave}/${r.waves}`;   // (the endless arena: its clock says it all)
       case 'defend': return r.retry > 0 ? 'THE DEFENSE STARTS OVER...' : `DEFEND THE LANTERN  ${Math.ceil(r.timeLeft)}s`;
       case 'survival': return `SURVIVE  ${Math.ceil(r.timeLeft)}s`;
       case 'boss': return `DEFEAT ${r.bossName}`;

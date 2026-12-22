@@ -502,6 +502,7 @@ class FloorMap extends Dungeon {
     const castle = this.themeId === 'castle';
     const ruins = this.themeId === 'ruins';
     const fort = this.themeId === 'fortress';
+    const factory = this.themeId === 'factory';
     const deep = grave && this.bossType === 'deathbringer';
     for (let ty = cy * CHUNK; ty < (cy + 1) * CHUNK && ty < this.rows; ty++) {
       for (let tx = cx * CHUNK; tx < (cx + 1) * CHUNK && tx < this.cols; tx++) {
@@ -516,6 +517,8 @@ class FloorMap extends Dungeon {
             this.ruinsFloor(p, tx, ty, zone, rng);
           } else if (fort) {
             this.fortressFloor(p, tx, ty, zone, rng);
+          } else if (factory) {
+            this.factoryFloor(p, tx, ty, zone, rng);
           } else if (castle) {
             this.castleFloor(p, tx, ty, zone, rng);
           } else if (this.manor && this.nearRoom(this.bossRoom, tx, ty)) {
@@ -550,6 +553,9 @@ class FloorMap extends Dungeon {
           else RuinsTiles.wallTop(p, x, y, rng, edges);
         } else if (fort) {
           this.fortressWall(p, tx, ty, below1 ? 1 : below2 ? 0 : -1, edges, rng);
+        } else if (factory) {
+          if (below1 || below2) FactoryTiles.wallFace(p, x, y, below1 ? 1 : 0, rng, below2 && this.tileHash(tx, ty) % 9 === 0 && !this.torches.some((t) => Math.abs(t.tx - tx) <= 1 && t.ty === ty));
+          else FactoryTiles.wallTop(p, x, y, rng, edges);
         } else if (castle) {
           this.castleWall(p, tx, ty, below1 ? 1 : below2 ? 0 : -1, edges, rng);
         } else if (this.manor && this.nearRoom(this.bossRoom, tx, ty, 1, 1)) {
@@ -719,6 +725,31 @@ class FloorMap extends Dungeon {
     if (row >= 0) return FortressTiles.wallFace(p, x, y, row, rng, row === 0 && this.tileHash(tx, ty) % 9 === 0 && !this.torches.some((t) => Math.abs(t.tx - tx) <= 1 && t.ty === ty));
     FortressTiles.wallTop(p, x, y, rng, edges);
     FortressTiles.rampartEdge(p, x, y, { down: this.isSea(tx, ty + 1), left: this.isSea(tx - 1, ty), right: this.isSea(tx + 1, ty), up: this.isSea(tx, ty - 1) });
+  }
+
+  // ---------- the Robot Factory's look (see FactoryTiles) ----------
+
+  /** Steel plate in the rooms (a red landing target round the middle of B0MB3R's bay), grated catwalks in the halls. */
+  factoryFloor(p, tx, ty, zone, rng) {
+    const T = this.T;
+    const x = tx * T;
+    const y = ty * T;
+    if (zone === ZONE.HALL) {
+      const l = this.hallAt(x + T / 2, y + T / 2);
+      if (l) {
+        let a = this.rooms[l.a];
+        let b = this.rooms[l.b];
+        if (a.gx > b.gx || a.gy > b.gy) [a, b] = [b, a];
+        const along = a.gy === b.gy;
+        FactoryTiles.hall(p, x, y, rng, along, along ? ty - a.midY : tx - a.midX);
+        return;
+      }
+    }
+    FactoryTiles.floor(p, x, y, rng);
+    const boss = this.bossRoom;
+    if (boss && this.nearRoom(boss, tx, ty)) {
+      FactoryTiles.target(p, x, y, (boss.x0 + boss.x1 + 1) / 2 * T, (boss.y0 + boss.y1 + 1) / 2 * T, 6.5 * T);
+    }
   }
 
   /** Glyph tablets set into the ruins' walls here and there (the upper tile of a two-tile wall face). */

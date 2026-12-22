@@ -180,7 +180,7 @@ class Game {
 
   /** Everything the heroes' attacks can hit. */
   getTargets() {
-    const list = this.enemies.filter((e) => !e.dead && e.age > 0.15);
+    const list = this.enemies.filter((e) => !e.dead && e.age > 0.15 && !e.cloaked);   // (a cloaked Stealth can't be seen, let alone hit)
     if (this.boss) list.push(...this.boss.getTargets());
     list.push(...this.dummies);
     if (this.run) list.push(...this.run.targets());
@@ -407,6 +407,8 @@ class Game {
     if (best) return best;
     for (const a of allies) {
       if (a.prop || a.notHunted) continue;   // barrels get hit, never hunted (nor is a pet bird: melee can't reach it)
+      // the Engineer's builds: only some enemies ever go for them (each decides once)
+      if (a.build && !(enemy.huntsBuilds ??= Math.random() < CONFIG.classes.engineer.huntChance)) continue;
       const d = dist(enemy.x, enemy.y, a.x, a.y);
       if (a.invisible && d > (a.detectRange ?? CONFIG.player.invisibleDetectRange)) continue;
       if (d < bestD) { bestD = d; best = a; }
@@ -780,6 +782,7 @@ class Game {
     if (type === 'deathbringer') return new Deathbringer(center.x, center.y);
     if (type === 'guardian') return new Guardian(center.x, center.y);
     if (type === 'flameworm') return new Flameworm(center.x, center.y);
+    if (type === 'bomb3r') return new Bomb3r(center.x, center.y);
     if (type === 'dragonLord') return new BlazingDragonLord(center.x, center.y);
     if (type === 'queen') return new Queen(center.x, center.y);
     if (type === 'king') return new King(center.x, center.y);
@@ -1028,7 +1031,7 @@ class Game {
   }
 
   /** The bosses the practice range's portals lead to. */
-  static practiceBosses = ['golem', 'guardian', 'flameworm', 'dragonLord', 'phantom', 'deathbringer', 'prince', 'princess', 'queen', 'king'];
+  static practiceBosses = ['golem', 'guardian', 'flameworm', 'dragonLord', 'bomb3r', 'phantom', 'deathbringer', 'prince', 'princess', 'queen', 'king'];
 
   /**
    * A button on the practice panel, pressed by `hero`'s player (a command, so in multiplayer
@@ -1054,7 +1057,30 @@ class Game {
       case 'arena': if (Game.practiceBosses.includes(arg)) this.openBossPortal(arg, hero); return;
       case 'clear': this.clearEnemies(); return;
       case 'resetDps': this.resetDps(); return;
+      case 'dummy': this.placeDummy(arg, hero); return;
+      case 'clearDummies': this.clearDummies(); return;
     }
+  }
+
+  /** Practice range: a training dummy ('enemy') or a straw teammate ('ally') planted at `hero`'s feet. */
+  placeDummy(kind, hero) {
+    if (!hero || hero.dead) return;
+    const x = hero.x;
+    const y = hero.y;
+    if (kind === 'ally') this.allyDummies.push(new AllyDummy(x, y));
+    else this.dummies.push(new TrainingDummy(x, y));
+    this.effects.burst(x, y - 10, { count: 10, colors: ['#e8c87a', '#a8823e', '#ffffff'], speed: [30, 90], life: [0.2, 0.4], up: 30 });
+    Sound.play('uiClick');
+  }
+
+  /** Practice range: every training dummy and straw teammate taken away, the range's own included (not the archery targets). */
+  clearDummies() {
+    const isDummy = (d) => !(d instanceof TrainingTarget);
+    for (const d of [...this.dummies.filter(isDummy), ...this.allyDummies]) {
+      this.effects.smoke(d.x, d.y - 14, { count: 5, radius: 10, life: 0.5, rise: 16 });
+    }
+    this.dummies = this.dummies.filter((d) => !isDummy(d));
+    this.allyDummies = [];
   }
 
   /** Practice range: an enemy spawned on request (bosses are fought in their arenas, see openBossPortal). */
@@ -1071,7 +1097,7 @@ class Game {
     this.practice.portal = { boss, x: pt.x, y: pt.y, t: 0, used: false };
     this.effects.burst(pt.x, pt.y - 50, { count: 30, colors: PORTAL_STYLES.practice.burst, speed: [40, 160], life: [0.3, 0.7] });
     Sound.play('phantomAppear');
-    const name = { golem: 'THE CLAY GOLEM', guardian: 'THE GUARDIAN', flameworm: 'THE DECRONIC FLAMEWORM', dragonLord: 'THE BLAZING DRAGON LORD', phantom: 'THE PHANTOM KING', deathbringer: 'THE DEATHBRINGER', queen: 'THE QUEEN', king: 'THE KING', prince: 'THE PRINCE', princess: 'THE PRINCESS' }[boss] || boss.toUpperCase();
+    const name = { golem: 'THE CLAY GOLEM', guardian: 'THE GUARDIAN', flameworm: 'THE DECRONIC FLAMEWORM', dragonLord: 'THE BLAZING DRAGON LORD', bomb3r: 'B0MB3R', phantom: 'THE PHANTOM KING', deathbringer: 'THE DEATHBRINGER', queen: 'THE QUEEN', king: 'THE KING', prince: 'THE PRINCE', princess: 'THE PRINCESS' }[boss] || boss.toUpperCase();
     this.banner('A PORTAL OPENS', `Step in to face ${name}`, 2.4);
   }
 
@@ -1092,7 +1118,7 @@ class Game {
     const P = this.practice.portal;
     const { x, y } = P;
     PortalArt.draw(ctx, x, y, 'practice', P.t, { open: clamp(P.t / 0.9, 0, 1) });
-    const name = { golem: 'CLAY GOLEM', guardian: 'THE GUARDIAN', flameworm: 'FLAMEWORM', dragonLord: 'DRAGON LORD', phantom: 'PHANTOM KING', deathbringer: 'DEATHBRINGER', queen: 'THE QUEEN', king: 'THE KING', prince: 'THE PRINCE', princess: 'THE PRINCESS' }[P.boss] || P.boss.toUpperCase();
+    const name = { golem: 'CLAY GOLEM', guardian: 'THE GUARDIAN', flameworm: 'FLAMEWORM', dragonLord: 'DRAGON LORD', bomb3r: 'B0MB3R', phantom: 'PHANTOM KING', deathbringer: 'DEATHBRINGER', queen: 'THE QUEEN', king: 'THE KING', prince: 'THE PRINCE', princess: 'THE PRINCESS' }[P.boss] || P.boss.toUpperCase();
     HUD.text(ctx, `TO ${name}`, Math.round(x), Math.round(y - 127), { size: 7, align: 'center', color: PORTAL_STYLES.practice.text });
     HUD.text(ctx, 'STEP IN', Math.round(x), Math.round(y - 117), { size: 5, align: 'center', color: '#ffe680' });
   }

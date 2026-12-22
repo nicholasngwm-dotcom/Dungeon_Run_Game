@@ -31,7 +31,7 @@ const FORGE_ITEMS = {
     bleed: { dps: 12, time: 3 },
   },
   quiver: {
-    name: 'Quiver', heroes: ['ranger', 'rocketeer'], values: [0.05, 0.1, 0.15, 0.15],
+    name: 'Quiver', heroes: ['ranger', 'rocketeer', 'engineer'], values: [0.05, 0.1, 0.15, 0.15],
     blurb: 'A better draw: your basic attacks come faster.',
     stat: (v) => `+${Math.round(v * 100)}% attack speed.`,
     perk: 'Every shot also fires 2 weaker shots at a diagonal to it.',
