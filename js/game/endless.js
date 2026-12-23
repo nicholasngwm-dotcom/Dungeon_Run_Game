@@ -131,7 +131,8 @@ const Endless = {
   /** The rarity weights at this stage: every stage moves some of Common's weight up to the rarer cards. */
   rarityWeights(run) {
     const S = CONFIG.endless.shop.rarityShift;
-    const k = Math.max(0, run.endless.stage - 1);
+    // (each hidden surge passed counts as more stages, so better cards turn up as the enemies get nastier)
+    const k = Math.max(0, run.endless.stage - 1) + CONFIG.endless.surges.rarity * run.endlessSurge;
     const w = Object.fromEntries(RARITY_ORDER.map((r) => [r, ENDLESS_RARITIES[r].weight]));
     let moved = 0;
     for (const [r, per] of Object.entries(S.per)) {
@@ -875,7 +876,9 @@ const Endless = {
       return Sound.play('denied');
     }
     s.flask = F.cooldown;
-    p.heal(F.heal * Upgrades.potionScale(p), world);
+    // (each hidden surge passed makes it heal more)
+    const surge = 1 + CONFIG.endless.surges.flask * (world.run?.endlessSurge || 0);
+    p.heal(F.heal * surge * Upgrades.potionScale(p), world);
     Sound.play('healRune');
     world.effects.burst(p.hx, p.hy - 6, { count: 12, colors: ['#ff6a7a', '#ffb0b8', '#ffffff'], speed: [30, 90], life: [0.3, 0.6], up: 40 });
   },

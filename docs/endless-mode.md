@@ -262,6 +262,13 @@ Mythical class cards.
 - Later rounds add pressure through **more enemies** (2026-12-22): faster spawns (every 1.6 s at 1-1,
   down to 0.55 s), more per spawn (2, up to 7), more up at once (10, up to 48) and a bigger opening lot
   (6, up to 22), not through more HP. Wave Breaker now heals every 15 s of a fight (there are no waves).
+- **Faster scaling with hidden surges** (2026-12-22): damage grows +0.08 a round (was 0.07), spawn
+  pacing grows faster, and at certain rounds (2-2, 3-3, 4-3, 5-2, 6-1, then every 4 rounds) there is a
+  **surge the player is never told about**. Each one compounds with the ones before: enemy damage x1.18,
+  numbers x1.15, time between spawns x0.9, +0.02 speed (still capped), hp only x1.04. So the curve turns
+  exponential (damage at 5-2: about x4.8, vs x2.3 before). To keep it fair, each surge also quietly gives
+  every hero +30% coins from kills, +25% flask healing and one more stage's worth of shop rarity shift.
+  Settings: `CONFIG.endless.surges`; the hard limits on numbers are `timed.*.hard`.
 - Coin income vs stage prices sets how fast the player gets stronger. This is the main dial for
   the "overpowered" feeling.
 

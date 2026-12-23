@@ -280,10 +280,29 @@ class DungeonRun {
     const H = C.scale.hp;
     const D = C.scale.damage;
     const V = C.scale.speed;
+    const S = C.surges;
+    const k = DungeonRun.endlessSurges(n);
     const capAt = (H.softCap - H.base) / H.growth;   // the round hp reaches its soft cap
-    const hp = n <= capAt ? H.base + H.growth * n : H.softCap + H.softGrowth * (n - capAt);
-    return { hp, damage: D.base + D.growth * n, speed: Math.min(V.max, V.base + V.growth * n), bossHp: C.boss.hp, bossDamage: C.boss.damage };
+    const hp = (n <= capAt ? H.base + H.growth * n : H.softCap + H.softGrowth * (n - capAt)) * S.hp ** k;
+    const damage = (D.base + D.growth * n) * S.damage ** k;
+    const speed = Math.min(V.max, V.base + V.growth * n + S.speed * k);
+    return { hp, damage, speed, bossHp: C.boss.hp, bossDamage: C.boss.damage };
   }
+
+  /**
+   * Endless: how many hidden surges (CONFIG.endless.surges) have been passed by round n: one at each round
+   * in `at`, then one every `then` rounds after the last. Never shown to the player.
+   */
+  static endlessSurges(n) {
+    const S = CONFIG.endless.surges;
+    let k = S.at.filter((a) => n >= a).length;
+    const last = S.at[S.at.length - 1];
+    if (n > last) k += Math.floor((n - last) / S.then);
+    return k;
+  }
+
+  /** Endless: the surges passed this round (0 outside endless). */
+  get endlessSurge() { return this.endless ? DungeonRun.endlessSurges(this.endlessN) : 0; }
 
   /** Endless: rounds before this one (1-1 is 0). */
   get endlessN() { const E = this.endless; return (E.stage - 1) * CONFIG.endless.roundsPerStage + E.round - 1; }
@@ -520,8 +539,12 @@ class DungeonRun {
   /** Endless: one of the timed arena's numbers this round (CONFIG.endless.timed[key]: base + growth * n, capped). */
   endlessTimed(key) {
     const P = CONFIG.endless.timed[key];
+    const S = CONFIG.endless.surges;
+    const k = this.endlessSurge;
     const v = P.base + P.growth * this.endlessN;
-    return P.min !== undefined ? Math.max(P.min, v) : Math.min(P.max, v);
+    // the steady part is capped, then the surges push it on (up to the hard limit)
+    if (P.min !== undefined) return Math.max(P.hard, Math.max(P.min, v) * S.every ** k);
+    return Math.min(P.hard, Math.min(P.max, v) * S.count ** k);
   }
 
   /** Endless: the arena's fight begins: the first lot are there at once, the rest keep coming until the time's up. */
@@ -1080,7 +1103,8 @@ class DungeonRun {
     let n;
     if (e.owner || e.bossAdd) n = Math.random() < c.summonedChance ? 1 : 0;
     else {
-      const base = (e.maxHp / this.scale.hp) / c.hpPerCoin;
+      // (endless: each hidden surge passed makes kills pay more, so the party can keep up)
+      const base = (e.maxHp / this.scale.hp) / c.hpPerCoin * (1 + CONFIG.endless.surges.coins * this.endlessSurge);
       n = Math.max(1, randInt(Math.floor(base * 0.7), Math.ceil(base * 1.3)));
     }
     // a Gunslinger's bounty on it: more coins (the fraction left over is a chance at one more)

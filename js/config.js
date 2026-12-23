@@ -1389,12 +1389,13 @@ const CONFIG = {
     //   Counts are x the party's count scaling. Below `low` enemies up, the next spawn comes at once.
     //   New ones appear between ring[0] and ring[1] px from a hero, so they don't take ages to walk over.
     //   arrows: with this many enemies left (or fewer), small arrows at the screen's edge point to those off it
+    //   (after the surges below, `hard` is the true limit: max / min only cap the steady part)
     timed: {
       duration: 60,
-      every: { base: 1.6, growth: -0.035, min: 0.55 },
-      perSpawn: { base: 2, growth: 0.1, max: 7 },
-      maxAlive: { base: 10, growth: 0.9, max: 48 },
-      start: { base: 6, growth: 0.35, max: 22 },
+      every: { base: 1.6, growth: -0.045, min: 0.55, hard: 0.4 },
+      perSpawn: { base: 2, growth: 0.13, max: 7, hard: 10 },
+      maxAlive: { base: 10, growth: 1.1, max: 48, hard: 64 },
+      start: { base: 6, growth: 0.45, max: 22, hard: 30 },
       low: 3,
       ring: [300, 620],
       arrows: 10,
@@ -1405,9 +1406,20 @@ const CONFIG = {
     //   hp: base + growth * n until softCap, then only softGrowth * n more (grows slowly forever, never a wall)
     //   speed: base + growth * n, up to max (attacks stay readable)
     scale: {
-      damage: { base: 0.8, growth: 0.07 },
+      damage: { base: 0.8, growth: 0.08 },
       hp: { base: 0.8, growth: 0.04, softCap: 2.2, softGrowth: 0.012 },
       speed: { base: 1, growth: 0.006, max: 1.25 },
+    },
+    // SURGES (hidden: nothing tells the player). At these rounds (n, rounds before it: 6 is 2-2) the enemies take
+    // a step up that compounds with every surge before it, so the curve turns exponential: x damage on their hits,
+    // x count on how many come (perSpawn, maxAlive, start) and x every on the time between spawns, + speed
+    // (still under scale.speed.max), x hp only a little (no sponges). After the list, one every `then` rounds.
+    // So the party can fight back, each surge passed also gives every hero, quietly: + coins (share more from
+    // kills), + flask (share more healing), and moves the shop's rarity on by `rarity` stages' worth.
+    surges: {
+      at: [6, 12, 17, 21, 25], then: 4,
+      damage: 1.18, hp: 1.04, count: 1.15, every: 0.9, speed: 0.02,
+      coins: 0.3, flask: 0.25, rarity: 1,
     },
     // bosses: the stage scale x these, then x their own normalising factor below so each is about as hard
     // as the rest (the Prince and Princess were built for stage 1 alone; the King is the toughest)
